@@ -4,6 +4,7 @@ import { SLOT_LAYOUT } from "../game/geometry";
 import { CAKE_TYPES, type GameState, type SlotId } from "../game/types";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
+const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
 
 const SLOT_IDS = SLOT_LAYOUT.map((slot) => slot.id) as [SlotId, ...SlotId[]];
 
@@ -42,4 +43,30 @@ export function saveGame(state: GameState): void {
   } catch {
     // Storage can be unavailable (private mode) or full; the game keeps running without persistence.
   }
+}
+
+export function loadHighScore(): number {
+  try {
+    const raw = localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+    if (raw === null) return 0;
+    const result = gameStateSchema.shape.score.safeParse(JSON.parse(raw));
+    return result.success ? result.data : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Return the record even when persistence is unavailable, so the current
+// session can still track its personal best.
+export function recordHighScore(score: number): number {
+  const storedHighScore = loadHighScore();
+  const highScore = Math.max(storedHighScore, score);
+  if (highScore > storedHighScore) {
+    try {
+      localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(highScore));
+    } catch {
+      // Keep the in-memory record if storage is unavailable or full.
+    }
+  }
+  return highScore;
 }
