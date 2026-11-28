@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { enhancedGraphics } from "../lib/diagnostics";
 import type { CakeTypeId } from "../game/types";
 import {
   CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, SECTOR_COUNT, createCakeGeometry,
@@ -41,9 +42,11 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
   return (
     <g aria-hidden="true">
       <defs>
-        <filter id={`${uid}-contact`} filterUnits="userSpaceOnUse" x="-15" y="-15" width="130" height="140" colorInterpolationFilters="sRGB">
-          <feGaussianBlur stdDeviation={1.5 + lift * .12}/>
-        </filter>
+        {enhancedGraphics && (
+          <filter id={`${uid}-contact`} filterUnits="userSpaceOnUse" x="-15" y="-15" width="130" height="140" colorInterpolationFilters="sRGB">
+            <feGaussianBlur stdDeviation={1.5 + lift * .12}/>
+          </filter>
+        )}
         <radialGradient id={`${uid}-topping-shadow`}>
           <stop stopColor="#784139" stopOpacity=".32"/>
           <stop offset=".55" stopColor="#784139" stopOpacity=".2"/>
@@ -81,7 +84,7 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
         })}
       </defs>
       {/* Shadows remain on the support plane when the cake rises. */}
-      <g transform={`translate(1.2 ${1.5 + lift * .18})`} opacity={.24 / (1 + lift * .14)} filter={`url(#${uid}-contact)`}>
+      <g transform={`translate(1.2 ${1.5 + lift * .18})`} opacity={(enhancedGraphics ? .24 : .12) / (1 + lift * .14)} filter={enhancedGraphics ? `url(#${uid}-contact)` : undefined}>
         {intervals.map((interval) => <path key={interval.startIndex} d={groundGeometry.sectorPath(interval, 0)} fill="#81523d"/>)}
       </g>
       <g>

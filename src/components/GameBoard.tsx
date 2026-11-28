@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { enhancedGraphics } from "../lib/diagnostics";
 import { buildBoardView } from "../presentation/board-view";
 import {
   BOARD_VIEWBOX, TABLE_HEIGHT, COLUMN_PITCH, ROW_PITCH, createObjectProjection,
@@ -55,9 +56,9 @@ export function GameBoard() {
           <linearGradient id="board-tabletop" x1="0" y1="0" x2=".25" y2="1">
             <stop stopColor="#fffaf1"/><stop offset="1" stopColor="#ffead9"/>
           </linearGradient>
-          <filter id="board-table-shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="5"/></filter>
+          {enhancedGraphics && <filter id="board-table-shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="5"/></filter>}
         </defs>
-        <path d={boardPath} transform="translate(0 5)" fill="#a46d51" opacity=".16" filter="url(#board-table-shadow)" strokeLinejoin="round"/>
+        <path d={boardPath} transform="translate(0 5)" fill="#a46d51" opacity={enhancedGraphics ? ".16" : ".08"} filter={enhancedGraphics ? "url(#board-table-shadow)" : undefined} strokeLinejoin="round"/>
         <path d={boardPath} fill="url(#board-tabletop)" stroke="#e6c6af" strokeWidth="5" strokeLinejoin="round"/>
         <path d={boardPath} fill="none" stroke="#fffdf6" strokeWidth="2" strokeLinejoin="round"/>
         {sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => (

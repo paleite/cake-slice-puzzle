@@ -1,5 +1,7 @@
 import trayDivider from "../assets/cake/tray-divider.svg";
 import traySurface from "../assets/cake/tray-surface.svg";
+import compatibleTraySurface from "../assets/cake/tray-surface-compatible.svg";
+import { enhancedGraphics } from "../lib/diagnostics";
 import { buildTrayView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { Plate } from "./Plate";
@@ -14,7 +16,7 @@ export function Tray() {
 
   return (
     <section className="tray" aria-label="Next plates">
-      <img className="tray__surface" src={traySurface} alt="" aria-hidden="true" draggable={false} />
+      <img className="tray__surface" src={enhancedGraphics ? traySurface : compatibleTraySurface} alt="" aria-hidden="true" draggable={false} />
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
         {view.slots.map(({ id, plate }) => (

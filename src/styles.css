@@ -515,3 +515,25 @@ button:focus-visible {
   .combo-celebration { animation: none !important; }
   .combo-celebration__burst { display: none; }
 }
+
+/* Diagnostic graphics mode is independent of motion and worker settings.
+ * External SVG images use a filter-free asset in addition to this CSS guard. */
+:root[data-graphics="compatible"] *,
+:root[data-graphics="compatible"] *::before,
+:root[data-graphics="compatible"] *::after {
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-graphics="compatible"] .combo-celebration__burst {
+  display: none;
+}
+
+/* Explicit URL override uses the same no-presentation path as OS reduced
+ * motion, and also removes CSS animations rather than merely shortening them. */
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

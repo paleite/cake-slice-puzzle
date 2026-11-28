@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { diagnostics } from "../lib/diagnostics";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { buildHudView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
@@ -89,7 +90,7 @@ export function GameScreen() {
       <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
-        {!pending && hud.combo !== null && (
+        {!pending && !diagnostics.noMotion && hud.combo !== null && (
           <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
             <div className="combo-celebration__burst" />
             <div className="combo-celebration__card">

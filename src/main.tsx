@@ -2,7 +2,12 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
+import { diagnostics } from "./lib/diagnostics";
 import "./styles.css";
+
+// Set the CSS flags before the first React render.
+document.documentElement.dataset.graphics = diagnostics.graphics;
+document.documentElement.dataset.motion = diagnostics.noMotion ? "off" : "system";
 
 // prompt mode keeps updates from reloading the running game; Workbox skipWaiting
 // activates the new service worker so a normal page refresh picks up the new build.

@@ -1,4 +1,6 @@
+import { diagnostics } from "../lib/diagnostics";
+
 export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined"
-    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  return diagnostics.noMotion || (typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
 }

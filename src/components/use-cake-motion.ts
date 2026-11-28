@@ -33,6 +33,7 @@ export function useCakeRotation(target: number, animate: boolean): number {
 export function useFlightProgress(durationMs: number): number {
   const [progress, setProgress] = useState(0);
   useLayoutEffect(() => {
+    if (prefersReducedMotion()) return;
     const started = performance.now();
     let frame = 0;
     const tick = (now: number) => {
@@ -43,7 +44,7 @@ export function useFlightProgress(durationMs: number): number {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [durationMs]);
-  return progress;
+  return prefersReducedMotion() ? 1 : progress;
 }
 
 /** A phase-keyed clock: new beats start at zero, never at the prior beat's progress. */
