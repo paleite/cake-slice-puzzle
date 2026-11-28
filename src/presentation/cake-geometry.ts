@@ -62,18 +62,7 @@ export function visibleSectors(sortedSlices: readonly Slice[], hidden?: Readonly
 
 /** Group cyclic contiguous flavors; hidden wedges remain holes, never compacted. */
 export function groupCakeSegments(sectors: readonly CakeSector[]): CakeSegment[] {
-  const segments: CakeSegment[] = [];
-  const allMatching = sectors[0] !== null && sectors[0] !== undefined
-    && sectors.every((flavor) => flavor === sectors[0]);
-  if (allMatching) return [{ flavor: sectors[0]!, startIndex: 0, count: SECTOR_COUNT }];
-  for (let index = 0; index < SECTOR_COUNT; index += 1) {
-    const flavor = sectors[index];
-    if (flavor == null || sectors[(index + SECTOR_COUNT - 1) % SECTOR_COUNT] === flavor) continue;
-    let count = 1;
-    while (count < SECTOR_COUNT && sectors[(index + count) % SECTOR_COUNT] === flavor) count += 1;
-    segments.push({ flavor, startIndex: index, count });
-  }
-  return segments;
+  return positionedSegments(positionedSectors(sectors, 0)).map(({ flavor, startIndex, count }) => ({ flavor, startIndex, count }));
 }
 
 export function sectorBoundary(index: number, rotation: number): number {

@@ -10,6 +10,7 @@ export type SectorMotion = Readonly<{
 export function getOutgoingSectorIndexes(slices: readonly Slice[], cakeTypeId: CakeTypeId, count: number): number[] {
   // Remove the trailing edge of the matching group. A group at the end of
   // the cake then needs no rearrangement at all.
+  if (count <= 0) return [];
   return sortSlicesByType(slices)
     .flatMap((slice, index) => slice.cakeTypeId === cakeTypeId ? [index] : [])
     .slice(-count);

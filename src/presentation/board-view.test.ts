@@ -3,6 +3,9 @@ import { createEmptySlots } from "../game/geometry";
 import type { CakeTypeId, ClearEvent, GameState, Plate, ResolveStep, SlotId, TransferEvent } from "../game/types";
 import { buildBoardView, getSlotCenter } from "./board-view";
 import { resolveBoard } from "../game/resolver";
+import { positionedSectors, visibleSectors } from "./cake-geometry";
+import { interpolateSectorOffsets } from "./sector-motion";
+import { normalizeAngle, sortSlicesByType } from "./plate-geometry";
 import type { Presentation, PresentationPhase } from "./model";
 
 function plate(id: string, types: CakeTypeId[]): Plate {
@@ -147,6 +150,57 @@ describe("board view", () => {
     expect(view.plateRotations.get("b1")).toBe(0);
     expect(view.hiddenSliceIndexes.get("b2")).toEqual(new Set([1]));
     expect(view.slots.find((slot) => slot.id === "b2")?.plate?.slices).toHaveLength(2);
+  });
+
+  it("removes the outer orange slices from the screenshot without shifting the surviving cake", () => {
+    const start = state({
+      d0: plate("orange-target", Array<CakeTypeId>(4).fill("orange")),
+      e0: plate("mixed-source", ["chocolate", ...Array<CakeTypeId>(5).fill("orange")]),
+    });
+    const result = resolveBoard(start, "d0");
+    const active: Presentation = {
+      id: 15, placedSlotId: "d0", startState: start, steps: result.steps, index: 0, phase: "resolve",
+    };
+    const view = buildBoardView(start, active);
+    expect(view.hiddenSliceIndexes.get("e0")).toEqual(new Set([4, 5]));
+    expect(view.sectorMotions.has("e0")).toBe(false);
+    const rotation = view.plateRotations.get("e0") ?? 0;
+    expect(view.flights.map((flight) => flight.spinFrom)).toEqual([4, 5].map((index) => normalizeAngle(index * 60 + rotation)));
+    const next = buildBoardView(start, { ...active, index: 1 });
+    const source = view.slots.find((slot) => slot.id === "e0")?.plate;
+    const remaining = next.slots.find((slot) => slot.id === "e0")?.plate;
+    if (!source || !remaining) throw new Error("Expected surviving source cake");
+    const positions = (wedges: ReturnType<typeof positionedSectors>) => wedges.map(({ flavor, start }) => [flavor, normalizeAngle(start)]);
+    expect(positions(positionedSectors(visibleSectors(sortSlicesByType(source.slices), view.hiddenSliceIndexes.get("e0")), rotation)))
+      .toEqual(positions(positionedSectors(visibleSectors(sortSlicesByType(remaining.slices)), next.plateRotations.get("e0") ?? 0)));
+  });
+
+  it("animates source compaction and target gap preparation with matching angular endpoints", () => {
+    const start = state({
+      b1: plate("target", ["lemon", "strawberry"]),
+      b2: plate("source", ["blueberry", "lemon", "lemon", "mint"]),
+    });
+    const event: TransferEvent = { ...transfer, cakeTypeId: "lemon", sliceCount: 1 };
+    const after = state({
+      b1: plate("target", ["lemon", "lemon", "strawberry"]),
+      b2: plate("source", ["blueberry", "lemon", "mint"]),
+    });
+    const active: Presentation = {
+      id: 16, placedSlotId: "b2", startState: start, steps: [{ state: after, events: [event] }], index: 0, phase: "rotate",
+    };
+    const rotating = buildBoardView(after, active);
+    const resolving = buildBoardView(after, { ...active, phase: "resolve" });
+    const receivingMotion = rotating.sectorMotions.get("b1");
+    const departingMotion = resolving.sectorMotions.get("b2");
+    if (!receivingMotion || !departingMotion) throw new Error("Expected both sector animations");
+    expect(interpolateSectorOffsets(receivingMotion, 0)).toEqual([0, 0, -60, 0, 0, 0]);
+    expect(interpolateSectorOffsets(receivingMotion, 1)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(resolving.hiddenSliceIndexes.get("b2")).toEqual(new Set([2]));
+    expect(interpolateSectorOffsets(departingMotion, .5)).toEqual([0, 0, 0, -30, 0, 0]);
+    expect(interpolateSectorOffsets(departingMotion, 1)).toEqual([0, 0, 0, -60, 0, 0]);
+    const sourceRotation = resolving.plateRotations.get("b2") ?? 0;
+    expect(resolving.flights[0].spinFrom).toBe(normalizeAngle(120 + sourceRotation));
+    expect(resolving.sectorMotions.has("b1")).toBe(false);
   });
 
   it("marks the previous transfer target as arrived and the clearing slot during a clear step", () => {
