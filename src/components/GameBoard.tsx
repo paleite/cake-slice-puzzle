@@ -56,9 +56,9 @@ export function GameBoard() {
         <path d={boardPath} transform="translate(0 5)" fill="#a46d51" opacity=".16" filter="url(#board-table-shadow)" strokeLinejoin="round"/>
         <path d={boardPath} fill="url(#board-tabletop)" stroke="#e6c6af" strokeWidth="5" strokeLinejoin="round"/>
         <path d={boardPath} fill="none" stroke="#fffdf6" strokeWidth="2" strokeLinejoin="round"/>
-        {sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, available, className }) => (
+        {sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => (
           <g key={slot.id} transform={objectTransform(projection)}>
-            {slot.plate === null ? <PlateArt projection={projection} empty available={available}/> : (
+            {slot.plate === null ? <PlateArt projection={projection} empty/> : (
               <g className={className}>
                 <PlateScene
                   plate={slot.plate}
