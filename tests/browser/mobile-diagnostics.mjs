@@ -16,6 +16,8 @@ const variants = [
   { query: "?renderer=split&graphics=compatible", graphics: "compatible", motion: true, speculation: true, split: true },
   { query: "?noBoard=1", graphics: "enhanced", motion: true, speculation: true, noBoard: true },
   { query: "?noGradients=1&graphics=compatible", graphics: "compatible", motion: true, speculation: true, noGradients: true },
+  { query: "?renderer=pixi", graphics: "enhanced", motion: true, speculation: true, pixi: true },
+  { query: "?renderer=pixi&graphics=compatible&noMotion=1&noSpeculation=1", graphics: "compatible", motion: false, speculation: false, pixi: true },
 ];
 
 const plate = (id, flavor, quantity) => ({ id, slices: Array.from({ length: quantity }, () => ({ cakeTypeId: flavor })) });
@@ -29,7 +31,7 @@ const fixture = {
   score: 0, cakesCleared: 0, status: "playing", randomSeed: 42,
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let expectedState;
 let expectedWells;
 try {
@@ -42,7 +44,7 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.addInitScript(({ game, unsupported }) => {
+      await page.addInitScript(({ game, unsupported, pixi }) => {
         localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game));
         localStorage.setItem("cake-slice-puzzle:high-score:v1", "22600");
 
@@ -59,11 +61,25 @@ try {
             return super.postMessage(message, ...args);
           }
         };
+        if (pixi) {
+          window.diagnosticDrawCalls = 0;
+          for (const Context of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+            if (!Context) continue;
+            for (const method of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+              const original = Context.prototype[method];
+              if (typeof original !== "function") continue;
+              Context.prototype[method] = function (...args) {
+                window.diagnosticDrawCalls++;
+                return original.apply(this, args);
+              };
+            }
+          }
+        }
         if (unsupported) {
           const supports = CSS.supports.bind(CSS);
           CSS.supports = (...args) => args[0] === "filter" ? false : supports(...args);
         }
-      }, { game: fixture, unsupported: variant.unsupported ?? false });
+      }, { game: fixture, unsupported: variant.unsupported ?? false, pixi: variant.pixi ?? false });
       const label = variant.unsupported ? "automatic fallback" : variant.query || "automatic";
       await page.goto(url + variant.query);
       await page.locator(".board").waitFor({ state: "visible" });
@@ -82,6 +98,28 @@ try {
         console.log(label + ": no board artwork or input, HUD/tray and startup speculation retained");
         continue;
       }
+      if (variant.pixi) {
+        await page.locator(".board-pixi[data-state=ready] canvas").waitFor({ state: "visible" });
+        await page.locator(".board[aria-busy=false]").waitFor({ state: "visible" });
+        assert.equal(await page.locator(".board svg").count(), 0, label + ": no board SVG");
+        assert.equal(await page.locator(".board canvas").count(), 1, label);
+        assert.equal(await page.locator(".board-slot").count(), 20, label);
+        assert.ok(await page.evaluate(() => window.diagnosticDrawCalls > 0), label + ": actual WebGL draw");
+        const canvasSize = async () => page.locator(".board canvas").evaluate((canvas) => ({
+          width: canvas.width, height: canvas.height,
+          cssWidth: canvas.getBoundingClientRect().width,
+          boardWidth: canvas.closest(".board").getBoundingClientRect().width,
+        }));
+        const initialSize = await canvasSize();
+        assert.ok(initialSize.width > 0 && initialSize.height > 0, label);
+        assert.ok(Math.abs(initialSize.cssWidth - initialSize.boardWidth) < 1, label);
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.waitForFunction((width) => document.querySelector(".board canvas").width !== width, initialSize.width);
+        const resized = await canvasSize();
+        assert.ok(Math.abs(resized.cssWidth - resized.boardWidth) < 1, label + ": resized alignment");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.waitForFunction((width) => document.querySelector(".board canvas").width === width, initialSize.width);
+      } else {
       const artwork = await page.evaluate(async () => {
         const board = document.querySelector(".board");
         const rect = board.getBoundingClientRect();
@@ -125,6 +163,7 @@ try {
         }
       }
 
+      }
       const filters = await page.evaluate(async () => {
         const image = document.querySelector(".tray__surface");
         const source = await (await fetch(image.currentSrc || image.src)).text();
@@ -168,6 +207,10 @@ try {
       assert.equal(after.highScore, 22600, label);
       if (expectedState === undefined) expectedState = after.game;
       else assert.deepEqual(after.game, expectedState, label + ": same logical result");
+      if (variant.pixi) {
+        assert.equal(await page.locator(".board-pixi").getAttribute("data-state"), "ready", label);
+        assert.equal(await page.locator(".board svg").count(), 0, label);
+      }
       assert.deepEqual(errors, [], label + ": page errors");
       console.log(label + ": graphics, motion, worker and persistence verified");
     } finally {

@@ -1,10 +1,11 @@
-import type { CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { buildBoardView } from "../presentation/board-view";
 import {
-  ART_ORIGIN, BOARD_VIEWBOX, TABLE_HEIGHT, COLUMN_PITCH, ROW_PITCH, createObjectProjection,
+  ART_ORIGIN, BOARD_VIEWBOX, createObjectProjection,
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
+import { boardPath } from "../presentation/board-tabletop";
 import { getPresentationStep } from "../presentation/model";
 import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
@@ -13,13 +14,10 @@ import { PlateArt } from "./PlateArt";
 import { SliceFlight } from "./SliceFlight";
 import { SplitArt } from "./SplitArt";
 
-const boardCorners = [
-  [-2 * COLUMN_PITCH - 8, -2.5 * ROW_PITCH - 8],
-  [2 * COLUMN_PITCH + 8, -2.5 * ROW_PITCH - 8],
-  [2 * COLUMN_PITCH + 8, 2.5 * ROW_PITCH + 8],
-  [-2 * COLUMN_PITCH - 8, 2.5 * ROW_PITCH + 8],
-].map(([x, y]) => projectBoard({ x, y, z: TABLE_HEIGHT }));
-const boardPath = "M" + boardCorners.map((point) => `${point.x} ${point.y}`).join(" L") + " Z";
+const PixiBoard = lazy(() => import("./PixiBoard").catch(() => ({
+  default: () => <div className="board-diagnostic-placeholder" role="alert">PixiJS module could not load. Reload to retry.</div>,
+})));
+
 
 export function GameBoard() {
   const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
@@ -27,13 +25,15 @@ export function GameBoard() {
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
   const placeSelectedPlate = useGameStore((state) => state.placeSelectedPlate);
   const presentation = useGameStore((state) => state.presentation);
-  const view = buildBoardView({ slots }, presentation);
+  const view = useMemo(() => buildBoardView({ slots }, presentation), [slots, presentation]);
+  const pixi = diagnostics.renderer === "pixi" && !diagnostics.noBoard;
+  const [pixiReady, setPixiReady] = useState(false);
   const clearEvents = presentation?.phase === "resolve" ? getPresentationStep(presentation)?.events ?? [] : [];
   const sceneSlots = view.slots.map((slot) => {
     const position = getBoardPosition(slot.row, slot.column);
     const projection = createObjectProjection(position);
     const hidden = view.hiddenSliceIndexes.get(slot.id);
-    const available = !pending && !view.isAnimating && slot.plate === null && selectedPlateId !== null;
+    const available = (!pixi || pixiReady) && !pending && !view.isAnimating && slot.plate === null && selectedPlateId !== null;
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
     const classNames = ["board-scene__plate"];
     if (view.clearingSlotIds.has(slot.id)) classNames.push("board-scene__plate--clearing");
@@ -93,7 +93,8 @@ export function GameBoard() {
     <section
       className={view.isAnimating ? "board board--animating" : "board"}
       aria-label="Cake board"
-      aria-busy={pending || view.isAnimating}
+      aria-busy={pending || view.isAnimating || (pixi && !pixiReady)}
+      data-renderer={diagnostics.noBoard ? "none" : diagnostics.renderer}
       style={{
         "--clear-ms": `${STEP_TIMING.clearMs}ms`,
         "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height,
@@ -101,6 +102,10 @@ export function GameBoard() {
     >
       {diagnostics.noBoard ? (
         <div className="board-diagnostic-placeholder" role="status">Board rendering disabled for diagnosis</div>
+      ) : pixi ? (
+        <Suspense fallback={<div className="board-diagnostic-placeholder" role="status">Loading PixiJS…</div>}>
+          <PixiBoard view={view} presentation={presentation} onReadyChange={setPixiReady}/>
+        </Suspense>
       ) : (
         <>
           <svg className="board-scene" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`} aria-hidden="true">

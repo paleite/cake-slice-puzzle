@@ -24,6 +24,9 @@ describe("diagnostic URL flags", () => {
     expect(readDiagnostics("?noPatterns=1", true)).toEqual({ ...defaults, noPatterns: true });
     expect(readDiagnostics("?noGradients=1", true)).toEqual({ ...defaults, noGradients: true });
     expect(readDiagnostics("?renderer=split", true)).toEqual({ ...defaults, renderer: "split" });
+    expect(readDiagnostics("?renderer=pixi", true)).toEqual({ ...defaults, renderer: "pixi" });
+    expect(readDiagnostics("?renderer=svg", true)).toEqual(defaults);
+    expect(readDiagnostics("?renderer=pixi&noMotion=1&noSpeculation=1", true)).toEqual({ ...defaults, renderer: "pixi", noMotion: true, speculationEnabled: false });
     expect(readDiagnostics("?noBoard=1", true)).toEqual({ ...defaults, noBoard: true });
     expect(readDiagnostics("?renderer=split&graphics=compatible", true)).toEqual({ ...defaults, renderer: "split", graphics: "compatible" });
     expect(readDiagnostics("?renderer=other&noBoard=0", true)).toEqual(defaults);

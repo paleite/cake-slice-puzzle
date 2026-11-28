@@ -558,3 +558,14 @@ button:focus-visible {
 :root[data-gradients="off"] body {
   background-image: url("./assets/cake/countertop-flat.svg");
 }
+
+.board-pixi {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.board-pixi canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
