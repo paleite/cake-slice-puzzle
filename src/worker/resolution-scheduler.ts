@@ -1,5 +1,7 @@
 import { prioritizePlacements, resolutionKey, type ResolutionRequest } from "../game/resolution-request";
 import { searchResolution, type ResolutionPlan } from "../game/resolver";
+import { resolvePlacement } from "../game/placement";
+import { searchSurvivableTray, SURVIVAL_POLICY, type GeneratedTray } from "../game/survivable-generator";
 import type { MergeCandidate } from "../game/transfers";
 import type { GameState } from "../game/types";
 
@@ -8,10 +10,23 @@ export type ResolverCommand =
   | { type: "schedule"; game: GameState; selectedPlateId: string | null }
   | { type: "resolve"; id: number; request: ResolutionRequest }
   | { type: "cancel" };
-export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan };
+export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan; refill?: GeneratedTray };
 
 type Checkpoint = { search: Generator<number, ResolutionPlan, void>; visited: number };
 type ScheduledRequest = { key: string; request: ResolutionRequest };
+type RefillCheckpoint = { key: string; candidates: CachedPlan; search: Generator<number, GeneratedTray | null, void> };
+
+function refillKey(request: ResolutionRequest): string {
+  return resolutionKey(request) + ':' + request.startState.randomSeed + ':' + request.startState.cakesCleared
+    + ':' + SURVIVAL_POLICY.maximumCandidates + ':' + SURVIVAL_POLICY.maximumWork;
+}
+
+function* searchRefill(request: ResolutionRequest, candidates: CachedPlan): Generator<number, GeneratedTray | null, void> {
+  const { state } = resolvePlacement(request.startState, request.targetSlotId, candidates);
+  if (state.status !== 'playing') return null;
+  return (yield* searchSurvivableTray(state)).generated;
+}
+
 type CacheEntry = { candidates: CachedPlan; weight: number };
 
 const DEFAULT_LIMITS = {
@@ -30,6 +45,8 @@ export class ResolutionScheduler {
   private readonly completed = new Map<string, CacheEntry>();
   private readonly checkpoints = new Map<string, Checkpoint>();
   private completedWeight = 0;
+  private readonly refills = new Map<string, GeneratedTray | null>();
+  private refillCheckpoint: RefillCheckpoint | null = null;
   private speculative: ScheduledRequest[] = [];
   private finishedSpeculation = new Set<string>();
   private urgent: ({ id: number } & ScheduledRequest) | null = null;
@@ -59,6 +76,11 @@ export class ResolutionScheduler {
         break;
     }
     this.activeKey = this.nextKey();
+    const next = this.nextRequest();
+    if (this.refillCheckpoint !== null && (next === undefined || refillKey(next.request) !== this.refillCheckpoint.key)) {
+      this.refillCheckpoint.search.return(null);
+      this.refillCheckpoint = null;
+    }
     this.trimCheckpoints();
   }
 
@@ -109,13 +131,29 @@ export class ResolutionScheduler {
     }
   }
 
-  private finish(key: string, candidates: CachedPlan): void {
+  private finish(key: string, candidates: CachedPlan, refill: GeneratedTray | null = null): void {
     this.finishedSpeculation.add(key);
     const urgent = this.urgent;
     if (urgent !== null && urgent.key === key) {
       this.urgent = null;
-      this.reply({ type: "resolved", id: urgent.id, candidates });
+      this.reply({ type: "resolved", id: urgent.id, candidates, ...(refill === null ? {} : { refill }) });
     }
+  }
+
+  private completePlan(scheduled: ScheduledRequest, candidates: CachedPlan): void {
+    if (scheduled.request.startState.tray.length !== 0) {
+      this.finish(scheduled.key, candidates);
+      return;
+    }
+    const key = refillKey(scheduled.request);
+    const cached = this.refills.get(key);
+    if (cached !== undefined) {
+      this.refills.delete(key);
+      this.refills.set(key, cached);
+      this.finish(scheduled.key, candidates, cached);
+      return;
+    }
+    this.refillCheckpoint = { key, candidates, search: searchRefill(scheduled.request, candidates) };
   }
 
   /** Run a cooperative quantum. The work limit controls scheduling only;
@@ -131,9 +169,27 @@ export class ResolutionScheduler {
       }
       const { key, request } = scheduled;
       this.activeKey = key;
+      if (this.refillCheckpoint !== null) {
+        const checkpoint = this.refillCheckpoint;
+        const result = checkpoint.search.next();
+        iterations++;
+        if (result.done) {
+          this.refillCheckpoint = null;
+          const capacity = Math.min(20, this.limits.completedPlans);
+          if (capacity > 0) {
+            this.refills.set(checkpoint.key, result.value);
+            for (const oldKey of this.refills.keys()) {
+              if (this.refills.size <= capacity) break;
+              this.refills.delete(oldKey);
+            }
+          }
+          this.finish(key, checkpoint.candidates, result.value);
+        }
+        continue;
+      }
       const cached = this.readCache(key);
       if (cached !== undefined) {
-        this.finish(key, cached);
+        this.completePlan(scheduled, cached);
         iterations++;
         continue;
       }
@@ -150,7 +206,7 @@ export class ResolutionScheduler {
         if (result.done) {
           this.checkpoints.delete(key);
           this.writeCache(key, result.value.candidates);
-          this.finish(key, result.value.candidates);
+          this.completePlan(scheduled, result.value.candidates);
           break;
         }
         checkpoint.visited = result.value;
@@ -166,6 +222,7 @@ export class ResolutionScheduler {
     return {
       completedPlans: this.completed.size,
       completedWeight: this.completedWeight,
+      completedRefills: this.refills.size,
       suspendedSearches: suspended.length,
       suspendedStates: suspended.reduce((sum, [, checkpoint]) => sum + checkpoint.visited, 0),
     };

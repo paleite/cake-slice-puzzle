@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from "./config";
-import { preparePlacement } from "./game";
+import { preparePlacement } from "./placement";
 import { getAdjacentSlotIds } from "./geometry";
 import { CAKE_TYPES, type GameState, type SlotId } from "./types";
 
@@ -13,11 +13,13 @@ export function resolutionKey({ startState, targetSlotId }: ResolutionRequest): 
       slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0).join("")).join("|");
 }
 
-function matchingCounts({ startState, targetSlotId }: ResolutionRequest) {
+export function matchingCounts({ startState, targetSlotId }: ResolutionRequest) {
   const byId = new Map(startState.slots.map((slot) => [slot.id, slot.plate]));
   const origin = byId.get(targetSlotId);
   let matching = 0;
   let possibleClears = 0;
+  let immediate = 0;
+  let matchingTypes = 0;
   for (const flavor of CAKE_TYPES) {
     const originCount = origin?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
     if (originCount === 0) continue;
@@ -34,10 +36,17 @@ function matchingCounts({ startState, targetSlotId }: ResolutionRequest) {
         total += count;
       }
     }
+    if (total > originCount) matchingTypes++;
+    if (getAdjacentSlotIds(targetSlotId).some((id) => {
+      const plate = byId.get(id);
+      return plate !== null && plate !== undefined && plate.slices.length > 0
+        && plate.slices.every((slice) => slice.cakeTypeId === flavor)
+        && plate.slices.length + originCount >= GAME_CONFIG.plateCapacity;
+    })) immediate++;
     matching += total - originCount;
     possibleClears += Math.floor(total / GAME_CONFIG.plateCapacity);
   }
-  return { matching, possibleClears };
+  return { matching, possibleClears, immediate, matchingTypes };
 }
 
 /** With no origin-connected matching neighbor no transfer is possible.
@@ -56,7 +65,7 @@ export function prioritizePlacements(game: GameState, selectedPlateId: string | 
     const startState = preparePlacement(game, plate.id, slot.id);
     if (startState === null) return [];
     const request: ResolutionRequest = { startState, targetSlotId: slot.id };
-    if (!hasMatchingNeighbor(request)) return [];
+    if (game.tray.length !== 1 && !hasMatchingNeighbor(request)) return [];
     return [{ request, selected: Number(plate.id === selectedPlateId), ...matchingCounts(request) }];
   }));
   candidates.sort((left, right) => right.selected - left.selected

@@ -1,8 +1,12 @@
 import { createEmptySlots, getAdjacentSlotIds } from "./geometry";
 import { generateTray } from "./generator";
-import { planResolution, replayResolution } from "./resolver";
+import { planResolution } from "./resolver";
+import { preparePlacement, resolvePlacement, type PlacementResult } from "./placement";
+import { generateSurvivableTray, type GeneratedTray } from "./survivable-generator";
+export { preparePlacement } from "./placement";
+export type { PlacementResult } from "./placement";
 import type { MergeCandidate } from "./transfers";
-import type { GameEvent, GameState, Plate, ResolveStep, SlotId } from "./types";
+import type { GameState, Plate, SlotId } from "./types";
 
 // Keep the original compact opening when it is already settled. Otherwise
 // use a centered checkerboard layout: none of its three slots are neighbors.
@@ -33,41 +37,14 @@ export function createNewGame(seed: number): GameState {
   };
 }
 
-export type PlacementResult = {
-  state: GameState;
-  events: GameEvent[];
-  steps: ResolveStep[];
-  startState: GameState;
-};
-
-export function preparePlacement(state: GameState, plateId: string, targetSlotId: SlotId): GameState | null {
-  if (state.status !== "playing") return null;
-  const plate = state.tray.find((candidate) => candidate.id === plateId);
-  const targetSlot = state.slots.find((slot) => slot.id === targetSlotId);
-  if (plate === undefined || targetSlot === undefined || targetSlot.plate !== null) {
-    return null;
-  }
-
-  return {
-    ...state,
-    slots: state.slots.map((slot) => slot.id === targetSlotId ? { ...slot, plate } : slot),
-    tray: state.tray.filter((candidate) => candidate.id !== plateId),
-  };
-}
-
-export function finishPlacement(placedState: GameState, targetSlotId: SlotId, candidates: readonly MergeCandidate[]): PlacementResult {
-  const resolved = replayResolution(placedState, targetSlotId, candidates);
-  let nextState = resolved.state;
-
-  if (nextState.tray.length === 0) {
-    const generated = generateTray(nextState.randomSeed, nextState.cakesCleared);
-    nextState = { ...nextState, tray: generated.tray, randomSeed: generated.seed };
-  }
-
-  const boardIsFull = nextState.slots.every((slot) => slot.plate !== null);
-  if (boardIsFull) nextState = { ...nextState, status: "game-over" };
-
-  return { state: nextState, events: resolved.events, steps: resolved.steps, startState: placedState };
+/** Commit only after the replacement tray (if required) is available.
+ * Worker and synchronous callers use the identical generation policy. */
+export function finishPlacement(placedState: GameState, targetSlotId: SlotId, candidates: readonly MergeCandidate[], refill?: GeneratedTray): PlacementResult {
+  const result = resolvePlacement(placedState, targetSlotId, candidates);
+  const state = result.state;
+  if (state.status !== "playing" || state.tray.length !== 0) return result;
+  const generated = refill ?? generateSurvivableTray(state).generated;
+  return { ...result, state: { ...state, tray: generated.tray, randomSeed: generated.seed } };
 }
 
 export function placePlate(state: GameState, plateId: string, targetSlotId: SlotId): PlacementResult {
