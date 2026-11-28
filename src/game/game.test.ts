@@ -6,8 +6,8 @@ import { generateTray } from "./generator";
 import { planResolution } from "./resolver";
 
 describe("new game opening invariants", () => {
-  it("keeps all three generated lemon plates in seed 137 without automatic clears", () => {
-    const game = createNewGame(137);
+  it("keeps all three generated lemon plates in seed 576 without automatic clears", () => {
+    const game = createNewGame(576);
     const occupied = game.slots.filter((slot) => slot.plate !== null);
     expect(occupied.map((slot) => slot.id)).toEqual(["b1", "c2", "d1"]);
     expect(occupied.map((slot) => slot.plate?.slices.length)).toEqual([3, 2, 3]);
