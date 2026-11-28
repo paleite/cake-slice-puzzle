@@ -59,6 +59,32 @@ describe("shared perspective camera", () => {
     }
   });
 
+  it("fills the tighter viewBox without clipping the tabletop or projected cake geometry", () => {
+    const corners = [-2 * COLUMN_PITCH - 8, 2 * COLUMN_PITCH + 8].flatMap((x) =>
+      [-2.5 * ROW_PITCH - 8, 2.5 * ROW_PITCH + 8].map((y) => projectBoard({ x, y, z: TABLE_HEIGHT })));
+    const width = Math.max(...corners.map((point) => point.x)) - Math.min(...corners.map((point) => point.x));
+    expect(width / BOARD_VIEWBOX.width).toBeGreaterThan(.95);
+    for (const point of corners) {
+      expect(point.x).toBeGreaterThan(5);
+      expect(point.x).toBeLessThan(BOARD_VIEWBOX.width - 5);
+      expect(point.y).toBeGreaterThan(5);
+      expect(point.y).toBeLessThan(BOARD_VIEWBOX.height - 5);
+    }
+    for (const slot of SLOT_LAYOUT) {
+      const position = getSlotWorldPosition(slot.id);
+      for (let angle = 0; angle < 360; angle += 5) {
+        const radians = angle * Math.PI / 180;
+        for (const [radius, z] of [[46, TABLE_HEIGHT], [46, 0], [CAKE_RADIUS, CAKE_HEIGHT + 12]]) {
+          const point = projectBoard({ x: position.x + radius * Math.cos(radians), y: position.y + radius * Math.sin(radians), z });
+          expect(point.x).toBeGreaterThan(0);
+          expect(point.x).toBeLessThan(BOARD_VIEWBOX.width);
+          expect(point.y).toBeGreaterThan(0);
+          expect(point.y).toBeLessThan(BOARD_VIEWBOX.height);
+        }
+      }
+    }
+  });
+
   it("uses identical world projection for stationary and moving geometry", () => {
     for (const source of SLOT_LAYOUT) {
       for (const target of SLOT_LAYOUT) {

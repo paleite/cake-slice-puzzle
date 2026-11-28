@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "../game/config";
+import { isCompletePlate } from "../game/completion";
 import type { Plate as PlateType } from "../game/types";
 import { CAKE_HEIGHT, visibleSectors } from "../presentation/cake-geometry";
 import { CENTER_WORLD_POSITION, createObjectProjection, type ObjectProjection } from "../presentation/camera";
@@ -40,15 +41,15 @@ export function PlateScene({ plate, projection, rotationDegrees = 0, animateRota
   const sectors = visibleSectors(sortSlicesByType(plate.slices), hiddenSliceIndexes);
   const visibleSliceCount = sectors.filter((flavor) => flavor !== null).length;
   const displayRotation = useCakeRotation(rotationDegrees, animateRotation);
-  const isFullCake = visibleSliceCount === GAME_CONFIG.plateCapacity;
+  const showCompletionFace = visibleSliceCount === GAME_CONFIG.plateCapacity && isCompletePlate(plate);
   const facePoint = projection.project(0, 0, CAKE_HEIGHT);
 
   return (
     <>
       <PlateArt projection={projection}/>
       <CakeBody sectors={sectors} rotation={displayRotation} projection={projection}/>
-      {isFullCake && (
-        <g aria-hidden="true" transform={`translate(${facePoint.x} ${facePoint.y}) scale(${.62 * facePoint.scale})`}>
+      {showCompletionFace && (
+        <g className="cake-completion-face" aria-hidden="true" transform={`translate(${facePoint.x} ${facePoint.y}) scale(${.62 * facePoint.scale})`}>
           <Face medallion/>
         </g>
       )}

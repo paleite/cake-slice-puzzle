@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptySlots } from "./geometry";
-import { findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
+import { applyMergeCandidate, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
+import { isCompletePlate } from "./completion";
 import type { CakeTypeId, GameState, Plate, SlotId } from "./types";
 
 function plate(id: string, types: CakeTypeId[]): Plate { return { id, slices: types.map((cakeTypeId) => ({ cakeTypeId })) }; }
@@ -24,6 +25,48 @@ describe("findMergeCandidate", () => {
     const result = findMergeCandidate(state({ b0: plate("full", ["orange", "orange", "orange", "orange", "chocolate", "lemon"]), b1: plate("origin", ["orange", "orange", "mint", "mint", "mint"])}), "b1", new Set());
     expect(result).toMatchObject({ targetSlotId: "b1", cakeTypeId: "orange" });
     expect(result?.transfers[0]).toMatchObject({ sourceSlotId: "b0", sliceCount: 1 });
+  });
+
+  it("prioritizes every legal completing destination over larger mixed groups", () => {
+    const gameState = state({
+      c2: plate("incoming", ["strawberry", "strawberry"]),
+      c3: plate("mixed", ["strawberry", "strawberry", "strawberry", "strawberry", "lemon"]),
+    });
+    const candidate = findMergeCandidate(gameState, "c2", new Set());
+    expect(candidate).toMatchObject({ cakeTypeId: "strawberry", targetSlotId: "c2", completesCake: true });
+    expect(candidate?.transfers).toEqual([
+      { type: "transfer", sourceSlotId: "c3", targetSlotId: "c2", cakeTypeId: "strawberry", sliceCount: 4 },
+    ]);
+  });
+
+  it("finds a direct strawberry completion for every two-plate flavor/capacity combination where one exists", () => {
+    for (let leftMatching = 1; leftMatching <= 5; leftMatching++) {
+      for (let rightMatching = 1; rightMatching <= 5; rightMatching++) {
+        for (let leftOther = 0; leftOther <= 6 - leftMatching; leftOther++) {
+          for (let rightOther = 0; rightOther <= 6 - rightMatching; rightOther++) {
+            const gameState = state({
+              c2: plate("left", [...Array<CakeTypeId>(leftMatching).fill("strawberry"), ...Array<CakeTypeId>(leftOther).fill("lemon")]),
+              c3: plate("right", [...Array<CakeTypeId>(rightMatching).fill("strawberry"), ...Array<CakeTypeId>(rightOther).fill("mint")]),
+            });
+            const candidate = findMergeCandidate(gameState, "c2", new Set());
+            const completionPossible = leftMatching + rightMatching >= 6 && (leftOther === 0 || rightOther === 0);
+            expect(candidate?.completesCake === true).toBe(completionPossible);
+            if (candidate === null) {
+              expect(leftMatching + leftOther).toBe(6);
+              expect(rightMatching + rightOther).toBe(6);
+              continue;
+            }
+            const result = applyMergeCandidate(gameState, candidate);
+            expect(result.slots.flatMap((slot) => slot.plate?.slices.map((slice) => slice.cakeTypeId) ?? []).sort())
+              .toEqual(gameState.slots.flatMap((slot) => slot.plate?.slices.map((slice) => slice.cakeTypeId) ?? []).sort());
+            expect(result.slots.every((slot) => (slot.plate?.slices.length ?? 0) <= 6)).toBe(true);
+            const target = result.slots.find((slot) => slot.id === candidate.targetSlotId)?.plate;
+            expect(target != null && isCompletePlate(target)).toBe(completionPossible);
+            expect(findMergeCandidate(gameState, "c2", new Set())).toEqual(candidate);
+          }
+        }
+      }
+    }
   });
 
   it("ignores excluded types and disconnected matching pairs", () => {

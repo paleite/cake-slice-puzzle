@@ -8,6 +8,7 @@ export type MergeCandidate = {
   transfers: TransferEvent[];
   completesCake: boolean;
   targetExistingCount: number;
+  targetFreeCapacity: number;
 };
 
 function getPlate(state: GameState, slotId: SlotId) {
@@ -43,29 +44,19 @@ export function getMatchingComponentSlotIds(state: GameState, originSlotId: Slot
   return [...visited];
 }
 
-function selectMergeTargetSlotId(state: GameState, component: readonly SlotId[], cakeTypeId: CakeTypeId, slotOrder: ReadonlyMap<SlotId, number>): SlotId | null {
-  const eligible = component.filter((slotId) => getFreeCapacity(state, slotId) > 0);
-  eligible.sort((left, right) => {
-    const countDifference = countType(state, right, cakeTypeId) - countType(state, left, cakeTypeId);
-    // Equal groups sort into the plate with the most room, so two mixed plates can
-    // exchange different colors in opposite directions instead of overfilling one.
-    const capacityDifference = getFreeCapacity(state, right) - getFreeCapacity(state, left);
-    return countDifference || capacityDifference
-      || ((slotOrder.get(left) ?? Number.MAX_SAFE_INTEGER) - (slotOrder.get(right) ?? Number.MAX_SAFE_INTEGER));
-  });
-  return eligible[0] ?? null;
-}
-
-function buildMergeCandidate(state: GameState, originSlotId: SlotId, cakeTypeId: CakeTypeId, slotOrder: ReadonlyMap<SlotId, number>): MergeCandidate | null {
-  const component = getMatchingComponentSlotIds(state, originSlotId, cakeTypeId);
-  if (component.length < 2) return null;
-  const targetSlotId = selectMergeTargetSlotId(state, component, cakeTypeId, slotOrder);
-  if (targetSlotId === null) return null;
+function buildMergeCandidate(
+  state: GameState,
+  component: readonly SlotId[],
+  cakeTypeId: CakeTypeId,
+  targetSlotId: SlotId,
+  slotOrder: ReadonlyMap<SlotId, number>,
+): MergeCandidate | null {
   const targetPlate = getPlate(state, targetSlotId);
   if (targetPlate === null) return null;
 
   const targetExistingCount = countType(state, targetSlotId, cakeTypeId);
-  let remainingCapacity = getFreeCapacity(state, targetSlotId);
+  const targetFreeCapacity = getFreeCapacity(state, targetSlotId);
+  let remainingCapacity = targetFreeCapacity;
   const transfers: TransferEvent[] = [];
   const sources = component.filter((slotId) => slotId !== targetSlotId).sort(
     (left, right) => (slotOrder.get(left) ?? Number.MAX_SAFE_INTEGER) - (slotOrder.get(right) ?? Number.MAX_SAFE_INTEGER),
@@ -88,6 +79,7 @@ function buildMergeCandidate(state: GameState, originSlotId: SlotId, cakeTypeId:
     completesCake: targetPlate.slices.length + transferred === GAME_CONFIG.plateCapacity
       && targetExistingCount + transferred === GAME_CONFIG.plateCapacity,
     targetExistingCount,
+    targetFreeCapacity,
   };
 }
 
@@ -96,12 +88,21 @@ export function findMergeCandidate(state: GameState, originSlotId: SlotId, exclu
   const slotOrder = new Map<SlotId, number>(state.slots.map((slot, index) => [slot.id, index]));
   const candidates = getCakeTypes(state, originSlotId)
     .filter((cakeTypeId) => !excludedCakeTypeIds.has(cakeTypeId))
-    .map((cakeTypeId) => buildMergeCandidate(state, originSlotId, cakeTypeId, slotOrder))
+    .flatMap((cakeTypeId) => {
+      const component = getMatchingComponentSlotIds(state, originSlotId, cakeTypeId);
+      if (component.length < 2) return [];
+      // Evaluate every legal destination before ranking. A smaller pure group
+      // may complete a cake that a larger mixed group has no room to complete.
+      return component
+        .filter((targetSlotId) => getFreeCapacity(state, targetSlotId) > 0)
+        .map((targetSlotId) => buildMergeCandidate(state, component, cakeTypeId, targetSlotId, slotOrder));
+    })
     .filter((candidate): candidate is MergeCandidate => candidate !== null);
 
   candidates.sort((left, right) => {
     if (left.completesCake !== right.completesCake) return left.completesCake ? -1 : 1;
     if (left.targetExistingCount !== right.targetExistingCount) return right.targetExistingCount - left.targetExistingCount;
+    if (left.targetFreeCapacity !== right.targetFreeCapacity) return right.targetFreeCapacity - left.targetFreeCapacity;
     const targetDifference = (slotOrder.get(left.targetSlotId) ?? 0) - (slotOrder.get(right.targetSlotId) ?? 0);
     if (targetDifference !== 0) return targetDifference;
     return (slotOrder.get(left.transfers[0]?.sourceSlotId ?? left.targetSlotId) ?? 0)

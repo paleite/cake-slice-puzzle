@@ -53,7 +53,7 @@ button:focus-visible {
   max-height: var(--app-height, 100dvh);
   min-height: 0;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   overflow: hidden;
 }
 .game-shell::before {
@@ -85,7 +85,7 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 2px 4px 0;
+  padding: 2px 12px 0;
 }
 .hud__scores {
   display: grid;
@@ -205,8 +205,8 @@ button:focus-visible {
   align-self: center;
   justify-self: center;
   width: 100%;
-  width: min(100cqw, calc(100cqh * 1.0188679245));
-  aspect-ratio: 540 / 530;
+  width: min(100cqw, calc(100cqh * var(--board-aspect)));
+  aspect-ratio: var(--board-aspect);
   min-width: 0;
   min-height: 0;
 }
@@ -278,6 +278,7 @@ button:focus-visible {
   display: grid;
   gap: 1px;
   padding: 8px 18px 12px;
+  margin-inline: 8px;
 }
 .tray__surface {
   position: absolute;
@@ -429,12 +430,13 @@ button:focus-visible {
 }
 
 @media (min-width: 480px) {
-  .game-shell { padding-inline: 24px; }
+  .game-shell { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 }
 
 @media (max-width: 380px) {
-  .game-shell { padding-inline: 12px; }
-  .tray { padding-inline: 15px; }
+  .game-shell { padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); }
+  .game-shell > .hud { padding-inline: 10px; }
+  .tray { padding-inline: 15px; margin-inline: 6px; }
   .hud__actions { gap: 8px; }
 }
 @media (max-height: 600px) {
