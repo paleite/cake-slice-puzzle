@@ -17,6 +17,7 @@ export function GameScreen() {
   usePresentationDriver();
   const [menuOpen, setMenuOpen] = useState(false);
   const score = useGameStore((state) => state.game.score);
+  const highScore = useGameStore((state) => state.highScore);
   const cakesCleared = useGameStore((state) => state.game.cakesCleared);
   const status = useGameStore((state) => state.game.status);
   const lastEvents = useGameStore((state) => state.lastEvents);
@@ -36,6 +37,8 @@ export function GameScreen() {
           <strong className="hud__value" key={`score-${hud.score}`}>
             {hud.score.toLocaleString()}
           </strong>
+          <span className="hud__eyebrow hud__record-label">High score</span>
+          <strong className="hud__record">{highScore.toLocaleString()}</strong>
         </div>
         <div className="hud__center">
           <button
@@ -102,6 +105,7 @@ export function GameScreen() {
             <div className="game-over__cake" aria-hidden="true"><Plate plate={HERO_PLATE} /></div>
             <span className="hud__eyebrow">Game over</span>
             <h1>{score.toLocaleString()}</h1>
+            <p>High score: <strong>{highScore.toLocaleString()}</strong></p>
             <p>{cakesCleared} complete cakes cleared</p>
             <button type="button" onClick={restart}>Play again</button>
           </div>
