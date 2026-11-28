@@ -71,11 +71,12 @@ describe("board view", () => {
     expect(view.plateRotations.get("b1")).toBe(120);
   });
 
-  it("empties transfer sources and lands flights in the hidden target wedges", () => {
+  it("hides departing source sectors and lands flights in the hidden target wedges", () => {
     const view = buildBoardView({ slots: [] }, presentation(0, "resolve"));
 
     expect(view.placedSlotId).toBe("b2");
-    expect(view.slots.find((slot) => slot.id === "b2")?.plate).toBeNull();
+    expect(view.slots.find((slot) => slot.id === "b2")?.plate?.slices).toHaveLength(1);
+    expect(view.hiddenSliceIndexes.get("b2")).toEqual(new Set([0]));
     expect(view.slots.find((slot) => slot.id === "b1")?.plate?.slices).toHaveLength(6);
     expect(view.hiddenSliceIndexes.get("b1")).toEqual(new Set([5]));
     expect(view.flights).toEqual([{
@@ -111,9 +112,10 @@ describe("board view", () => {
     expect(view.flights).toHaveLength(2);
     expect(view.flights.map((flight) => [flight.spinFrom, flight.spinTo])).toEqual([
       [240, 60],
-      [240, 120],
+      [300, 120],
     ]);
     expect(view.hiddenSliceIndexes.get("b1")).toEqual(new Set([2, 3]));
+    expect(view.hiddenSliceIndexes.get("b2")).toEqual(new Set([0, 1]));
   });
 
   it("hides the incoming wedge at its color-sorted position", () => {
@@ -140,6 +142,8 @@ describe("board view", () => {
     expect(view.slots.find((slot) => slot.id === "b1")?.plate?.slices).toHaveLength(3);
     expect(view.hiddenSliceIndexes.get("b1")).toEqual(new Set([1]));
     expect(view.plateRotations.get("b1")).toBe(0);
+    expect(view.hiddenSliceIndexes.get("b2")).toEqual(new Set([1]));
+    expect(view.slots.find((slot) => slot.id === "b2")?.plate?.slices).toHaveLength(2);
   });
 
   it("marks the previous transfer target as arrived and the clearing slot during a clear step", () => {
