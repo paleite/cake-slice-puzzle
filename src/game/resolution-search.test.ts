@@ -28,8 +28,8 @@ function objective(game: GameState): readonly [number, number, number] {
 }
 
 function compare(left: readonly number[], right: readonly number[]): number {
-  for (const [index, value] of left.entries()) {
-    if (value !== right[index]) return value - right[index];
+  for (let index = 0; index < left.length; index++) {
+    if (left[index] !== right[index]) return left[index] - right[index];
   }
   return 0;
 }
@@ -44,15 +44,18 @@ function flavorCount(slot: GameState["slots"][number], flavor: CakeTypeId): numb
   return slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
 }
 
-type ReferenceNode = { board: Uint8Array; clears: number; cost: number[]; key: string };
+type ReferenceNode = { board: number[]; clears: number; cost: number[]; key: string };
 
 function referenceSearch(initial: GameState, origin: SlotId) {
   const occupied = initial.slots.filter((slot) => slot.plate !== null);
-  const flavorCountPerSlot = CAKE_TYPES.length;
+  // No transfer can introduce a new flavor. Keep only the flavors present
+  // initially, including non-origin flavors that consume capacity.
+  const presentFlavors = CAKE_TYPES.filter((flavor) => occupied.some((slot) => flavorCount(slot, flavor) > 0));
+  const flavorCountPerSlot = presentFlavors.length;
   const originIndex = occupied.findIndex((slot) => slot.id === origin);
   const neighbors = occupied.map((slot) => occupied.flatMap((other, index) => adjacent(slot, other) ? [index] : []));
-  const root = Uint8Array.from(occupied.flatMap((slot) => CAKE_TYPES.map((flavor) => flavorCount(slot, flavor))));
-  const boardKey = (board: Uint8Array) => String.fromCharCode(...board);
+  const root = occupied.flatMap((slot) => presentFlavors.map((flavor) => flavorCount(slot, flavor)));
+  const boardKey = (board: readonly number[]) => String.fromCharCode(...board);
   let initialClears = initial.cakesCleared;
   for (let index = 0; index < root.length; index++) {
     if (root[index] === 6) {
@@ -61,7 +64,7 @@ function referenceSearch(initial: GameState, origin: SlotId) {
     }
   }
 
-  function measure(board: Uint8Array, clears: number): number[] {
+  function measure(board: readonly number[], clears: number): number[] {
     let empty = initial.slots.length - occupied.length;
     let concentration = 0;
     for (let slot = 0; slot < occupied.length; slot++) {
@@ -134,12 +137,16 @@ function referenceSearch(initial: GameState, origin: SlotId) {
             const completed = pure && matching + quantity === 6;
             next[targetOffset] = completed ? 0 : matching + quantity;
             const nextKey = boardKey(next);
-            const nextCost = [cost[0] + 1, cost[1] + quantity, cost[2] + (pure ? 0 : quantity),
-              cost[3] + uphill, cost[4] + (target === originIndex ? quantity : 0)];
             const previous = visited.get(nextKey);
-            if (previous === undefined || compare(previous, nextCost) > 0) {
-              visited.set(nextKey, nextCost);
-              nextFrontier.push({ board: next.slice(), clears: clears + Number(completed), cost: nextCost, key: nextKey });
+            // A strictly earlier arrival dominates regardless of later
+            // cost dimensions. Skip cost allocation on known cycles.
+            if (previous === undefined || previous[0] >= cost[0] + 1) {
+              const nextCost = [cost[0] + 1, cost[1] + quantity, cost[2] + (pure ? 0 : quantity),
+                cost[3] + uphill, cost[4] + (target === originIndex ? quantity : 0)];
+              if (previous === undefined || compare(previous, nextCost) > 0) {
+                visited.set(nextKey, nextCost);
+                nextFrontier.push({ board: next.slice(), clears: clears + Number(completed), cost: nextCost, key: nextKey });
+              }
             }
             next[targetOffset] = matching;
           }
