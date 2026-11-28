@@ -124,7 +124,7 @@ export type ResolutionPlan = Readonly<{
  * outcomes. Deduplication prevents back-and-forth cycles. A state is a valid
  * resting point if no reachable outcome improves the objective.
  */
-export function planResolution(initialState: GameState, originSlotId: SlotId): ResolutionPlan {
+export function* searchResolution(initialState: GameState, originSlotId: SlotId): Generator<number, ResolutionPlan, void> {
   const root = clearCompletedPlates(initialState, initialState.cakesCleared);
   const rootCounts = counts(root);
   const originIndex = root.slots.findIndex((slot) => slot.id === originSlotId);
@@ -143,10 +143,12 @@ export function planResolution(initialState: GameState, originSlotId: SlotId): R
   while (frontier.length > 0) {
     const nextFrontier: SearchNode[] = [];
     for (const node of frontier) {
+      yield visited.size;
       const nodeBound = node.bound;
       if (compareRanks(nodeBound, bestRank) <= 0) continue;
       expandedStates++;
       for (const candidate of enumerateMergeCandidates(node.state, originSlotId)) {
+        yield visited.size;
         const state = clearCompletedPlates(applyMergeCandidate(node.state, candidate), initialState.cakesCleared);
         const board = counts(state);
         const key = boardKey(board);
@@ -175,8 +177,16 @@ export function planResolution(initialState: GameState, originSlotId: SlotId): R
   return { candidates, visitedStates: visited.size, expandedStates };
 }
 
-export function resolveBoard(initialState: GameState, resolutionOriginSlotId: SlotId): ResolveResult {
-  const { candidates } = planResolution(initialState, resolutionOriginSlotId);
+export function planResolution(initialState: GameState, originSlotId: SlotId): ResolutionPlan {
+  const search = searchResolution(initialState, originSlotId);
+  let result = search.next();
+  while (!result.done) result = search.next();
+  return result.value;
+}
+
+/** Replay a certified plan against the actual placement, not the speculative
+ * snapshot. Plate IDs, score, tray and seed remain owned by the current game. */
+export function replayResolution(initialState: GameState, candidates: readonly MergeCandidate[]): ResolveResult {
   const steps: ResolveResult["steps"] = [];
   let state = clearCompletedPlates({ ...initialState, status: "resolving" }, initialState.cakesCleared, steps);
   for (const candidate of candidates) {
@@ -185,4 +195,8 @@ export function resolveBoard(initialState: GameState, resolutionOriginSlotId: Sl
     state = clearCompletedPlates(state, initialState.cakesCleared, steps);
   }
   return { state: { ...state, status: "playing" }, events: steps.flatMap((step) => step.events), steps };
+}
+
+export function resolveBoard(initialState: GameState, resolutionOriginSlotId: SlotId): ResolveResult {
+  return replayResolution(initialState, planResolution(initialState, resolutionOriginSlotId).candidates);
 }
