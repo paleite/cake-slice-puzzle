@@ -1,17 +1,11 @@
 import type { CSSProperties } from "react";
-import {
-  CAKE_PERSPECTIVE_TRANSFORM,
-  CAKE_PLATE_ASSET,
-  CAKE_SLICE_ASSETS,
-  PLATE_CENTER,
-  SLICE_IMAGE_SIZE,
-  SLICE_IMAGE_X,
-  SLICE_IMAGE_Y,
-} from "../presentation/cake-assets";
+import { CAKE_PLATE_ASSET } from "../presentation/cake-assets";
 import { buildBoardView } from "../presentation/board-view";
+import { getPresentationStep } from "../presentation/model";
 import { STEP_TIMING } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
 import { Plate } from "./Plate";
+import { SliceFlight } from "./SliceFlight";
 
 export function GameBoard() {
   const slots = useGameStore((state) => state.game.slots);
@@ -20,6 +14,9 @@ export function GameBoard() {
   const presentation = useGameStore((state) => state.presentation);
 
   const view = buildBoardView({ slots }, presentation);
+  const clearEvents = presentation?.phase === "resolve"
+    ? getPresentationStep(presentation)?.events ?? []
+    : [];
 
   return (
     <section
@@ -64,6 +61,7 @@ export function GameBoard() {
                 <Plate
                   plate={slot.plate}
                   rotationDegrees={view.plateRotations.get(slot.id) ?? 0}
+                  animateRotation={presentation?.phase === "rotate" || presentation?.phase === "settle"}
                   hiddenSliceIndexes={hiddenSliceIndexes}
                 />
               )
@@ -73,37 +71,19 @@ export function GameBoard() {
                   <span className="board-slot__empty" aria-hidden="true">+</span>
                 </>
               )}
+            {clearEvents.map((event, index) => event.type === "clear" && event.slotId === slot.id ? (
+              <span className="board-slot__reward" key={`${presentation?.id}-${view.stepIndex}-${index}`} aria-hidden="true">+{event.score}</span>
+            ) : null)}
           </button>
         );
       })}
 
       <div className="board__animations" aria-hidden="true">
-        {view.flights.map(({ event, from, to, spinFrom, spinTo }, index) => (
-          <svg
-            className="slice-flight"
-            key={`${presentation?.id ?? 0}-${presentation?.phase ?? "idle"}-${view.stepIndex}-${index}`}
-            viewBox="0 0 100 100"
-            style={{
-              "--from-x": `${from.x}%`,
-              "--from-y": `${from.y}%`,
-              "--to-x": `${to.x}%`,
-              "--to-y": `${to.y}%`,
-              "--spin-from": `${spinFrom}deg`,
-              "--spin-to": `${spinTo}deg`,
-            } as CSSProperties}
-          >
-            <g transform={CAKE_PERSPECTIVE_TRANSFORM}>
-              <g className="slice-flight__spin">
-                <image
-                  href={CAKE_SLICE_ASSETS[event.cakeTypeId]}
-                  x={SLICE_IMAGE_X}
-                  y={SLICE_IMAGE_Y}
-                  width={SLICE_IMAGE_SIZE}
-                  height={SLICE_IMAGE_SIZE}
-                />
-              </g>
-            </g>
-          </svg>
+        {view.flights.map((flight, index) => (
+          <SliceFlight
+            key={`${presentation?.id ?? 0}-${view.stepIndex}-${index}`}
+            flight={flight}
+          />
         ))}
       </div>
     </section>

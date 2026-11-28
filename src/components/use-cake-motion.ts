@@ -1,0 +1,47 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { getRotationDelta } from "../presentation/plate-geometry";
+import { prefersReducedMotion } from "../presentation/motion";
+import { STEP_TIMING } from "../presentation/timing";
+
+/** Interpolate projected geometry, not the flattened SVG; resolve beats snap exactly. */
+export function useCakeRotation(target: number, animate: boolean): number {
+  const [angle, setAngle] = useState(target);
+  const current = useRef(target);
+  useLayoutEffect(() => {
+    const from = current.current;
+    const delta = getRotationDelta(from, target);
+    if (!animate || prefersReducedMotion() || Math.abs(delta) < 0.001) {
+      current.current = target;
+      setAngle(target);
+      return;
+    }
+    const started = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - started) / STEP_TIMING.rotateMs);
+      const eased = progress * progress * (3 - 2 * progress);
+      current.current = from + delta * eased;
+      setAngle(current.current);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, animate]);
+  return animate ? angle : target;
+}
+
+export function useFlightProgress(durationMs: number): number {
+  const [progress, setProgress] = useState(0);
+  useLayoutEffect(() => {
+    const started = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const next = Math.min(1, (now - started) / durationMs);
+      setProgress(next);
+      if (next < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [durationMs]);
+  return progress;
+}

@@ -1,13 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="title desc">
-  <title id="title">Kawaii ceramic cake plate</title>
-  <desc id="desc">Empty chunky isometric warm-cream plate with peach rim and soft shadow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
+  <title id="title">Warm cream ceramic cake plate</title>
   <defs>
-    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5a681"/><stop offset="1" stop-color="#d97c68"/></linearGradient>
-    <radialGradient id="dish" cx="36%" cy="24%"><stop stop-color="#fffdf0"/><stop offset="1" stop-color="#f4dfc8"/></radialGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#96664d" stop-opacity=".22"/>
+      <stop offset=".65" stop-color="#96664d" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#96664d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#fff5e7"/><stop offset="1" stop-color="#d2b29b"/>
+    </linearGradient>
+    <linearGradient id="ceramic" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fffefa"/><stop offset=".6" stop-color="#fff8ec"/><stop offset="1" stop-color="#f5e4d2"/>
+    </linearGradient>
+    <radialGradient id="dish" cx=".36" cy=".25" r=".85">
+      <stop stop-color="#fffdf4"/><stop offset="1" stop-color="#f9ecda"/>
+    </radialGradient>
   </defs>
-  <ellipse cx="100" cy="163" rx="82" ry="18" fill="#5b3a2e" opacity=".15"/>
-  <path d="M15 106 C15 75 53 53 100 53 C147 53 185 75 185 106 L185 120 C185 151 147 171 100 171 C53 171 15 151 15 120Z" fill="url(#edge)" stroke="#5b3a2e" stroke-width="6" stroke-linejoin="round"/>
-  <ellipse cx="100" cy="104" rx="85" ry="52" fill="#ffd1b6" stroke="#5b3a2e" stroke-width="6"/>
-  <ellipse cx="100" cy="101" rx="69" ry="39" fill="url(#dish)" stroke="#e89a7d" stroke-width="5"/>
-  <path d="M45 88 C57 68 91 59 119 65" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+  <ellipse cx="51" cy="64" rx="48" ry="29" fill="url(#shadow)"/>
+  <ellipse cx="50.8" cy="60" rx="45.5" ry="28" fill="url(#shadow)"/>
+  <path d="M4 54A46 28.5 0 0 1 96 54V58A46 28.5 0 0 1 4 58Z" fill="url(#edge)" stroke="#c3a58f" stroke-width=".9"/>
+  <ellipse cx="50" cy="54" rx="46" ry="28.5" fill="url(#ceramic)" stroke="#c5ab96" stroke-width=".9"/>
+  <ellipse cx="50" cy="54" rx="40.5" ry="25.2" fill="url(#dish)" stroke="#e8d0ba" stroke-width=".9"/>
+  <path d="M9 47A43 26.5 0 0 1 58 28" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
 </svg>

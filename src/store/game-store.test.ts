@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createNewGame } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
 import type { GameState } from "../game/types";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
+const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
 let stored = new Map<string, string>();
 
 beforeEach(() => {
@@ -74,5 +76,73 @@ describe("game store", () => {
     expect(useGameStore.getState().selectedPlateId).toBe("p1");
     expect(useGameStore.getState().lastEvents).toEqual([]);
     expect(JSON.parse(stored.get(STORAGE_KEY) ?? "null")).toEqual(initial);
+  });
+});
+
+describe("personal high score", () => {
+  it("migrates an existing run and keeps its record after restart and reload", async () => {
+    stored.set(STORAGE_KEY, JSON.stringify({ ...createNewGame(42), score: 300 }));
+    const { useGameStore } = await import("./game-store");
+    expect(useGameStore.getState().highScore).toBe(300);
+    expect(JSON.parse(stored.get(HIGH_SCORE_STORAGE_KEY) ?? "null")).toBe(300);
+
+    useGameStore.getState().restart();
+    expect(useGameStore.getState().game.score).toBe(0);
+    expect(useGameStore.getState().highScore).toBe(300);
+
+    vi.resetModules();
+    const reloaded = await import("./game-store");
+    expect(reloaded.useGameStore.getState().game.score).toBe(0);
+    expect(reloaded.useGameStore.getState().highScore).toBe(300);
+  });
+
+  it("keeps a record higher than the current saved run", async () => {
+    stored.set(STORAGE_KEY, JSON.stringify({ ...createNewGame(42), score: 100 }));
+    stored.set(HIGH_SCORE_STORAGE_KEY, JSON.stringify(500));
+    const { useGameStore } = await import("./game-store");
+    expect(useGameStore.getState().highScore).toBe(500);
+  });
+
+  it("records a real cake clear before animation ends and does not undo it", async () => {
+    const { useGameStore } = await import("./game-store");
+    const initial: GameState = {
+      slots: createEmptySlots().map((slot) => slot.id === "a0" ? {
+        ...slot,
+        plate: { id: "almost-complete", slices: Array.from({ length: 5 }, () => ({ cakeTypeId: "strawberry" as const })) },
+      } : slot),
+      tray: [
+        { id: "last-slice", slices: [{ cakeTypeId: "strawberry" }] },
+        { id: "next", slices: [{ cakeTypeId: "lemon" }] },
+      ],
+      score: 0,
+      cakesCleared: 0,
+      status: "playing",
+      randomSeed: 1,
+    };
+    useGameStore.setState({ game: initial, selectedPlateId: "last-slice" });
+
+    useGameStore.getState().placeSelectedPlate("a0"); // Occupied: invalid.
+    expect(useGameStore.getState().highScore).toBe(0);
+    useGameStore.getState().placeSelectedPlate("a1");
+    expect(useGameStore.getState().game.score).toBe(100);
+    expect(useGameStore.getState().highScore).toBe(100);
+    expect(useGameStore.getState().highScoreBeforePlacement).toBe(0);
+    expect(JSON.parse(stored.get(HIGH_SCORE_STORAGE_KEY) ?? "null")).toBe(100);
+
+    while (useGameStore.getState().presentation !== null) {
+      useGameStore.getState().finishPresentationStep();
+    }
+    useGameStore.getState().undo();
+    expect(useGameStore.getState().game.score).toBe(0);
+    expect(useGameStore.getState().highScore).toBe(100);
+
+    useGameStore.getState().placeSelectedPlate("a3"); // No matching neighbor.
+    expect(useGameStore.getState().game.score).toBe(0);
+    expect(useGameStore.getState().highScore).toBe(100);
+    expect(useGameStore.getState().highScoreBeforePlacement).toBe(100);
+
+    vi.resetModules();
+    const reloaded = await import("./game-store");
+    expect(reloaded.useGameStore.getState().highScore).toBe(100);
   });
 });
