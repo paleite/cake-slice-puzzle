@@ -7,9 +7,9 @@ import { CAKE_TYPES, type ClearEvent, type GameState, type ResolveResult, type S
 
 type Rank = readonly [clears: number, emptySlots: number, concentration: number];
 type Path = Readonly<{ previous: Path | null; candidate: MergeCandidate }>;
-// Minimize beats, slice hops, non-purifying hops, non-consolidating hops,
+// Minimize beats, slice hops, hops into mixed plates, hops from larger to smaller groups,
 // and finally hops into the origin, in that order.
-type PathCost = readonly [beats: number, hops: number, nonPurifying: number, nonConsolidating: number, inbound: number];
+type PathCost = readonly [beats: number, hops: number, mixedDestination: number, largerToSmaller: number, inbound: number];
 type SearchNode = Readonly<{ state: GameState; path: Path | null; bound: Rank; cost: PathCost; key: string }>;
 
 function compareCosts(left: PathCost, right: PathCost): number {
@@ -17,20 +17,18 @@ function compareCosts(left: PathCost, right: PathCost): number {
 }
 
 function extendCost(node: SearchNode, candidate: MergeCandidate, originSlotId: SlotId): PathCost {
-  const [beats, hops, nonPurifying, nonConsolidating, inbound] = node.cost;
+  const [beats, hops, mixedDestination, largerToSmaller, inbound] = node.cost;
   let quantity = 0;
-  let purifying = 0;
-  let consolidating = 0;
+  let uphill = 0;
   const targetIsPure = candidate.targetExistingCount + candidate.targetFreeCapacity === GAME_CONFIG.plateCapacity;
   for (const event of candidate.transfers) {
     const source = node.state.slots.find((slot) => slot.id === event.sourceSlotId)?.plate;
     const sourceMatching = source?.slices.filter((slice) => slice.cakeTypeId === event.cakeTypeId).length ?? 0;
     quantity += event.sliceCount;
-    if (targetIsPure && sourceMatching !== source?.slices.length) purifying += event.sliceCount;
-    if (sourceMatching < candidate.targetExistingCount) consolidating += event.sliceCount;
+    if (sourceMatching > candidate.targetExistingCount) uphill += event.sliceCount;
   }
-  return [beats + 1, hops + quantity, nonPurifying + quantity - purifying,
-    nonConsolidating + quantity - consolidating, inbound + (candidate.targetSlotId === originSlotId ? quantity : 0)];
+  return [beats + 1, hops + quantity, mixedDestination + (targetIsPure ? 0 : quantity),
+    largerToSmaller + uphill, inbound + (candidate.targetSlotId === originSlotId ? quantity : 0)];
 }
 
 function counts(state: GameState) {
