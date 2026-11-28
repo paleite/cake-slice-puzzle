@@ -231,11 +231,6 @@ button:focus-visible {
   animation: slice-flight var(--flight-ms) cubic-bezier(.45, .05, .55, .95) both;
   will-change: left, top;
 }
-.slice-flight__spin {
-  transform-origin: 50px 56px;
-  animation: slice-flight-spin var(--flight-ms) ease-in-out both;
-}
-.slice-flight__spin image { pointer-events: none; }
 
 .board-slot {
   position: relative;
@@ -286,8 +281,8 @@ button:focus-visible {
 
 .board-slot--clearing { z-index: 2; }
 .board-slot--clearing::before { opacity: 0; }
-.board-slot--placed .plate { animation: plate-drop 340ms cubic-bezier(.2, .9, .3, 1.2) both; }
-.board-slot--arrived .plate { animation: plate-receive 300ms cubic-bezier(.2, .8, .2, 1) both; }
+.board-slot--placed .plate { animation: plate-drop 260ms ease-out both; }
+.board-slot--arrived .plate { animation: plate-receive 210ms ease-out both; }
 .board-slot--clearing .plate { animation: plate-clear var(--clear-ms) cubic-bezier(.4, 0, .6, 1) both; }
 
 .plate {
@@ -295,24 +290,9 @@ button:focus-visible {
   width: 100%;
   aspect-ratio: 1;
 }
-.plate::before {
-  content: "";
-  position: absolute;
-  inset: 56% 12% 12%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgb(111 54 28 / 23%), transparent 72%);
-  transform: translateY(5%);
-  pointer-events: none;
-}
 .plate svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
-.plate__slices {
-  transform-box: view-box;
-  transform-origin: 50px 56px;
-  transition: transform var(--rotate-ms, 150ms) cubic-bezier(.2, .9, .25, 1.12);
-}
 .plate--compact { width: 100%; }
 .plate__art { pointer-events: none; }
-.plate__slice { pointer-events: none; }
 
 .tray {
   position: relative;
@@ -456,18 +436,17 @@ button:focus-visible {
   0% { left: var(--from-x); top: var(--from-y); opacity: 1; }
   100% { left: var(--to-x); top: var(--to-y); opacity: 1; }
 }
-@keyframes slice-flight-spin {
-  from { transform: rotate(var(--spin-from)); }
-  to { transform: rotate(var(--spin-to)); }
-}
 @keyframes plate-drop {
-  0% { opacity: 0; transform: translateY(-16px) scale(.9); }
+  0% { opacity: .6; transform: translateY(-9px) scale(.98); }
+  58% { opacity: 1; transform: translateY(0) scale(1.025, .975); }
+  78% { transform: translateY(-1px) scale(.995, 1.01); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes plate-receive {
-  0% { opacity: 1; transform: scale(.97); }
-  60% { opacity: 1; transform: scale(1.03); }
-  100% { opacity: 1; transform: scale(1); }
+  0% { transform: scale(1); }
+  32% { transform: scale(1.024, .982); }
+  68% { transform: scale(.997, 1.008); }
+  100% { transform: scale(1); }
 }
 @keyframes plate-clear {
   0% { opacity: 1; transform: scale(1) rotate(0deg); }
