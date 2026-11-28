@@ -1,4 +1,10 @@
-import { Graphics } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
+import { GAME_CONFIG } from "../game/config";
+import { SLOT_LAYOUT } from "../game/geometry";
+import { isCompletePlate } from "../game/completion";
+import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
+import { drawArtShapes } from "./pixi-cake-details";
+import { sampleClearPose } from "./clear-motion";
 import { ART_ORIGIN, createObjectProjection, getBoardPosition, interpolateWorldPosition, type ObjectProjection } from "../presentation/camera";
 import { boardPath } from "../presentation/board-tabletop";
 import type { BoardView } from "../presentation/board-view";
@@ -72,9 +78,12 @@ function cake(graphics: Graphics, projection: ObjectProjection, sectors: readonl
     if (previous.flavor === wedge.flavor && sectorsTouch(previous, wedge)) {
       path(graphics, geometry.seamPath(wedge.index, rotation + (offsets?.[wedge.index] ?? 0)), undefined, { color: material.seam, width: .65, alpha: .48 });
     }
-    const topping = geometry.projectCakePoint(wedge.start + 30, 26, CAKE_HEIGHT + 1);
-    graphics.circle(topping.x, topping.y, 4 * topping.scale).fill(material.shade);
-    graphics.circle(topping.x - topping.scale, topping.y - topping.scale, 1.4 * topping.scale).fill(material.light);
+  }
+  const toppings = wedges.map((wedge) => ({ flavor: wedge.flavor, ...geometry.projectCakePoint(wedge.start + 30, 26, CAKE_HEIGHT + 1) }))
+    .sort((left, right) => right.depth - left.depth);
+  for (const topping of toppings) {
+    graphics.ellipse(topping.x + 1.2 * topping.scale, topping.y + 2.1 * topping.scale, 5.6 * topping.scale, 3.1 * topping.scale).fill({ color: "#784139", alpha: .18 });
+    drawArtShapes(graphics, TOPPING_SHAPES[topping.flavor], topping.x, topping.y, topping.scale);
   }
 }
 
@@ -91,23 +100,40 @@ function boardProjection(projection: ObjectProjection): ObjectProjection {
 
 const ease = (progress: number) => progress * progress * (3 - 2 * progress);
 
-/** Diagnostic renderer: solid vector primitives, one graphics context,
+export function createPixiBoardArt() {
+  const root = new Container();
+  const tabletop = new Graphics();
+  const slots = Array.from({ length: SLOT_LAYOUT.length }, () => new Graphics());
+  const flights = new Graphics();
+  root.addChild(tabletop, ...slots, flights);
+  return { root, tabletop, slots, flights };
+}
+
+/** Diagnostic renderer: solid vector primitives, bounded reusable graphics,
  * same geometry and transfer presentation, no filter/pattern/gradient effects. */
 export function drawPixiBoard(
-  graphics: Graphics,
+  art: ReturnType<typeof createPixiBoardArt>,
   view: BoardView,
   presentation: Presentation | null,
   elapsedMs: number,
   durationMs: number,
   previousRotations: ReadonlyMap<SlotId, number>,
+  reducedMotion: boolean,
 ): void {
-  graphics.clear();
-  path(graphics, boardPath, { color: "#fff2e5" }, { color: "#e6c6af", width: 5 });
-  path(graphics, boardPath, undefined, { color: "#fffdf6", width: 2 });
+  art.tabletop.clear();
+  path(art.tabletop, boardPath, { color: "#fff2e5" }, { color: "#e6c6af", width: 5 });
+  path(art.tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
   const progress = ease(Math.min(1, elapsedMs / Math.max(1, durationMs)));
   const ordered = view.slots.map((slot) => ({ slot, projection: createObjectProjection(getBoardPosition(slot.row, slot.column)) }))
     .sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth);
-  for (const { slot, projection: localProjection } of ordered) {
+  for (const [index, { slot, projection: localProjection }] of ordered.entries()) {
+    const graphics = art.slots[index];
+    graphics.clear();
+    graphics.alpha = 1;
+    graphics.scale.set(1);
+    graphics.rotation = 0;
+    graphics.pivot.set(0);
+    graphics.position.set(0);
     const projection = boardProjection(localProjection);
     plate(graphics, projection, slot.plate === null);
     if (slot.plate === null) continue;
@@ -117,13 +143,30 @@ export function drawPixiBoard(
       ? previous + getRotationDelta(previous, target) * progress : target;
     const motion = view.sectorMotions.get(slot.id);
     const offsets = motion === undefined ? undefined : interpolateSectorOffsets(motion, progress);
-    cake(graphics, projection, visibleSectors(sortSlicesByType(slot.plate.slices), view.hiddenSliceIndexes.get(slot.id)), rotation, offsets);
+    const sectors = visibleSectors(sortSlicesByType(slot.plate.slices), view.hiddenSliceIndexes.get(slot.id));
+    cake(graphics, projection, sectors, rotation, offsets);
+    if (sectors.filter((flavor) => flavor !== null).length === GAME_CONFIG.plateCapacity && isCompletePlate(slot.plate)) {
+      const face = projection.project(0, 0, CAKE_HEIGHT);
+      drawArtShapes(graphics, COMPLETION_FACE_SHAPES, face.x, face.y, .62 * face.scale);
+    }
+    if (view.clearingSlotIds.has(slot.id)) {
+      const pose = sampleClearPose(elapsedMs / Math.max(1, durationMs), reducedMotion);
+      const bounds = graphics.getLocalBounds();
+      const centerX = bounds.x + bounds.width / 2;
+      const centerY = bounds.y + bounds.height / 2;
+      graphics.pivot.set(centerX, centerY);
+      graphics.position.set(centerX, centerY);
+      graphics.scale.set(pose.scale);
+      graphics.rotation = pose.rotationDegrees * Math.PI / 180;
+      graphics.alpha = pose.alpha;
+    }
   }
+  art.flights.clear();
   for (const flight of view.flights) {
     const flightProgress = Math.min(1, elapsedMs / STEP_TIMING.transferMs);
     const flightEase = ease(flightProgress);
     const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
-    cake(graphics, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
+    cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
       flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase, undefined, 12 * Math.sin(flightProgress * Math.PI));
   }
 }

@@ -84,6 +84,7 @@ export function GameBoard() {
     if (sceneSlot === undefined) return null;
     const point = projectBoard({ ...sceneSlot.position, z: 25 });
     const key = `reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`;
+    if (pixi) return <span key={key} className="board-pixi-reward" aria-hidden="true" style={{ left: `${point.x / BOARD_VIEWBOX.width * 100}%`, top: `${point.y / BOARD_VIEWBOX.height * 100}%` }}><span>+{event.score}</span></span>;
     return split
       ? <SplitArt key={key} anchor={point} kind="reward"><text className="board-scene__reward" x={ART_ORIGIN.x} y={ART_ORIGIN.y} textAnchor="middle">+{event.score}</text></SplitArt>
       : <text className="board-scene__reward" key={key} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
@@ -103,9 +104,12 @@ export function GameBoard() {
       {diagnostics.noBoard ? (
         <div className="board-diagnostic-placeholder" role="status">Board rendering disabled for diagnosis</div>
       ) : pixi ? (
-        <Suspense fallback={<div className="board-diagnostic-placeholder" role="status">Loading PixiJS…</div>}>
-          <PixiBoard view={view} presentation={presentation} onReadyChange={setPixiReady}/>
-        </Suspense>
+        <>
+          <Suspense fallback={<div className="board-diagnostic-placeholder" role="status">Loading PixiJS…</div>}>
+            <PixiBoard view={view} presentation={presentation} onReadyChange={setPixiReady}/>
+          </Suspense>
+          {pixiReady && rewards}
+        </>
       ) : (
         <>
           <svg className="board-scene" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`} aria-hidden="true">
