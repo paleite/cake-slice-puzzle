@@ -48,8 +48,12 @@ describe("resolveBoard matching propagation", () => {
     },
   ])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
     const result = resolveBoard(state(plates), originSlotId);
-    for (const [slotId, cakeTypeIds] of Object.entries(expected)) {
-      expect(cakeTypesAt(result.state, slotId as SlotId).sort()).toEqual([...cakeTypeIds].sort());
+    const expectedPlates: Partial<Record<SlotId, CakeTypeId[]>> = expected;
+    for (const slot of result.state.slots) {
+      const expectedFlavors = expectedPlates[slot.id];
+      if (expectedFlavors !== undefined) {
+        expect(cakeTypesAt(result.state, slot.id).sort()).toEqual([...expectedFlavors].sort());
+      }
     }
     expect(result.state.cakesCleared).toBe(expectedCakeClears);
     expect(result.state.status).toBe("playing");
