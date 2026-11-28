@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { GAME_CONFIG } from "./config";
 import { isCompletePlate } from "./completion";
 import { createEmptySlots } from "./geometry";
-import { createNewGame, placePlate } from "./game";
-import { planResolution, resolveBoard } from "./resolver";
+import { createNewGame, finishPlacement, preparePlacement } from "./game";
+import { planResolution, replayResolution, resolveBoard } from "./resolver";
 import { CAKE_TYPES, type CakeTypeId, type GameState, type Plate, type SlotId } from "./types";
 import { randomInteger } from "./random";
 
@@ -34,14 +34,8 @@ function compare(left: readonly number[], right: readonly number[]): number {
   return 0;
 }
 
-function clear(game: GameState): GameState {
-  const completed = game.slots.filter((slot) => slot.plate?.slices.length === 6 && slot.plate.slices.every((slice) => slice.cakeTypeId === slot.plate?.slices[0].cakeTypeId));
-  return { ...game, cakesCleared: game.cakesCleared + completed.length,
-    slots: game.slots.map((slot) => completed.includes(slot) ? { ...slot, plate: null } : slot) };
-}
-
-// Independent oracle: use coordinates, flavor counts and brute-force
-// adjacent donor allocations. No production candidate or transfer functions.
+// Independent oracle: coordinate adjacency, an ordinary flat count matrix
+// (not production's bit-packed board), and unpruned Cartesian allocations.
 function adjacent(left: GameState["slots"][number], right: GameState["slots"][number]): boolean {
   return Math.abs(left.row - right.row) + Math.abs(left.column - right.column) === 1;
 }
@@ -50,80 +44,110 @@ function flavorCount(slot: GameState["slots"][number], flavor: CakeTypeId): numb
   return slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
 }
 
-type ReferenceEdge = { game: GameState; cost: readonly number[] };
+type ReferenceNode = { board: Uint8Array; clears: number; cost: number[]; key: string };
 
-function* referenceSuccessors(game: GameState, origin: SlotId): Generator<ReferenceEdge> {
-  const originSlot = game.slots.find((slot) => slot.id === origin);
-  if (originSlot === undefined) return;
-  for (const flavor of CAKE_TYPES) {
-    if (flavorCount(originSlot, flavor) === 0) continue;
-    const component = [originSlot];
-    for (const member of component) {
-      for (const neighbor of game.slots) {
-        if (!component.includes(neighbor) && adjacent(member, neighbor) && flavorCount(neighbor, flavor) > 0) component.push(neighbor);
-      }
-    }
-    for (const target of component) {
-      if (target.plate === null) continue;
-      const donors = component.filter((source) => adjacent(source, target));
-      const freeCapacity = 6 - target.plate.slices.length;
-      const matching = flavorCount(target, flavor);
-      const pure = matching === target.plate.slices.length;
-      if (freeCapacity <= 0) continue;
-      function* allocate(index: number, quantities: number[]): Generator<ReferenceEdge> {
-        if (index < donors.length) {
-          for (let quantity = 0; quantity <= flavorCount(donors[index], flavor); quantity++) {
-            yield* allocate(index + 1, [...quantities, quantity]);
-          }
-          return;
-        }
-        const total = quantities.reduce((sum, quantity) => sum + quantity, 0);
-        if (total === 0 || total > freeCapacity) return;
-        const uphill = quantities.reduce((sum, quantity, donorIndex) =>
-          sum + (flavorCount(donors[donorIndex], flavor) > matching ? quantity : 0), 0);
-        yield { cost: [1, total, pure ? 0 : total, uphill, target.id === origin ? total : 0],
-          game: { ...game, slots: game.slots.map((slot) => {
-          if (slot.plate === null) return slot;
-          if (slot === target) return { ...slot, plate: { ...slot.plate, slices: [...slot.plate.slices, ...Array.from({ length: total }, () => ({ cakeTypeId: flavor }))] } };
-          let remaining = quantities[donors.indexOf(slot)] ?? 0;
-          const slices = slot.plate.slices.filter((slice) => {
-            if (remaining > 0 && slice.cakeTypeId === flavor) { remaining--; return false; }
-            return true;
-          });
-          return { ...slot, plate: slices.length === 0 ? null : { ...slot.plate, slices } };
-        }) } };
-      }
-      yield* allocate(0, []);
+function referenceSearch(initial: GameState, origin: SlotId) {
+  const occupied = initial.slots.filter((slot) => slot.plate !== null);
+  const flavorCountPerSlot = CAKE_TYPES.length;
+  const originIndex = occupied.findIndex((slot) => slot.id === origin);
+  const neighbors = occupied.map((slot) => occupied.flatMap((other, index) => adjacent(slot, other) ? [index] : []));
+  const root = Uint8Array.from(occupied.flatMap((slot) => CAKE_TYPES.map((flavor) => flavorCount(slot, flavor))));
+  const boardKey = (board: Uint8Array) => String.fromCharCode(...board);
+  let initialClears = initial.cakesCleared;
+  for (let index = 0; index < root.length; index++) {
+    if (root[index] === 6) {
+      root[index] = 0;
+      initialClears++;
     }
   }
-}
 
-/** Unpruned reference traversal, independent of production legality,
- * candidate enumeration, state transitions, ranking and bounds. */
-function referenceSearch(initial: GameState, origin: SlotId) {
-  const root = clear(initial);
+  function measure(board: Uint8Array, clears: number): number[] {
+    let empty = initial.slots.length - occupied.length;
+    let concentration = 0;
+    for (let slot = 0; slot < occupied.length; slot++) {
+      let total = 0;
+      for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) {
+        const quantity = board[slot * flavorCountPerSlot + flavor];
+        total += quantity;
+        concentration += quantity * quantity;
+      }
+      if (total === 0) empty++;
+    }
+    return [clears, empty, concentration];
+  }
+
   const initialCost = [0, 0, 0, 0, 0];
-  const pending = [{ game: root, cost: initialCost }];
-  const visited = new Map([[key(root), initialCost]]);
-  let best = objective(root);
+  const rootKey = boardKey(root);
+  const visited = new Map([[rootKey, initialCost]]);
+  let frontier: ReferenceNode[] = [{ board: root, clears: initialClears, cost: initialCost, key: rootKey }];
+  let best = measure(root, initialClears);
   let bestCost = initialCost;
-  for (let index = 0; index < pending.length; index++) {
-    const { game, cost } = pending[index];
-    if (visited.get(key(game)) !== cost) continue;
-    const score = objective(game);
-    if (compare(score, best) > 0 || (compare(score, best) === 0 && compare(cost, bestCost) < 0)) {
-      best = score;
-      bestCost = cost;
+
+  while (frontier.length > 0) {
+    const nextFrontier: ReferenceNode[] = [];
+    for (const { board, clears, cost, key: currentKey } of frontier) {
+      if (visited.get(currentKey) !== cost) continue;
+      const score = measure(board, clears);
+      if (compare(score, best) > 0 || (compare(score, best) === 0 && compare(cost, bestCost) < 0)) {
+        best = score;
+        bestCost = cost;
+      }
+      if (originIndex < 0) continue;
+      const totals = occupied.map((_, slot) => {
+        let total = 0;
+        for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) total += board[slot * flavorCountPerSlot + flavor];
+        return total;
+      });
+      for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) {
+        const count = (slot: number) => board[slot * flavorCountPerSlot + flavor];
+        if (count(originIndex) === 0) continue;
+        const component = [originIndex];
+        for (const member of component) {
+          for (const neighbor of neighbors[member]) {
+            if (!component.includes(neighbor) && count(neighbor) > 0) component.push(neighbor);
+          }
+        }
+        for (const target of component) {
+          const capacity = 6 - totals[target];
+          if (capacity === 0) continue;
+          const matching = count(target);
+          const pure = matching === totals[target];
+          const donors = neighbors[target].filter((source) => component.includes(source));
+          if (donors.length === 0) continue;
+          const next = board.slice();
+          const targetOffset = target * flavorCountPerSlot + flavor;
+          // Enumerate the Cartesian product of donor quantities, rejecting
+          // only allocations that exceed capacity. No outcome bounds.
+          function allocate(index: number, quantity: number, uphill: number): void {
+            if (index < donors.length) {
+              const donor = donors[index];
+              const offset = donor * flavorCountPerSlot + flavor;
+              const available = board[offset];
+              for (let moved = 0; moved <= Math.min(available, capacity - quantity); moved++) {
+                next[offset] = available - moved;
+                allocate(index + 1, quantity + moved, uphill + (available > matching ? moved : 0));
+              }
+              next[offset] = available;
+              return;
+            }
+            if (quantity === 0) return;
+            const completed = pure && matching + quantity === 6;
+            next[targetOffset] = completed ? 0 : matching + quantity;
+            const nextKey = boardKey(next);
+            const nextCost = [cost[0] + 1, cost[1] + quantity, cost[2] + (pure ? 0 : quantity),
+              cost[3] + uphill, cost[4] + (target === originIndex ? quantity : 0)];
+            const previous = visited.get(nextKey);
+            if (previous === undefined || compare(previous, nextCost) > 0) {
+              visited.set(nextKey, nextCost);
+              nextFrontier.push({ board: next.slice(), clears: clears + Number(completed), cost: nextCost, key: nextKey });
+            }
+            next[targetOffset] = matching;
+          }
+          allocate(0, 0, 0);
+        }
+      }
     }
-    for (const successor of referenceSuccessors(game, origin)) {
-      const next = clear(successor.game);
-      const nextKey = key(next);
-      const nextCost = cost.map((value, dimension) => value + successor.cost[dimension]);
-      const previous = visited.get(nextKey);
-      if (previous !== undefined && compare(previous, nextCost) <= 0) continue;
-      visited.set(nextKey, nextCost);
-      pending.push({ game: next, cost: nextCost });
-    }
+    frontier = nextFrontier;
   }
   return { best, bestCost, visited: visited.size };
 }
@@ -172,7 +196,7 @@ describe("optimal resolution search", () => {
       const initial = state(Object.fromEntries(entries));
       const reference = referenceSearch(initial, "b1");
       const plan = planResolution(initial, "b1");
-      const result = resolveBoard(initial, "b1");
+      const result = replayResolution(initial, "b1", plan.candidates);
       expect(objective(result.state)).toEqual(reference.best);
       expect(replayCost(initial, result, "b1")).toEqual(reference.bestCost);
       expect(plan.visitedStates).toBeLessThanOrEqual(reference.visited);
@@ -276,10 +300,12 @@ describe("optimal resolution search", () => {
         const trayChoice = randomInteger(slotChoice.seed, 0, game.tray.length - 1);
         selectionSeed = trayChoice.seed;
         const target = empty[slotChoice.value];
-        const result = placePlate(game, game.tray[trayChoice.value].id, target.id);
+        const placed = preparePlacement(game, game.tray[trayChoice.value].id, target.id);
+        if (placed === null) throw new Error("Invalid seeded placement");
         const started = performance.now();
-        const plan = planResolution(result.startState, target.id);
+        const plan = planResolution(placed, target.id);
         const duration = performance.now() - started;
+        const result = finishPlacement(placed, target.id, plan.candidates);
         maximumDuration = Math.max(maximumDuration, duration);
         totalDuration += duration;
         explored += plan.visitedStates;
