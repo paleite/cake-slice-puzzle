@@ -3,6 +3,7 @@ import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { buildHudView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { GameBoard } from "./GameBoard";
+import { HudScores } from "./HudScores";
 import { Plate } from "./Plate";
 import { Tray } from "./Tray";
 import { usePresentationDriver } from "./use-presentation-driver";
@@ -38,19 +39,7 @@ export function GameScreen() {
   return (
     <main className="game-shell">
       <header className="hud">
-        <div className="hud__scores">
-          <span className="visually-hidden">Current score</span>
-          <strong className="hud__value" key={hud.score}>
-            {hud.score.toLocaleString()}
-          </strong>
-          <div className={`hud__record${newRecord ? " hud__record--new" : ""}`} key={visibleHighScore}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="hud__crown">
-              <path d="m3 6 5 4 4-6 4 6 5-4-2.5 12h-13Z" fill="currentColor" stroke="#fff5d7" strokeWidth="1.2" strokeLinejoin="round" />
-            </svg>
-            <span className="hud__record-label">Best</span>
-            <strong>{visibleHighScore.toLocaleString()}</strong>
-          </div>
-        </div>
+        <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
         <div className="hud__actions">
           <button
             type="button"

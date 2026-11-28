@@ -91,7 +91,9 @@ button:focus-visible {
   display: grid;
   justify-items: start;
   gap: 3px;
+  flex: 1 1 0;
   min-width: 0;
+  container-type: inline-size;
   position: relative;
   isolation: isolate;
 }
@@ -103,16 +105,31 @@ button:focus-visible {
   background: radial-gradient(ellipse, rgb(255 251 237 / 86%), transparent 73%);
   pointer-events: none;
 }
+.hud__score-line {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  font-size: clamp(2.35rem, 10vw, 3.8rem);
+  height: .95em;
+}
+.hud__record-line {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
 .hud__value {
   display: block;
   max-width: 100%;
   color: #62341e;
-  font-size: clamp(2.35rem, 10vw, 3.8rem);
+  font-size: 1em;
+  font-size: min(1em, calc(100cqi / var(--score-characters) * 1.25));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: .95;
   letter-spacing: -.035em;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  transform-origin: left center;
   text-shadow: 0 2px 0 #fff8ec, 0 5px 12px rgb(126 65 35 / 14%);
   animation: value-pop 300ms cubic-bezier(.2,.9,.3,1.2);
 }
@@ -131,8 +148,14 @@ button:focus-visible {
   font-size: clamp(.76rem, 3.2vw, 1rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
-.hud__record strong { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hud__record strong {
+  font-weight: 600;
+  min-width: 0;
+  font-size: 1em;
+  font-size: min(1em, calc((100cqi - 78px) / var(--best-characters) * 1.25));
+}
 .hud__record-label { font-size: .78em; text-transform: uppercase; font-weight: 600; letter-spacing: .04em; }
 .hud__crown { width: 20px; height: 20px; color: #eab141; flex: none; }
 .hud__record--new { animation: record-glow 800ms ease-out; }
@@ -280,10 +303,21 @@ button:focus-visible {
   min-height: 0;
   margin: 0 auto;
 }
+.tray-slot {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+}
 .tray-plate {
   display: grid;
   place-items: center;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   padding: 3px;
   border: 2px solid transparent;
   border-radius: 23px;
@@ -405,7 +439,7 @@ button:focus-visible {
 }
 @media (max-height: 600px) {
   .game-shell { padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom)); gap: 5px; }
-  .hud__value { font-size: clamp(1.9rem, 8vw, 2.6rem); }
+  .hud__score-line { font-size: clamp(1.9rem, 8vw, 2.6rem); }
   .tray { padding-block: 4px 7px; }
   .tray__divider { height: 19px; }
   .tray__plates { width: min(100%, max(168px, 37dvh)); }

@@ -79,7 +79,47 @@ describe("hud view", () => {
     const active = presentation(0, "rotate");
     const staged = buildTrayView({ tray: [] }, active);
     expect(staged.isResolving).toBe(true);
-    expect(staged.plates).toBe(active.startState.tray);
-    expect(buildTrayView({ tray: [] }, null)).toEqual({ plates: [], isResolving: false });
+    expect(staged.slots).toEqual([active.startState.tray[0], null, null]);
+    expect(buildTrayView({ tray: [] }, null)).toEqual({ slots: [null, null, null], isResolving: false });
+  });
+
+  it("retains three tray slots while the final plate resolves and until refill", () => {
+    const refill = [
+      { id: "next-1", slices: [{ cakeTypeId: "lemon" as const }] },
+      { id: "next-2", slices: [{ cakeTypeId: "mint" as const }] },
+      { id: "next-3", slices: [{ cakeTypeId: "strawberry" as const }] },
+    ];
+    const emptyStart = { ...state(), tray: [] };
+    for (const [index, phase] of [[0, "rotate"], [0, "resolve"], [1, "resolve"], [2, "settle"]] as const) {
+      const active = { ...presentation(index, phase), startState: emptyStart };
+      expect(buildTrayView({ tray: refill }, active)).toEqual({
+        slots: [null, null, null],
+        isResolving: true,
+      });
+    }
+    expect(buildTrayView({ tray: refill }, null)).toEqual({ slots: refill, isResolving: false });
+    for (let count = 0; count <= refill.length; count++) {
+      const tray = refill.slice(0, count);
+      expect(buildTrayView({ tray }, null).slots).toEqual([
+        tray[0] ?? null,
+        tray[1] ?? null,
+        tray[2] ?? null,
+      ]);
+    }
+  });
+
+  it("presents one current score at a time through consecutive clears", () => {
+    const start = state(600, 6);
+    const thirdClear: ClearEvent = { ...clear, score: 100 };
+    const cascade = [
+      { state: state(600, 6), events: [transfer] },
+      { state: state(700, 7), events: [clear] },
+      { state: state(800, 8), events: [thirdClear] },
+    ];
+    const base = { ...presentation(0, "rotate"), startState: start, steps: cascade };
+    expect(buildHudView(state(800, 8), base, [clear, thirdClear]).score).toBe(600);
+    expect(buildHudView(state(800, 8), { ...base, index: 1, phase: "resolve" }, [clear, thirdClear]).score).toBe(700);
+    expect(buildHudView(state(800, 8), { ...base, index: 2, phase: "resolve" }, [clear, thirdClear]).score).toBe(800);
+    expect(buildHudView(state(800, 8), null, [clear, thirdClear]).score).toBe(800);
   });
 });

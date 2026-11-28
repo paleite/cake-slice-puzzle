@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from "../game/config";
 import type { GameEvent, GameState, Plate, ResolveStep } from "../game/types";
 import {
   getGamePhase,
@@ -16,7 +17,7 @@ export type HudView = {
 };
 
 export type TrayView = {
-  plates: readonly Plate[];
+  slots: readonly (Plate | null)[];
   isResolving: boolean;
 };
 
@@ -68,8 +69,9 @@ export function buildTrayView(
   state: Pick<GameState, "tray">,
   presentation: Presentation | null,
 ): TrayView {
+  const plates = presentation === null ? state.tray : presentation.startState.tray;
   return {
-    plates: presentation === null ? state.tray : presentation.startState.tray,
+    slots: Array.from({ length: GAME_CONFIG.traySize }, (_, index) => plates[index] ?? null),
     isResolving: presentation !== null,
   };
 }
