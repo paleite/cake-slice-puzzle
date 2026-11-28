@@ -6,10 +6,9 @@ const PLATE_RADIUS = 46;
 const FULL_CIRCLE = { start: 0, end: 360 } as const;
 
 /** Ceramic geometry shares the camera and support plane with the cake. */
-export function PlateArt({ projection, empty = false, available = false }: {
+export function PlateArt({ projection, empty = false }: {
   projection: ObjectProjection;
   empty?: boolean;
-  available?: boolean;
 }) {
   const uid = `ceramic-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const { sectorPath, wallPath, arcPath } = createCakeGeometry(projection);
@@ -31,9 +30,8 @@ export function PlateArt({ projection, empty = false, available = false }: {
       </defs>
       {empty ? (
         <>
-          <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, PLATE_RADIUS)} fill={available ? "#fff8ed" : "#f4dfcc"} stroke={available ? "#e9ad9b" : "#e9cbb5"} strokeWidth={available ? 1.4 : .8} opacity={available ? .9 : .65}/>
+          <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, PLATE_RADIUS)} fill="#fff8ed" stroke="#e9ad9b" strokeWidth="1.4" opacity=".9"/>
           <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, 40.5)} fill="#fffaf1" stroke="#ead3be" strokeWidth=".8" opacity=".75"/>
-          <path d={`M${projection.project(-3, 0, TABLE_HEIGHT).x} ${projection.project(-3, 0, TABLE_HEIGHT).y} L${projection.project(3, 0, TABLE_HEIGHT).x} ${projection.project(3, 0, TABLE_HEIGHT).y} M${projection.project(0, -3, TABLE_HEIGHT).x} ${projection.project(0, -3, TABLE_HEIGHT).y} L${projection.project(0, 3, TABLE_HEIGHT).x} ${projection.project(0, 3, TABLE_HEIGHT).y}`} stroke="#be927b" strokeWidth="1.3" strokeLinecap="round" opacity=".65"/>
         </>
       ) : (
         <>
