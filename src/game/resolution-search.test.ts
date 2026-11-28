@@ -35,7 +35,7 @@ function compare(left: readonly number[], right: readonly number[]): number {
 }
 
 function clear(game: GameState): GameState {
-  const completed = game.slots.filter((slot) => slot.plate !== null && isCompletePlate(slot.plate));
+  const completed = game.slots.filter((slot) => slot.plate?.slices.length === 6 && slot.plate.slices.every((slice) => slice.cakeTypeId === slot.plate?.slices[0].cakeTypeId));
   return { ...game, cakesCleared: game.cakesCleared + completed.length,
     slots: game.slots.map((slot) => completed.includes(slot) ? { ...slot, plate: null } : slot) };
 }
@@ -50,7 +50,9 @@ function flavorCount(slot: GameState["slots"][number], flavor: CakeTypeId): numb
   return slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
 }
 
-function* referenceSuccessors(game: GameState, origin: SlotId): Generator<GameState> {
+type ReferenceEdge = { game: GameState; cost: readonly number[] };
+
+function* referenceSuccessors(game: GameState, origin: SlotId): Generator<ReferenceEdge> {
   const originSlot = game.slots.find((slot) => slot.id === origin);
   if (originSlot === undefined) return;
   for (const flavor of CAKE_TYPES) {
@@ -64,17 +66,23 @@ function* referenceSuccessors(game: GameState, origin: SlotId): Generator<GameSt
     for (const target of component) {
       if (target.plate === null) continue;
       const donors = component.filter((source) => adjacent(source, target));
-      const total = Math.min(6 - target.plate.slices.length, donors.reduce((sum, source) => sum + flavorCount(source, flavor), 0));
-      if (total <= 0) continue;
-      function* allocate(index: number, quantities: number[]): Generator<GameState> {
+      const freeCapacity = 6 - target.plate.slices.length;
+      const matching = flavorCount(target, flavor);
+      const pure = matching === target.plate.slices.length;
+      if (freeCapacity <= 0) continue;
+      function* allocate(index: number, quantities: number[]): Generator<ReferenceEdge> {
         if (index < donors.length) {
           for (let quantity = 0; quantity <= flavorCount(donors[index], flavor); quantity++) {
             yield* allocate(index + 1, [...quantities, quantity]);
           }
           return;
         }
-        if (quantities.reduce((sum, quantity) => sum + quantity, 0) !== total) return;
-        yield { ...game, slots: game.slots.map((slot) => {
+        const total = quantities.reduce((sum, quantity) => sum + quantity, 0);
+        if (total === 0 || total > freeCapacity) return;
+        const uphill = quantities.reduce((sum, quantity, donorIndex) =>
+          sum + (flavorCount(donors[donorIndex], flavor) > matching ? quantity : 0), 0);
+        yield { cost: [1, total, pure ? 0 : total, uphill, target.id === origin ? total : 0],
+          game: { ...game, slots: game.slots.map((slot) => {
           if (slot.plate === null) return slot;
           if (slot === target) return { ...slot, plate: { ...slot.plate, slices: [...slot.plate.slices, ...Array.from({ length: total }, () => ({ cakeTypeId: flavor }))] } };
           let remaining = quantities[donors.indexOf(slot)] ?? 0;
@@ -83,7 +91,7 @@ function* referenceSuccessors(game: GameState, origin: SlotId): Generator<GameSt
             return true;
           });
           return { ...slot, plate: slices.length === 0 ? null : { ...slot.plate, slices } };
-        }) };
+        }) } };
       }
       yield* allocate(0, []);
     }
@@ -94,30 +102,57 @@ function* referenceSuccessors(game: GameState, origin: SlotId): Generator<GameSt
  * candidate enumeration, state transitions, ranking and bounds. */
 function referenceSearch(initial: GameState, origin: SlotId) {
   const root = clear(initial);
-  const pending = [{ game: root, depth: 0 }];
-  const visited = new Set([key(root)]);
+  const initialCost = [0, 0, 0, 0, 0];
+  const pending = [{ game: root, cost: initialCost }];
+  const visited = new Map([[key(root), initialCost]]);
   let best = objective(root);
-  let bestDepth = 0;
+  let bestCost = initialCost;
   for (let index = 0; index < pending.length; index++) {
-    const { game, depth } = pending[index];
+    const { game, cost } = pending[index];
+    if (visited.get(key(game)) !== cost) continue;
     const score = objective(game);
-    if (compare(score, best) > 0) {
+    if (compare(score, best) > 0 || (compare(score, best) === 0 && compare(cost, bestCost) < 0)) {
       best = score;
-      bestDepth = depth;
+      bestCost = cost;
     }
     for (const successor of referenceSuccessors(game, origin)) {
-      const next = clear(successor);
+      const next = clear(successor.game);
       const nextKey = key(next);
-      if (visited.has(nextKey)) continue;
-      visited.add(nextKey);
-      pending.push({ game: next, depth: depth + 1 });
+      const nextCost = cost.map((value, dimension) => value + successor.cost[dimension]);
+      const previous = visited.get(nextKey);
+      if (previous !== undefined && compare(previous, nextCost) <= 0) continue;
+      visited.set(nextKey, nextCost);
+      pending.push({ game: next, cost: nextCost });
     }
   }
-  return { best, bestDepth, visited: visited.size };
+  return { best, bestCost, visited: visited.size };
 }
 
+// Measure the actual replay, not production search metadata.
+function replayCost(initial: GameState, result: ReturnType<typeof resolveBoard>, origin: SlotId): number[] {
+  const cost = [0, 0, 0, 0, 0];
+  let before = initial;
+  for (const step of result.steps) {
+    const transfers = step.events.filter((event) => event.type === "transfer");
+    if (transfers.length > 0) cost[0]++;
+    for (const event of transfers) {
+      const source = before.slots.find((slot) => slot.id === event.sourceSlotId);
+      const target = before.slots.find((slot) => slot.id === event.targetSlotId);
+      if (source === undefined || target === undefined || target.plate === null) throw new Error("Missing transfer endpoint");
+      const matching = flavorCount(target, event.cakeTypeId);
+      cost[1] += event.sliceCount;
+      if (matching !== target.plate.slices.length) cost[2] += event.sliceCount;
+      if (flavorCount(source, event.cakeTypeId) > matching) cost[3] += event.sliceCount;
+      if (target.id === origin) cost[4] += event.sliceCount;
+    }
+    before = step.state;
+  }
+  return cost;
+}
+
+
 describe("optimal resolution search", () => {
-  it("matches an unpruned oracle on 1000 three-plate states, including cyclic and multi-flavor states", () => {
+  it("matches an unpruned oracle on 1000 three-plate states, including mixed flavors and partial transfers", () => {
     const compositions: CakeTypeId[][] = [];
     for (let orange = 0; orange <= 6; orange++) {
       for (let mint = 0; mint <= 6 - orange; mint++) {
@@ -139,12 +174,91 @@ describe("optimal resolution search", () => {
       const plan = planResolution(initial, "b1");
       const result = resolveBoard(initial, "b1");
       expect(objective(result.state)).toEqual(reference.best);
-      expect(plan.candidates).toHaveLength(reference.bestDepth);
+      expect(replayCost(initial, result, "b1")).toEqual(reference.bestCost);
       expect(plan.visitedStates).toBeLessThanOrEqual(reference.visited);
       prunedStates += reference.visited - plan.visitedStates;
       expect(planResolution(initial, "b1")).toEqual(plan);
     }
     expect(prunedStates).toBeGreaterThan(0);
+  }, 30_000);
+
+  it("clears both cakes in the original mint T-junction", () => {
+    const initial = state({
+      c0: plate("top", ["mint", "mint", "mint"]),
+      d0: plate("origin", ["mint", "mint"]),
+      d1: plate("right", ["mint", "mint", "mint"]),
+      e0: plate("bottom", ["mint", "mint", "mint", "mint"]),
+    });
+    const result = resolveBoard(initial, "d0");
+    expect(result.state.cakesCleared).toBe(2);
+    expect(result.state.score).toBe(500);
+    expect(result.state.slots.every((slot) => slot.plate === null)).toBe(true);
+    expect(replayCost(initial, result, "d0")).toEqual(referenceSearch(initial, "d0").bestCost);
+  });
+
+  it("prepares a limited-capacity relay without losing origin connectivity", () => {
+    const initial = state({
+      e0: plate("donor", ["blueberry", "blueberry", "blueberry", "blueberry", "lemon", "lemon"]),
+      d0: plate("relay", ["blueberry", "mint", "mint", "mint"]),
+      d1: plate("origin", ["blueberry", "blueberry"]),
+    });
+    const result = resolveBoard(initial, "d1");
+    expect(result.state.cakesCleared).toBe(1);
+    const reference = referenceSearch(initial, "d1");
+    expect(objective(result.state)).toEqual(reference.best);
+    expect(replayCost(initial, result, "d1")).toEqual(reference.bestCost);
+  });
+
+  it("keeps cross-flavor activation excluded after freeing capacity", () => {
+    const initial = state({
+      b0: plate("origin", ["strawberry", "strawberry"]),
+      b1: plate("mixed", ["strawberry", "mint", "mint", "mint", "mint", "mint"]),
+      b2: plate("neighbor", ["lemon", "mint", "mint", "mint", "mint", "mint"]),
+    });
+    const result = resolveBoard(initial, "b0");
+    expect(result.state.cakesCleared).toBe(0);
+    expect(result.events.every((event) => event.cakeTypeId === "strawberry")).toBe(true);
+  });
+
+  it("minimizes individual hops before applying outward preference", () => {
+    const initial = state({ b0: plate("origin", ["mint", "mint", "mint", "mint", "mint"]), b1: plate("neighbor", ["mint"]) });
+    const result = resolveBoard(initial, "b0");
+    expect(result.state.cakesCleared).toBe(1);
+    expect(result.events[0]).toMatchObject({ type: "transfer", sourceSlotId: "b1", targetSlotId: "b0", sliceCount: 1 });
+  });
+
+  it("prefers outward consolidation when board quality and other costs tie", () => {
+    const initial = state({ b0: plate("origin", ["mint", "mint"]), b1: plate("neighbor", ["mint", "mint"]) });
+    const result = resolveBoard(initial, "b0");
+    expect(result.events[0]).toMatchObject({ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", sliceCount: 2 });
+  });
+
+  it("matches the exhaustive batch oracle on branching and cyclic layouts", () => {
+    const layouts: readonly (readonly SlotId[])[] = [
+      ["b1", "a1", "b0", "b2"],
+      ["b1", "a1", "b0", "b2", "c1"],
+      ["b1", "b2", "c1", "c2"],
+    ];
+    let seed = 8917;
+    for (const layout of layouts) {
+      for (let sample = 0; sample < 40; sample++) {
+        const entries = layout.map((id) => {
+          const quantity = randomInteger(seed, 1, 4);
+          seed = quantity.seed;
+          const flavors = Array.from({ length: quantity.value }, () => {
+            const choice = randomInteger(seed, 0, 1);
+            seed = choice.seed;
+            return choice.value === 0 ? "mint" as const : "orange" as const;
+          });
+          return [id, plate(id, flavors)] as const;
+        });
+        const initial = state(Object.fromEntries(entries));
+        const reference = referenceSearch(initial, "b1");
+        const result = resolveBoard(initial, "b1");
+        expect(objective(result.state)).toEqual(reference.best);
+        expect(replayCost(initial, result, "b1")).toEqual(reference.bestCost);
+      }
+    }
   }, 30_000);
 
   it("conserves each flavor across each transfer and clear in seeded games", () => {
@@ -214,6 +328,7 @@ describe("optimal resolution search", () => {
     const result = resolveBoard(initial, "b1");
     expect(result.state.cakesCleared).toBe(1);
     expect(result.state.slots.every((slot) => slot.plate === null)).toBe(true);
-    expect(plan.visitedStates).toBe(2);
+    expect(plan.candidates).toHaveLength(1);
+    expect(plan.visitedStates).toBeLessThan(referenceSearch(initial, "b1").visited);
   }, 60_000);
 });
