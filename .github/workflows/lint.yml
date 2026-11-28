@@ -1,0 +1,46 @@
+name: ESLint (advisory)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ESLint warnings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked application dependencies
+        run: npm ci
+
+      - name: Resolve lint toolchain lockfile
+        run: npm install --prefix tools/lint --package-lock-only --ignore-scripts
+
+      - name: Export generated lint lockfile for review
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const lines = fs.readFileSync("tools/lint/package-lock.json", "utf8").split("\n"); for (const line of lines) console.log("LINT_LOCK:" + line);'
+
+      - name: Install lint dependencies
+        run: npm ci --prefix tools/lint
+
+      - name: Lint source (warnings only)
+        run: npm run lint
