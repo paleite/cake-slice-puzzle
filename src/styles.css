@@ -281,8 +281,8 @@ button:focus-visible {
 
 .board-slot--clearing { z-index: 2; }
 .board-slot--clearing::before { opacity: 0; }
-.board-slot--placed .plate { animation: plate-drop 260ms ease-out both; }
-.board-slot--arrived .plate { animation: plate-receive 210ms ease-out both; }
+.board-slot--placed .plate { animation: plate-drop 140ms ease-out both; }
+.board-slot--arrived .plate { animation: plate-receive 140ms ease-out both; }
 .board-slot--clearing .plate { animation: plate-clear var(--clear-ms) cubic-bezier(.4, 0, .6, 1) both; }
 
 .plate {
