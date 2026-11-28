@@ -1,0 +1,173 @@
+import { prioritizePlacements, resolutionKey, type ResolutionRequest } from "../game/resolution-request";
+import { searchResolution, type ResolutionPlan } from "../game/resolver";
+import type { MergeCandidate } from "../game/transfers";
+import type { GameState } from "../game/types";
+
+export type CachedPlan = readonly MergeCandidate[];
+export type ResolverCommand =
+  | { type: "schedule"; game: GameState; selectedPlateId: string | null }
+  | { type: "resolve"; id: number; request: ResolutionRequest }
+  | { type: "cancel" };
+export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan };
+
+type Checkpoint = { search: Generator<number, ResolutionPlan, void>; visited: number };
+type CacheEntry = { candidates: CachedPlan; weight: number };
+
+const DEFAULT_LIMITS = {
+  completedPlans: 120,
+  completedWeight: 4096,
+  suspendedSearches: 3,
+  suspendedStates: 20_000,
+};
+
+export type SchedulerLimits = typeof DEFAULT_LIMITS;
+
+/** The scheduler owns speculation, not the rules. A suspended search retains
+ * its exact frontier and deduplication set; an evicted search starts over.
+ * The active search is never truncated by a cache limit. */
+export class ResolutionScheduler {
+  private readonly completed = new Map<string, CacheEntry>();
+  private readonly checkpoints = new Map<string, Checkpoint>();
+  private completedWeight = 0;
+  private speculative: ResolutionRequest[] = [];
+  private finishedSpeculation = new Set<string>();
+  private urgent: { id: number; request: ResolutionRequest } | null = null;
+  private activeKey: string | null = null;
+
+  constructor(
+    private readonly reply: (message: ResolverReply) => void,
+    private readonly limits: SchedulerLimits = DEFAULT_LIMITS,
+    private readonly createSearch = searchResolution,
+  ) {}
+
+  dispatch(command: ResolverCommand): void {
+    switch (command.type) {
+      case "schedule":
+        this.speculative = prioritizePlacements(command.game, command.selectedPlateId);
+        this.finishedSpeculation = new Set();
+        break;
+      case "resolve":
+        this.urgent = { id: command.id, request: command.request };
+        // The actual move supersedes speculative work on this board. The
+        // next committed board will supply a new schedule.
+        this.speculative = [];
+        break;
+      case "cancel":
+        this.urgent = null;
+        this.speculative = [];
+        break;
+    }
+    this.activeKey = this.nextKey();
+    this.trimCheckpoints();
+  }
+
+  private nextRequest(): ResolutionRequest | undefined {
+    if (this.urgent !== null) return this.urgent.request;
+    return this.speculative.find((request) => !this.finishedSpeculation.has(resolutionKey(request)));
+  }
+
+  private nextKey(): string | null {
+    const request = this.nextRequest();
+    return request === undefined ? null : resolutionKey(request);
+  }
+
+  private readCache(key: string): CachedPlan | undefined {
+    const entry = this.completed.get(key);
+    if (entry === undefined) return undefined;
+    this.completed.delete(key);
+    this.completed.set(key, entry);
+    return entry.candidates;
+  }
+
+  private writeCache(key: string, candidates: CachedPlan): void {
+    const weight = 1 + candidates.reduce((sum, candidate) => sum + 1 + candidate.transfers.length, 0);
+    const existing = this.completed.get(key);
+    if (existing !== undefined) {
+      this.completedWeight -= existing.weight;
+      this.completed.delete(key);
+    }
+    if (weight > this.limits.completedWeight || this.limits.completedPlans === 0) return;
+    this.completed.set(key, { candidates, weight });
+    this.completedWeight += weight;
+    for (const [oldKey, entry] of this.completed) {
+      if (this.completed.size <= this.limits.completedPlans && this.completedWeight <= this.limits.completedWeight) break;
+      this.completed.delete(oldKey);
+      this.completedWeight -= entry.weight;
+    }
+  }
+
+  private trimCheckpoints(): void {
+    const suspended = [...this.checkpoints].filter(([key]) => key !== this.activeKey);
+    let count = suspended.length;
+    let states = suspended.reduce((sum, [, checkpoint]) => sum + checkpoint.visited, 0);
+    for (const [key, checkpoint] of suspended) {
+      if (count <= this.limits.suspendedSearches && states <= this.limits.suspendedStates) break;
+      checkpoint.search.return({ candidates: [], visitedStates: 0, expandedStates: 0 });
+      this.checkpoints.delete(key);
+      count--;
+      states -= checkpoint.visited;
+    }
+  }
+
+  private finish(key: string, candidates: CachedPlan): void {
+    this.finishedSpeculation.add(key);
+    const urgent = this.urgent;
+    if (urgent !== null && resolutionKey(urgent.request) === key) {
+      this.urgent = null;
+      this.reply({ type: "resolved", id: urgent.id, candidates });
+    }
+  }
+
+  /** Run a cooperative quantum. The work limit controls scheduling only;
+   * repeatedly advancing an actual request always reaches its exact result. */
+  runSlice(maxIterations: number, shouldYield: () => boolean = () => false): boolean {
+    let iterations = 0;
+    while (iterations < maxIterations && !shouldYield()) {
+      const request = this.nextRequest();
+      if (request === undefined) {
+        this.activeKey = null;
+        this.trimCheckpoints();
+        return false;
+      }
+      const key = resolutionKey(request);
+      this.activeKey = key;
+      const cached = this.readCache(key);
+      if (cached !== undefined) {
+        this.finish(key, cached);
+        iterations++;
+        continue;
+      }
+      let checkpoint = this.checkpoints.get(key);
+      if (checkpoint === undefined) {
+        checkpoint = { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
+      }
+      // Map insertion order is the LRU order for suspended searches.
+      this.checkpoints.delete(key);
+      this.checkpoints.set(key, checkpoint);
+      do {
+        const result = checkpoint.search.next();
+        iterations++;
+        if (result.done) {
+          this.checkpoints.delete(key);
+          this.writeCache(key, result.value.candidates);
+          this.finish(key, result.value.candidates);
+          break;
+        }
+        checkpoint.visited = result.value;
+      } while (iterations < maxIterations && !shouldYield());
+    }
+    this.activeKey = this.nextKey();
+    this.trimCheckpoints();
+    return this.activeKey !== null;
+  }
+
+  get stats() {
+    const suspended = [...this.checkpoints].filter(([key]) => key !== this.activeKey);
+    return {
+      completedPlans: this.completed.size,
+      completedWeight: this.completedWeight,
+      suspendedSearches: suspended.length,
+      suspendedStates: suspended.reduce((sum, [, checkpoint]) => sum + checkpoint.visited, 0),
+    };
+  }
+}
