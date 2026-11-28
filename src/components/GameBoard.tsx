@@ -44,7 +44,10 @@ export function GameBoard() {
       className={view.isAnimating ? "board board--animating" : "board"}
       aria-label="Cake board"
       aria-busy={view.isAnimating}
-      style={{ "--clear-ms": `${STEP_TIMING.clearMs}ms` } as CSSProperties}
+      style={{
+        "--clear-ms": `${STEP_TIMING.clearMs}ms`,
+        "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height,
+      } as CSSProperties}
     >
       <svg className="board-scene" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`} aria-hidden="true">
         <defs>

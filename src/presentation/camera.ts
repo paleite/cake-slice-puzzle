@@ -16,8 +16,10 @@ export const CAMERA_POSITION = { x: 0, y: CAMERA_DISTANCE * cosine, z: CAMERA_DI
 export const COLUMN_PITCH = 110;
 export const ROW_PITCH = 106;
 export const TABLE_HEIGHT = -4;
-export const BOARD_VIEWBOX = { width: 540, height: 530 } as const;
-export const BOARD_ORIGIN = { x: BOARD_VIEWBOX.width / 2, y: BOARD_VIEWBOX.height / 2 } as const;
+// Tight framing of the projected tabletop, with extra room at the bottom for
+// the foreground edge and shadow. The world camera and plate sizes are unchanged.
+export const BOARD_VIEWBOX = { width: 516, height: 510 } as const;
+export const BOARD_ORIGIN = { x: BOARD_VIEWBOX.width / 2, y: BOARD_VIEWBOX.height / 2 - 10 } as const;
 export const ART_ORIGIN = { x: 50, y: 54 } as const;
 
 /** Pinhole projection. All scene vertices must be strictly in front of the camera. */
