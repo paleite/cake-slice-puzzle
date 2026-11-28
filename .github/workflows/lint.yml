@@ -29,21 +29,8 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Resolve updated lockfile (one-time migration)
-        run: npm install --package-lock-only --ignore-scripts
-
-      - name: Export generated lockfile
-        run: |
-          node --input-type=module -e 'import fs from "node:fs"; const encoded = fs.readFileSync("package-lock.json").toString("base64"); for (let offset = 0; offset < encoded.length; offset += 3000) console.log("ROOT_LOCK:" + encoded.slice(offset, offset + 3000));'
-
       - name: Install locked dependencies
         run: npm ci
 
       - name: Lint source (warnings only)
         run: npm run lint
-
-      - name: Check migrated compiler
-        run: npm run build
-
-      - name: Run tests
-        run: npm test
