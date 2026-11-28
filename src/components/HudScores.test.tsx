@@ -6,9 +6,11 @@ import { HudScores } from "./HudScores";
 type ElementProps = { children?: ReactNode; className?: string };
 
 function children(element: ReactElement<ElementProps>) {
-  return Children.toArray(element.props.children).filter(
-    (child): child is ReactElement<ElementProps> => isValidElement<ElementProps>(child),
-  );
+  const elements: ReactElement<ElementProps>[] = [];
+  Children.forEach(element.props.children, (child) => {
+    if (isValidElement<ElementProps>(child)) elements.push(child);
+  });
+  return elements;
 }
 
 describe("HUD score identity", () => {
@@ -20,8 +22,8 @@ describe("HUD score identity", () => {
       expect(bestLine.props.className).toBe("hud__record-line");
       const currentScore = children(scoreLine).find((child) => child.props.className === "hud__value");
       const best = children(bestLine)[0];
-      expect(currentScore?.key).toContain(`score:${score}`);
-      expect(best.key).toContain(`best:${highScore}`);
+      expect(currentScore?.key).toBe(`score:${score}`);
+      expect(best.key).toBe(`best:${highScore}`);
       expect(currentScore?.key).not.toBe(best.key);
       expect(currentScore?.props.children).toBe(score.toLocaleString());
       expect(children(best).at(-1)?.props.children).toBe(highScore.toLocaleString());
