@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 760" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#fff7ed"/>
+      <stop offset=".52" stop-color="#fce4dc"/>
+      <stop offset="1" stop-color="#ffd4c2"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#fffaf3" stop-opacity=".9"/><stop offset="1" stop-color="#fffaf3" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff7eb" stop-opacity=".7"/><stop offset="1" stop-color="#fff7eb" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="400" height="760" fill="url(#wash)"/>
+  <ellipse cx="95" cy="95" rx="185" ry="190" fill="url(#glow)"/>
+  <path d="M400-30v155C325 83 267 99 198 146 238 66 302 8 400-30Z" fill="url(#wave)" opacity=".65"/>
+  <path d="M0 170C43 144 66 171 113 205 66 192 22 225 0 251Z" fill="url(#wave)"/>
+  <path d="M400 390C355 367 329 401 292 442 335 418 371 440 400 474Z" fill="url(#wave)" opacity=".7"/>
+  <path d="M0 668C54 623 103 692 158 699 202 706 220 669 263 680 314 694 345 638 400 654V760H0Z" fill="#fff4e7" opacity=".44"/>
+  <path d="M0 727C42 696 74 741 110 730 164 709 189 746 226 737 278 724 325 712 400 741V760H0Z" fill="#fff8ed" opacity=".66"/>
+  <g fill="#fffdf4" opacity=".85"><path d="M17 324q2 7 9 9-7 2-9 9-2-7-9-9 7-2 9-9Z"/><path d="M382 525q1.6 5.4 7 7-5.4 1.6-7 7-1.6-5.4-7-7 5.4-1.6 7-7Z"/></g>
+</svg>
