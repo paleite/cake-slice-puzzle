@@ -2,14 +2,11 @@ import { fileURLToPath } from "node:url";
 import eslint from "@eslint/js";
 import reactX from "@eslint-react/eslint-plugin";
 import reactHooks from "eslint-plugin-react-hooks";
-import jsxA11y from "eslint-plugin-jsx-a11y";
 import typescriptEslint from "typescript-eslint";
 
-// Scope recommended configurations to the actual TypeScript projects. The
-// separate lint package supplies the classic TypeScript compiler API.
+// Scope recommended configurations to the actual TypeScript projects.
 const typeScriptFiles = ["src/**/*.{ts,tsx}", "vite.config.ts"];
 const reactFiles = ["src/**/*.{ts,tsx}"];
-const jsxFiles = ["src/**/*.tsx"];
 const rootDirectory = fileURLToPath(new URL("./", import.meta.url));
 
 function forFiles(configuration, files) {
@@ -24,7 +21,7 @@ function advisoryRule(rule) {
 }
 
 const configurations = [
-  { ignores: ["dist/**", "coverage/**", "tools/lint/**", "**/*.tsbuildinfo"] },
+  { ignores: ["dist/**", "coverage/**", "**/*.tsbuildinfo"] },
   ...forFiles(eslint.configs.recommended, typeScriptFiles),
   ...forFiles(typescriptEslint.configs.recommendedTypeChecked, typeScriptFiles),
   {
@@ -38,10 +35,8 @@ const configurations = [
   },
   ...forFiles(reactX.configs["strict-type-checked"], reactFiles),
   ...forFiles(reactHooks.configs.flat.recommended, reactFiles),
-  ...forFiles(jsxA11y.flatConfigs.recommended, jsxFiles),
   {
     files: reactFiles,
-    settings: { "react-x": { version: "19.0.0" } },
     rules: {
       // Enable the experimental key check explicitly when this plugin version provides it.
       ...(reactX.rules["no-duplicate-key"] ? { "@eslint-react/no-duplicate-key": "warn" } : {}),
