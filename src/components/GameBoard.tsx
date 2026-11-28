@@ -13,6 +13,7 @@ import { PlateScene } from "./Plate";
 import { PlateArt } from "./PlateArt";
 import { SliceFlight } from "./SliceFlight";
 import { SplitArt } from "./SplitArt";
+import { ActivationWave } from "./ActivationWave";
 
 const PixiBoard = lazy(() => import("./PixiBoard").catch(() => ({
   default: () => <div className="board-diagnostic-placeholder" role="alert">PixiJS module could not load. Reload to retry.</div>,
@@ -123,6 +124,7 @@ export function GameBoard() {
           {split && rewards}
         </>
       )}
+      {!diagnostics.noBoard && presentation?.phase === "activate" && <ActivationWave key={presentation.id} presentation={presentation}/>}
       {!diagnostics.noBoard && sceneSlots.map(({ slot, position, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const label = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;
