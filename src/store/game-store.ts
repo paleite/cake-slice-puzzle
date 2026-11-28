@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { GAME_CONFIG } from "../game/config";
 import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
 import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
 import { createResolverClient } from "../worker/resolution-client";
@@ -96,7 +97,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
     };
 
-    if (startState.tray.length === 0 || hasMatchingNeighbor(request)) resolverClient.resolve(request, commit);
+    const needsRefillSearch = startState.tray.length === 0
+      && startState.slots.filter((slot) => slot.plate === null).length <= GAME_CONFIG.traySize;
+    if (needsRefillSearch || hasMatchingNeighbor(request)) resolverClient.resolve(request, commit);
     else commit([]);
   },
 

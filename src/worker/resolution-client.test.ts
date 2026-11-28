@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNewGame, preparePlacement } from "../game/game";
+import { generateSurvivableTray } from "../game/survivable-generator";
+import { resolvePlacement } from "../game/placement";
 import { planResolution } from "../game/resolver";
 import type { ResolutionRequest } from "../game/resolution-request";
 import { createResolverClient } from "./resolution-client";
@@ -56,4 +58,22 @@ describe("resolver worker client", () => {
     expect(complete).toHaveBeenCalledExactlyOnceWith(planResolution(request.startState, request.targetSlotId).candidates);
     expect(worker.terminated).toBe(true);
   });
+});
+
+it("returns the same refill on worker failure and a successful worker reply", () => {
+  vi.stubGlobal("Worker", FakeWorker);
+  const worker = new FakeWorker();
+  const client = createResolverClient(() => worker as unknown as Worker);
+  const initial = fixture();
+  const request = { ...initial, startState: { ...initial.startState, tray: [] } };
+  const candidates = planResolution(request.startState, request.targetSlotId).candidates;
+  const refill = generateSurvivableTray(resolvePlacement(request.startState, request.targetSlotId, candidates).state).generated;
+  const complete = vi.fn();
+  client.resolve(request, complete);
+  worker.reply({ type: "resolved", id: 1, candidates, refill });
+  expect(complete).toHaveBeenCalledExactlyOnceWith(candidates, refill);
+  complete.mockClear();
+  client.resolve(request, complete);
+  worker.dispatchEvent(new Event("error"));
+  expect(complete).toHaveBeenCalledExactlyOnceWith(candidates, refill);
 });

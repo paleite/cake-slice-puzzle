@@ -77,7 +77,7 @@ export class ResolutionScheduler {
     }
     this.activeKey = this.nextKey();
     const next = this.nextRequest();
-    if (this.refillCheckpoint !== null && (next === undefined || refillKey(next.request) !== this.refillCheckpoint.key)) {
+    if (this.refillCheckpoint !== null && (next === undefined || next.request.startState.tray.length !== 0 || refillKey(next.request) !== this.refillCheckpoint.key)) {
       this.refillCheckpoint.search.return(null);
       this.refillCheckpoint = null;
     }
