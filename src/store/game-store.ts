@@ -17,6 +17,7 @@ type HistoryEntry = {
 type GameStore = {
   game: GameState;
   highScore: number;
+  highScoreBeforePlacement: number;
   selectedPlateId: string | null;
   lastEvents: GameEvent[];
   presentation: Presentation | null;
@@ -32,9 +33,12 @@ type GameStore = {
 const HISTORY_LIMIT = 200;
 const initialGame = loadGame() ?? createNewGame(Date.now() >>> 0);
 
+const initialHighScore = recordHighScore(initialGame.score);
+
 export const useGameStore = create<GameStore>((set, get) => ({
   game: initialGame,
-  highScore: recordHighScore(initialGame.score),
+  highScore: initialHighScore,
+  highScoreBeforePlacement: initialHighScore,
   selectedPlateId: initialGame.tray[0]?.id ?? null,
   lastEvents: [],
   presentation: null,
@@ -59,6 +63,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({
       game: result.state,
       highScore,
+      highScoreBeforePlacement: currentStore.highScore,
       selectedPlateId: result.state.tray[0]?.id ?? null,
       lastEvents: result.events,
       presentation,
