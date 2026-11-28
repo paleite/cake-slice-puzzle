@@ -28,6 +28,15 @@ function getFreeCapacity(state: GameState, slotId: SlotId): number {
   return plate === null ? 0 : GAME_CONFIG.plateCapacity - plate.slices.length;
 }
 
+/** Maximum legal quantity for a single orthogonal hop in the current state.
+ * Component membership is a search constraint, never a transfer permission.
+ */
+export function getTransferCapacity(state: GameState, sourceSlotId: SlotId, targetSlotId: SlotId, cakeTypeId: CakeTypeId): number {
+  if (!getAdjacentSlotIds(sourceSlotId).includes(targetSlotId)) return 0;
+  if (countType(state, targetSlotId, cakeTypeId) === 0) return 0;
+  return Math.max(0, Math.min(countType(state, sourceSlotId, cakeTypeId), getFreeCapacity(state, targetSlotId)));
+}
+
 export function getMatchingComponentSlotIds(state: GameState, originSlotId: SlotId, cakeTypeId: CakeTypeId): SlotId[] {
   if (countType(state, originSlotId, cakeTypeId) === 0) return [];
   const visited = new Set<SlotId>();
@@ -45,8 +54,9 @@ export function getMatchingComponentSlotIds(state: GameState, originSlotId: Slot
 }
 
 /** Enumerate all maximal batches, including alternative donor allocations.
- * Each source and target belongs to the same frozen matching component.
- * A batch fills the target or exhausts every matching donor.
+ * Each source is a direct neighbor of the target, within the current
+ * origin-connected matching component. A batch fills the target or exhausts
+ * every adjacent matching donor. Further hops require a new batch.
  */
 function* buildMergeCandidates(
   state: GameState,
@@ -59,7 +69,7 @@ function* buildMergeCandidates(
   if (targetPlate === null) return;
   const targetExistingCount = countType(state, targetSlotId, cakeTypeId);
   const targetFreeCapacity = getFreeCapacity(state, targetSlotId);
-  const sources = component.filter((slotId) => slotId !== targetSlotId)
+  const sources = component.filter((slotId) => getTransferCapacity(state, slotId, targetSlotId, cakeTypeId) > 0)
     .sort((left, right) => (slotOrder.get(left) ?? 0) - (slotOrder.get(right) ?? 0))
     .map((slotId) => ({ slotId, count: countType(state, slotId, cakeTypeId) }));
   const total = Math.min(targetFreeCapacity, sources.reduce((sum, source) => sum + source.count, 0));
@@ -100,13 +110,15 @@ export function* enumerateMergeCandidates(state: GameState, originSlotId: SlotId
     .flatMap((cakeTypeId) => {
       const component = getMatchingComponentSlotIds(state, originSlotId, cakeTypeId);
       if (component.length < 2) return [];
-      const total = component.reduce((sum, slotId) => sum + countType(state, slotId, cakeTypeId), 0);
       return component.filter((slotId) => getFreeCapacity(state, slotId) > 0).map((targetSlotId) => {
         const targetExistingCount = countType(state, targetSlotId, cakeTypeId);
         const targetFreeCapacity = getFreeCapacity(state, targetSlotId);
+        const adjacentMatching = component.reduce((sum, slotId) =>
+          sum + getTransferCapacity(state, slotId, targetSlotId, cakeTypeId), 0);
         return { cakeTypeId, component, targetSlotId, targetExistingCount, targetFreeCapacity,
-          completesCake: targetExistingCount + targetFreeCapacity === GAME_CONFIG.plateCapacity && total >= GAME_CONFIG.plateCapacity };
-      });
+          adjacentMatching,
+          completesCake: targetExistingCount + targetFreeCapacity === GAME_CONFIG.plateCapacity && adjacentMatching >= targetFreeCapacity };
+      }).filter((target) => target.adjacentMatching > 0);
     });
   targets.sort((left, right) =>
     Number(right.completesCake) - Number(left.completesCake)
@@ -125,6 +137,10 @@ export function findMergeCandidate(state: GameState, originSlotId: SlotId, exclu
 }
 
 export function applyTransfer(state: GameState, transfer: TransferEvent): GameState {
+  const capacity = getTransferCapacity(state, transfer.sourceSlotId, transfer.targetSlotId, transfer.cakeTypeId);
+  if (!Number.isInteger(transfer.sliceCount) || transfer.sliceCount <= 0 || transfer.sliceCount > capacity) {
+    throw new RangeError(`Illegal transfer: ${transfer.sourceSlotId} → ${transfer.targetSlotId}, ${transfer.sliceCount} ${transfer.cakeTypeId} slices (capacity ${capacity})`);
+  }
   const slots = state.slots.map((slot) => {
     if (slot.id !== transfer.sourceSlotId && slot.id !== transfer.targetSlotId) return slot;
     if (slot.plate === null) return slot;

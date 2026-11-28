@@ -62,7 +62,7 @@ describe("speculative resolution scheduling", () => {
     expect(search).toHaveBeenCalledTimes(count);
     expect(replies).toHaveLength(1);
     expect(replies[0].id).toBe(1);
-    expect(finishPlacement(actual.startState, replies[0].candidates)).toEqual(placePlate(current, "duplicate", "a1"));
+    expect(finishPlacement(actual.startState, actual.targetSlotId, replies[0].candidates)).toEqual(placePlate(current, "duplicate", "a1"));
   });
 
   it("pauses the old selection and promotes the actual move, then resumes without restarting", () => {

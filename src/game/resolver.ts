@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from "./config";
 import { isCompletePlate } from "./completion";
-import { applyMergeCandidate, enumerateMergeCandidates, type MergeCandidate } from "./transfers";
+import { applyMergeCandidate, enumerateMergeCandidates, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
 import { getAdjacentSlotIds } from "./geometry";
 import { CAKE_TYPES, type ClearEvent, type GameState, type ResolveResult, type SlotId } from "./types";
 
@@ -119,7 +119,7 @@ export type ResolutionPlan = Readonly<{
   expandedStates: number;
 }>;
 
-/** Exact search of the reachable maximal-batch graph. No depth or time cutoff.
+/** Exact search of the reachable orthogonal maximal-batch graph. No depth or time cutoff.
  * Breadth-first order picks the fewest transfer beats among equally ranked
  * outcomes. Deduplication prevents back-and-forth cycles. A state is a valid
  * resting point if no reachable outcome improves the objective.
@@ -186,10 +186,18 @@ export function planResolution(initialState: GameState, originSlotId: SlotId): R
 
 /** Replay a certified plan against the actual placement, not the speculative
  * snapshot. Plate IDs, score, tray and seed remain owned by the current game. */
-export function replayResolution(initialState: GameState, candidates: readonly MergeCandidate[]): ResolveResult {
+export function replayResolution(initialState: GameState, originSlotId: SlotId, candidates: readonly MergeCandidate[]): ResolveResult {
   const steps: ResolveResult["steps"] = [];
   let state = clearCompletedPlates({ ...initialState, status: "resolving" }, initialState.cakesCleared, steps);
   for (const candidate of candidates) {
+    // Recheck the origin scope against the current board, including replay of
+    // plans received from a worker. The transfer boundary checks each hop.
+    const component = new Set(getMatchingComponentSlotIds(state, originSlotId, candidate.cakeTypeId));
+    if (!component.has(candidate.targetSlotId) || candidate.transfers.length === 0 ||
+        candidate.transfers.some((event) => event.targetSlotId !== candidate.targetSlotId ||
+          event.cakeTypeId !== candidate.cakeTypeId || !component.has(event.sourceSlotId))) {
+      throw new RangeError("Illegal resolution batch");
+    }
     state = applyMergeCandidate(state, candidate);
     steps.push({ state, events: candidate.transfers });
     state = clearCompletedPlates(state, initialState.cakesCleared, steps);
@@ -198,5 +206,5 @@ export function replayResolution(initialState: GameState, candidates: readonly M
 }
 
 export function resolveBoard(initialState: GameState, resolutionOriginSlotId: SlotId): ResolveResult {
-  return replayResolution(initialState, planResolution(initialState, resolutionOriginSlotId).candidates);
+  return replayResolution(initialState, resolutionOriginSlotId, planResolution(initialState, resolutionOriginSlotId).candidates);
 }
