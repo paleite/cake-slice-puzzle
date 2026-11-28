@@ -222,11 +222,15 @@ describe("board view", () => {
       a2: plate("right", ["blueberry", "strawberry"]),
     });
     const result = resolveBoard(start, "a1");
+    // Exercise the reverse-direction animation even if the optimizer chooses a different resting state.
+    const swapEvent: TransferEvent = { type: "transfer", sourceSlotId: "a1", targetSlotId: "a2", cakeTypeId: "strawberry", sliceCount: 1 };
+    const swapState = state({ a1: plate("origin", ["blueberry", "blueberry"]), a2: plate("right", ["strawberry", "strawberry"]) });
+    const swapSteps = [...result.steps.slice(0, 3), { state: swapState, events: [swapEvent] }];
     const base: Presentation = {
       id: 12,
       placedSlotId: "a1",
       startState: start,
-      steps: result.steps,
+      steps: swapSteps,
       index: 2,
       phase: "rotate",
     };

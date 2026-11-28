@@ -1,32 +1,39 @@
 import { GAME_CONFIG } from "./config";
 import { isCompletePlate } from "./completion";
-import { applyMergeCandidate, enumerateMergeCandidates, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
+import { applyMergeCandidate, enumerateMergeCandidates, type MergeCandidate } from "./transfers";
+import { getAdjacentSlotIds } from "./geometry";
 import { CAKE_TYPES, type ClearEvent, type GameState, type ResolveResult, type SlotId } from "./types";
 
 type Rank = readonly [clears: number, emptySlots: number, concentration: number];
 type Path = Readonly<{ previous: Path | null; candidate: MergeCandidate }>;
-type SearchNode = Readonly<{ state: GameState; path: Path | null }>;
+type SearchNode = Readonly<{ state: GameState; path: Path | null; bound: Rank }>;
 
 function counts(state: GameState) {
   return state.slots.map((slot) => {
     const result = Array<number>(CAKE_TYPES.length).fill(0);
     for (const slice of slot.plate?.slices ?? []) result[CAKE_TYPES.indexOf(slice.cakeTypeId)]++;
-    return { slotId: slot.id, counts: result };
+    return result;
   });
+}
+
+type FlavorCounts = ReturnType<typeof counts>;
+
+function sumSquares(values: readonly number[]): number {
+  return values.reduce((sum, count) => sum + count * count, 0);
 }
 
 /** Slice ordering and plate IDs do not affect legal transfers or the objective.
  * Plate identities never move between slots; a removed plate cannot reappear.
  */
-function boardKey(state: GameState): string {
-  return counts(state).map((slot) => slot.counts.join("")).join("");
+function boardKey(board: FlavorCounts): string {
+  return board.map((slot) => slot.join("")).join("");
 }
 
-function rank(state: GameState): Rank {
+function rank(state: GameState, board: FlavorCounts): Rank {
   return [
     state.cakesCleared,
     state.slots.filter((slot) => slot.plate === null).length,
-    counts(state).reduce((total, slot) => total + slot.counts.reduce((sum, count) => sum + count * count, 0), 0),
+    board.reduce((total, slot) => total + sumSquares(slot), 0),
   ];
 }
 
@@ -40,23 +47,36 @@ function compareRanks(left: Rank, right: Rank): number {
  * Assume every possible complete cake clears, then optimistically pack the
  * remaining slices and concentrate each remaining movable flavor in one group.
  */
-function upperBound(state: GameState, originSlotId: SlotId): Rank {
-  const board = counts(state);
-  const fixedSlots = new Set<SlotId>();
+function upperBound(state: GameState, board: FlavorCounts, originIndex: number, adjacency: readonly (readonly number[])[]): Rank {
+  // The compact flavor-count matrix avoids repeated lookups and slice filtering
+  // when computing the matching component for each bound.
+  const fixedSlots = new Set<number>();
   let fixedSlices = 0;
   let movableRemainder = 0;
   let possibleClears = 0;
   let concentration = 0;
-  for (const [typeIndex, cakeTypeId] of CAKE_TYPES.entries()) {
-    const component = new Set(getMatchingComponentSlotIds(state, originSlotId, cakeTypeId));
+  for (let typeIndex = 0; typeIndex < CAKE_TYPES.length; typeIndex++) {
+    const component = new Set<number>();
+    if (board[originIndex]?.[typeIndex] > 0) {
+      const pending = [originIndex];
+      component.add(originIndex);
+      for (let index = 0; index < pending.length; index++) {
+        for (const neighbor of adjacency[pending[index]]) {
+          if (board[neighbor][typeIndex] > 0 && !component.has(neighbor)) {
+            pending.push(neighbor);
+            component.add(neighbor);
+          }
+        }
+      }
+    }
     let movable = 0;
-    for (const slot of board) {
-      const count = slot.counts[typeIndex];
+    for (const [index, slot] of board.entries()) {
+      const count = slot[typeIndex];
       if (count === 0) continue;
-      if (component.has(slot.slotId)) {
+      if (component.has(index)) {
         movable += count;
       } else {
-        fixedSlots.add(slot.slotId);
+        fixedSlots.add(index);
         fixedSlices += count;
         concentration += count * count;
       }
@@ -106,31 +126,42 @@ export type ResolutionPlan = Readonly<{
  */
 export function planResolution(initialState: GameState, originSlotId: SlotId): ResolutionPlan {
   const root = clearCompletedPlates(initialState, initialState.cakesCleared);
-  const visited = new Set([boardKey(root)]);
-  const rootNode: SearchNode = { state: root, path: null };
+  const rootCounts = counts(root);
+  const originIndex = root.slots.findIndex((slot) => slot.id === originSlotId);
+  const indexes = new Map(root.slots.map((slot, index) => [slot.id, index]));
+  const adjacency = root.slots.map((slot) => getAdjacentSlotIds(slot.id).flatMap((id) => {
+    const index = indexes.get(id);
+    return index === undefined ? [] : [index];
+  }));
+  const visited = new Set([boardKey(rootCounts)]);
+  const rootNode: SearchNode = { state: root, path: null, bound: upperBound(root, rootCounts, originIndex, adjacency) };
   let best = rootNode;
-  let bestRank = rank(root);
+  let bestRank = rank(root, rootCounts);
   let expandedStates = 0;
   let frontier: SearchNode[] = [rootNode];
 
   while (frontier.length > 0) {
     const nextFrontier: SearchNode[] = [];
     for (const node of frontier) {
-      const nodeBound = upperBound(node.state, originSlotId);
+      const nodeBound = node.bound;
       if (compareRanks(nodeBound, bestRank) <= 0) continue;
       expandedStates++;
       for (const candidate of enumerateMergeCandidates(node.state, originSlotId)) {
         const state = clearCompletedPlates(applyMergeCandidate(node.state, candidate), initialState.cakesCleared);
-        const key = boardKey(state);
+        const board = counts(state);
+        const key = boardKey(board);
         if (visited.has(key)) continue;
         visited.add(key);
-        const child: SearchNode = { state, path: { previous: node.path, candidate } };
-        const childRank = rank(state);
+        const childRank = rank(state, board);
+        const child: SearchNode = {
+          state, path: { previous: node.path, candidate },
+          bound: upperBound(state, board, originIndex, adjacency),
+        };
         if (compareRanks(childRank, bestRank) > 0) {
           best = child;
           bestRank = childRank;
         }
-        if (compareRanks(upperBound(state, originSlotId), bestRank) > 0) nextFrontier.push(child);
+        if (compareRanks(child.bound, bestRank) > 0) nextFrontier.push(child);
         // No subsequent child can beat a certified optimum for this parent.
         if (compareRanks(nodeBound, bestRank) <= 0) break;
       }
