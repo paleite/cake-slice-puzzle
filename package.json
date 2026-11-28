@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "node tools/lint/node_modules/eslint/bin/eslint.js \"src/**/*.{ts,tsx}\" vite.config.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
