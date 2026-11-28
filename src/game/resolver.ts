@@ -7,7 +7,31 @@ import { CAKE_TYPES, type ClearEvent, type GameState, type ResolveResult, type S
 
 type Rank = readonly [clears: number, emptySlots: number, concentration: number];
 type Path = Readonly<{ previous: Path | null; candidate: MergeCandidate }>;
-type SearchNode = Readonly<{ state: GameState; path: Path | null; bound: Rank }>;
+// Minimize beats, slice hops, non-purifying hops, non-consolidating hops,
+// and finally hops into the origin, in that order.
+type PathCost = readonly [beats: number, hops: number, nonPurifying: number, nonConsolidating: number, inbound: number];
+type SearchNode = Readonly<{ state: GameState; path: Path | null; bound: Rank; cost: PathCost; key: string }>;
+
+function compareCosts(left: PathCost, right: PathCost): number {
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2] || left[3] - right[3] || left[4] - right[4];
+}
+
+function extendCost(node: SearchNode, candidate: MergeCandidate, originSlotId: SlotId): PathCost {
+  const [beats, hops, nonPurifying, nonConsolidating, inbound] = node.cost;
+  let quantity = 0;
+  let purifying = 0;
+  let consolidating = 0;
+  const targetIsPure = candidate.targetExistingCount + candidate.targetFreeCapacity === GAME_CONFIG.plateCapacity;
+  for (const event of candidate.transfers) {
+    const source = node.state.slots.find((slot) => slot.id === event.sourceSlotId)?.plate;
+    const sourceMatching = source?.slices.filter((slice) => slice.cakeTypeId === event.cakeTypeId).length ?? 0;
+    quantity += event.sliceCount;
+    if (targetIsPure && sourceMatching !== source?.slices.length) purifying += event.sliceCount;
+    if (sourceMatching < candidate.targetExistingCount) consolidating += event.sliceCount;
+  }
+  return [beats + 1, hops + quantity, nonPurifying + quantity - purifying,
+    nonConsolidating + quantity - consolidating, inbound + (candidate.targetSlotId === originSlotId ? quantity : 0)];
+}
 
 function counts(state: GameState) {
   return state.slots.map((slot) => {
@@ -120,10 +144,10 @@ export type ResolutionPlan = Readonly<{
   expandedStates: number;
 }>;
 
-/** Exact search of the reachable orthogonal maximal-batch graph. No depth or time cutoff.
- * Breadth-first order picks the fewest transfer beats among equally ranked
- * outcomes. Deduplication prevents back-and-forth cycles. A state is a valid
- * resting point if no reachable outcome improves the objective.
+/** Exact search of all legal orthogonal batches, including partial ones.
+ * Breadth-first layers minimize beats. Equal-depth arrivals at the same board
+ * retain the cheapest path; later arrivals are dominated. No depth or time
+ * cutoff. The board bound never prunes a potentially better equal-rank path.
  */
 export function* searchResolution(initialState: GameState, originSlotId: SlotId): Generator<number, ResolutionPlan, void> {
   const root = clearCompletedPlates(initialState, initialState.cakesCleared);
@@ -134,39 +158,49 @@ export function* searchResolution(initialState: GameState, originSlotId: SlotId)
     const index = indexes.get(id);
     return index === undefined ? [] : [index];
   }));
-  const visited = new Set([boardKey(rootCounts)]);
-  const rootNode: SearchNode = { state: root, path: null, bound: upperBound(root, rootCounts, originIndex, adjacency) };
+  const rootKey = boardKey(rootCounts);
+  const rootCost: PathCost = [0, 0, 0, 0, 0];
+  const visited = new Map<string, PathCost>([[rootKey, rootCost]]);
+  const rootNode: SearchNode = { state: root, path: null, bound: upperBound(root, rootCounts, originIndex, adjacency), cost: rootCost, key: rootKey };
   let best = rootNode;
   let bestRank = rank(root, rootCounts);
   let expandedStates = 0;
   let frontier: SearchNode[] = [rootNode];
 
+  function canImproveFrom(node: SearchNode): boolean {
+    const comparison = compareRanks(node.bound, bestRank);
+    // Any continuation costs at least one additional beat. Equality of the
+    // board bound alone is not enough to prune a cheaper equal-rank plan.
+    return comparison > 0 || (comparison === 0 && node.cost[0] < best.cost[0]);
+  }
+
   while (frontier.length > 0) {
     const nextFrontier: SearchNode[] = [];
     for (const node of frontier) {
       yield visited.size;
-      const nodeBound = node.bound;
-      if (compareRanks(nodeBound, bestRank) <= 0) continue;
+      if (visited.get(node.key) !== node.cost || !canImproveFrom(node)) continue;
       expandedStates++;
       for (const candidate of enumerateMergeCandidates(node.state, originSlotId)) {
         yield visited.size;
         const state = clearCompletedPlates(applyMergeCandidate(node.state, candidate), initialState.cakesCleared);
         const board = counts(state);
         const key = boardKey(board);
-        if (visited.has(key)) continue;
-        visited.add(key);
+        const cost = extendCost(node, candidate, originSlotId);
+        const previousCost = visited.get(key);
+        if (previousCost !== undefined && compareCosts(previousCost, cost) <= 0) continue;
+        visited.set(key, cost);
         const childRank = rank(state, board);
         const child: SearchNode = {
           state, path: { previous: node.path, candidate },
-          bound: upperBound(state, board, originIndex, adjacency),
+          bound: upperBound(state, board, originIndex, adjacency), cost, key,
         };
-        if (compareRanks(childRank, bestRank) > 0) {
+        const comparison = compareRanks(childRank, bestRank);
+        if (comparison > 0 || (comparison === 0 && compareCosts(cost, best.cost) < 0)) {
           best = child;
           bestRank = childRank;
         }
-        if (compareRanks(child.bound, bestRank) > 0) nextFrontier.push(child);
-        // No subsequent child can beat a certified optimum for this parent.
-        if (compareRanks(nodeBound, bestRank) <= 0) break;
+        if (canImproveFrom(child)) nextFrontier.push(child);
+        if (!canImproveFrom(node)) break;
       }
     }
     frontier = nextFrontier;
