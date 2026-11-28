@@ -7,7 +7,7 @@ import {
   finishPresentationStep as advanceStep,
   type Presentation,
 } from "../presentation/model";
-import { loadGame, saveGame } from "../lib/persistence";
+import { loadGame, recordHighScore, saveGame } from "../lib/persistence";
 
 type HistoryEntry = {
   game: GameState;
@@ -16,6 +16,7 @@ type HistoryEntry = {
 
 type GameStore = {
   game: GameState;
+  highScore: number;
   selectedPlateId: string | null;
   lastEvents: GameEvent[];
   presentation: Presentation | null;
@@ -33,6 +34,7 @@ const initialGame = loadGame() ?? createNewGame(Date.now() >>> 0);
 
 export const useGameStore = create<GameStore>((set, get) => ({
   game: initialGame,
+  highScore: recordHighScore(initialGame.score),
   selectedPlateId: initialGame.tray[0]?.id ?? null,
   lastEvents: [],
   presentation: null,
@@ -52,9 +54,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
       : null;
 
+    const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
     saveGame(result.state);
     set({
       game: result.state,
+      highScore,
       selectedPlateId: result.state.tray[0]?.id ?? null,
       lastEvents: result.events,
       presentation,
