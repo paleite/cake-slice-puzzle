@@ -44,71 +44,84 @@ export function getMatchingComponentSlotIds(state: GameState, originSlotId: Slot
   return [...visited];
 }
 
-function buildMergeCandidate(
+/** Enumerate all maximal batches, including alternative donor allocations.
+ * Each source and target belongs to the same frozen matching component.
+ * A batch fills the target or exhausts every matching donor.
+ */
+function* buildMergeCandidates(
   state: GameState,
   component: readonly SlotId[],
   cakeTypeId: CakeTypeId,
   targetSlotId: SlotId,
   slotOrder: ReadonlyMap<SlotId, number>,
-): MergeCandidate | null {
+): Generator<MergeCandidate> {
   const targetPlate = getPlate(state, targetSlotId);
-  if (targetPlate === null) return null;
-
+  if (targetPlate === null) return;
   const targetExistingCount = countType(state, targetSlotId, cakeTypeId);
   const targetFreeCapacity = getFreeCapacity(state, targetSlotId);
-  let remainingCapacity = targetFreeCapacity;
-  const transfers: TransferEvent[] = [];
-  const sources = component.filter((slotId) => slotId !== targetSlotId).sort(
-    (left, right) => (slotOrder.get(left) ?? Number.MAX_SAFE_INTEGER) - (slotOrder.get(right) ?? Number.MAX_SAFE_INTEGER),
-  );
+  const sources = component.filter((slotId) => slotId !== targetSlotId)
+    .sort((left, right) => (slotOrder.get(left) ?? 0) - (slotOrder.get(right) ?? 0))
+    .map((slotId) => ({ slotId, count: countType(state, slotId, cakeTypeId) }));
+  const total = Math.min(targetFreeCapacity, sources.reduce((sum, source) => sum + source.count, 0));
+  if (total === 0) return;
+  const suffixCounts = Array<number>(sources.length + 1).fill(0);
+  for (let index = sources.length - 1; index >= 0; index--) {
+    suffixCounts[index] = suffixCounts[index + 1] + sources[index].count;
+  }
 
-  for (const sourceSlotId of sources) {
-    if (remainingCapacity <= 0) break;
-    const sliceCount = Math.min(countType(state, sourceSlotId, cakeTypeId), remainingCapacity);
-    if (sliceCount > 0) {
-      transfers.push({ type: "transfer", sourceSlotId, targetSlotId, cakeTypeId, sliceCount });
-      remainingCapacity -= sliceCount;
+  function* allocations(index: number, remaining: number, transfers: TransferEvent[]): Generator<MergeCandidate> {
+    if (remaining === 0) {
+      yield {
+        cakeTypeId, targetSlotId, transfers,
+        completesCake: targetExistingCount + total === GAME_CONFIG.plateCapacity
+          && targetPlate !== null && targetPlate.slices.length + total === GAME_CONFIG.plateCapacity,
+        targetExistingCount, targetFreeCapacity,
+      };
+      return;
+    }
+    const source = sources[index];
+    if (source === undefined) return;
+    const minimum = Math.max(0, remaining - suffixCounts[index + 1]);
+    const maximum = Math.min(source.count, remaining);
+    // Earlier sources first retains the existing deterministic donor preference.
+    for (let count = maximum; count >= minimum; count--) {
+      yield* allocations(index + 1, remaining - count, count === 0 ? transfers : [
+        ...transfers, { type: "transfer", sourceSlotId: source.slotId, targetSlotId, cakeTypeId, sliceCount: count },
+      ]);
     }
   }
-  if (transfers.length === 0) return null;
-  const transferred = transfers.reduce((total, transfer) => total + transfer.sliceCount, 0);
-  return {
-    cakeTypeId,
-    targetSlotId,
-    transfers,
-    completesCake: targetPlate.slices.length + transferred === GAME_CONFIG.plateCapacity
-      && targetExistingCount + transferred === GAME_CONFIG.plateCapacity,
-    targetExistingCount,
-    targetFreeCapacity,
-  };
+  yield* allocations(0, total, []);
 }
 
-export function findMergeCandidate(state: GameState, originSlotId: SlotId, excludedCakeTypeIds: ReadonlySet<CakeTypeId>): MergeCandidate | null {
-  if (getPlate(state, originSlotId) === null) return null;
+export function* enumerateMergeCandidates(state: GameState, originSlotId: SlotId, excludedCakeTypeIds: ReadonlySet<CakeTypeId> = new Set()): Generator<MergeCandidate> {
   const slotOrder = new Map<SlotId, number>(state.slots.map((slot, index) => [slot.id, index]));
-  const candidates = getCakeTypes(state, originSlotId)
+  const targets = getCakeTypes(state, originSlotId)
     .filter((cakeTypeId) => !excludedCakeTypeIds.has(cakeTypeId))
     .flatMap((cakeTypeId) => {
       const component = getMatchingComponentSlotIds(state, originSlotId, cakeTypeId);
       if (component.length < 2) return [];
-      // Evaluate every legal destination before ranking. A smaller pure group
-      // may complete a cake that a larger mixed group has no room to complete.
-      return component
-        .filter((targetSlotId) => getFreeCapacity(state, targetSlotId) > 0)
-        .map((targetSlotId) => buildMergeCandidate(state, component, cakeTypeId, targetSlotId, slotOrder));
-    })
-    .filter((candidate): candidate is MergeCandidate => candidate !== null);
+      const total = component.reduce((sum, slotId) => sum + countType(state, slotId, cakeTypeId), 0);
+      return component.filter((slotId) => getFreeCapacity(state, slotId) > 0).map((targetSlotId) => {
+        const targetExistingCount = countType(state, targetSlotId, cakeTypeId);
+        const targetFreeCapacity = getFreeCapacity(state, targetSlotId);
+        return { cakeTypeId, component, targetSlotId, targetExistingCount, targetFreeCapacity,
+          completesCake: targetExistingCount + targetFreeCapacity === GAME_CONFIG.plateCapacity && total >= GAME_CONFIG.plateCapacity };
+      });
+    });
+  targets.sort((left, right) =>
+    Number(right.completesCake) - Number(left.completesCake)
+    || right.targetExistingCount - left.targetExistingCount
+    || right.targetFreeCapacity - left.targetFreeCapacity
+    || (slotOrder.get(left.targetSlotId) ?? 0) - (slotOrder.get(right.targetSlotId) ?? 0)
+    || left.cakeTypeId.localeCompare(right.cakeTypeId));
+  for (const target of targets) {
+    yield* buildMergeCandidates(state, target.component, target.cakeTypeId, target.targetSlotId, slotOrder);
+  }
+}
 
-  candidates.sort((left, right) => {
-    if (left.completesCake !== right.completesCake) return left.completesCake ? -1 : 1;
-    if (left.targetExistingCount !== right.targetExistingCount) return right.targetExistingCount - left.targetExistingCount;
-    if (left.targetFreeCapacity !== right.targetFreeCapacity) return right.targetFreeCapacity - left.targetFreeCapacity;
-    const targetDifference = (slotOrder.get(left.targetSlotId) ?? 0) - (slotOrder.get(right.targetSlotId) ?? 0);
-    if (targetDifference !== 0) return targetDifference;
-    return (slotOrder.get(left.transfers[0]?.sourceSlotId ?? left.targetSlotId) ?? 0)
-      - (slotOrder.get(right.transfers[0]?.sourceSlotId ?? right.targetSlotId) ?? 0);
-  });
-  return candidates[0] ?? null;
+export function findMergeCandidate(state: GameState, originSlotId: SlotId, excludedCakeTypeIds: ReadonlySet<CakeTypeId>): MergeCandidate | null {
+  for (const candidate of enumerateMergeCandidates(state, originSlotId, excludedCakeTypeIds)) return candidate;
+  return null;
 }
 
 export function applyTransfer(state: GameState, transfer: TransferEvent): GameState {

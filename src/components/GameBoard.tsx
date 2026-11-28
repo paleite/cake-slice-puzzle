@@ -20,7 +20,8 @@ const boardCorners = [
 const boardPath = "M" + boardCorners.map((point) => `${point.x} ${point.y}`).join(" L") + " Z";
 
 export function GameBoard() {
-  const slots = useGameStore((state) => state.game.slots);
+  const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
+  const pending = useGameStore((state) => state.pendingPlacement !== null);
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
   const placeSelectedPlate = useGameStore((state) => state.placeSelectedPlate);
   const presentation = useGameStore((state) => state.presentation);
@@ -30,7 +31,7 @@ export function GameBoard() {
     const position = getBoardPosition(slot.row, slot.column);
     const projection = createObjectProjection(position);
     const hidden = view.hiddenSliceIndexes.get(slot.id);
-    const available = !view.isAnimating && slot.plate === null && selectedPlateId !== null;
+    const available = !pending && !view.isAnimating && slot.plate === null && selectedPlateId !== null;
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
     const classNames = ["board-scene__plate"];
     if (view.clearingSlotIds.has(slot.id)) classNames.push("board-scene__plate--clearing");
@@ -43,7 +44,7 @@ export function GameBoard() {
     <section
       className={view.isAnimating ? "board board--animating" : "board"}
       aria-label="Cake board"
-      aria-busy={view.isAnimating}
+      aria-busy={pending || view.isAnimating}
       style={{
         "--clear-ms": `${STEP_TIMING.clearMs}ms`,
         "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height,

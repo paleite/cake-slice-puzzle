@@ -23,10 +23,11 @@ export function GameScreen() {
   const status = useGameStore((state) => state.game.status);
   const lastEvents = useGameStore((state) => state.lastEvents);
   const presentation = useGameStore((state) => state.presentation);
+  const pending = useGameStore((state) => state.pendingPlacement !== null);
   const historyLength = useGameStore((state) => state.history.length);
   const undo = useGameStore((state) => state.undo);
   const restart = useGameStore((state) => state.restart);
-  const canUndo = historyLength > 0 && presentation === null;
+  const canUndo = historyLength > 0 && presentation === null && !pending;
 
   const hud = buildHudView({ score, cakesCleared, status }, presentation, lastEvents);
 
@@ -85,7 +86,7 @@ export function GameScreen() {
         )}
       </header>
 
-      <div className="visually-hidden" role="status">{hud.message}</div>
+      <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
       </div>

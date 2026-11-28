@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptySlots } from "./geometry";
-import { applyMergeCandidate, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
+import { applyMergeCandidate, enumerateMergeCandidates, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
 import { isCompletePlate } from "./completion";
 import type { CakeTypeId, GameState, Plate, SlotId } from "./types";
 
@@ -77,6 +77,18 @@ describe("findMergeCandidate", () => {
         }
       }
     }
+  });
+
+  it("enumerates each maximal donor allocation without duplicates or arbitrary partial batches", () => {
+    const gameState = state({
+      b0: plate("left", ["blueberry", "blueberry", "mint"]),
+      b1: plate("target", ["blueberry", "blueberry", "lemon", "lemon"]),
+      b2: plate("right", ["blueberry", "blueberry", "chocolate"]),
+    });
+    const allocations = [...enumerateMergeCandidates(gameState, "b1")]
+      .filter((candidate) => candidate.targetSlotId === "b1" && candidate.cakeTypeId === "blueberry")
+      .map((candidate) => candidate.transfers.map((event) => `${event.sourceSlotId}:${event.sliceCount}`));
+    expect(allocations).toEqual([["b0:2"], ["b0:1", "b2:1"], ["b2:2"]]);
   });
 
   it("ignores excluded types and disconnected matching pairs", () => {

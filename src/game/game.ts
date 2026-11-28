@@ -1,6 +1,7 @@
 import { createEmptySlots } from "./geometry";
 import { generateTray } from "./generator";
-import { resolveBoard } from "./resolver";
+import { planResolution, replayResolution } from "./resolver";
+import type { MergeCandidate } from "./transfers";
 import type { GameEvent, GameState, ResolveStep, SlotId } from "./types";
 
 export function createNewGame(seed: number): GameState {
@@ -27,21 +28,23 @@ export type PlacementResult = {
   startState: GameState;
 };
 
-export function placePlate(state: GameState, plateId: string, targetSlotId: SlotId): PlacementResult {
-  if (state.status !== "playing") return { state, events: [], steps: [], startState: state };
+export function preparePlacement(state: GameState, plateId: string, targetSlotId: SlotId): GameState | null {
+  if (state.status !== "playing") return null;
   const plate = state.tray.find((candidate) => candidate.id === plateId);
   const targetSlot = state.slots.find((slot) => slot.id === targetSlotId);
   if (plate === undefined || targetSlot === undefined || targetSlot.plate !== null) {
-    return { state, events: [], steps: [], startState: state };
+    return null;
   }
 
-  const placedState: GameState = {
+  return {
     ...state,
     slots: state.slots.map((slot) => slot.id === targetSlotId ? { ...slot, plate } : slot),
     tray: state.tray.filter((candidate) => candidate.id !== plateId),
   };
+}
 
-  const resolved = resolveBoard(placedState, targetSlotId);
+export function finishPlacement(placedState: GameState, candidates: readonly MergeCandidate[]): PlacementResult {
+  const resolved = replayResolution(placedState, candidates);
   let nextState = resolved.state;
 
   if (nextState.tray.length === 0) {
@@ -53,4 +56,10 @@ export function placePlate(state: GameState, plateId: string, targetSlotId: Slot
   if (boardIsFull) nextState = { ...nextState, status: "game-over" };
 
   return { state: nextState, events: resolved.events, steps: resolved.steps, startState: placedState };
+}
+
+export function placePlate(state: GameState, plateId: string, targetSlotId: SlotId): PlacementResult {
+  const placedState = preparePlacement(state, plateId, targetSlotId);
+  if (placedState === null) return { state, events: [], steps: [], startState: state };
+  return finishPlacement(placedState, planResolution(placedState, targetSlotId).candidates);
 }

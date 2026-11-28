@@ -1,5 +1,8 @@
 import { create } from "zustand";
-import { createNewGame, placePlate } from "../game/game";
+import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
+import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
+import { createResolverClient } from "../worker/resolution-client";
+import type { CachedPlan } from "../worker/resolution-scheduler";
 import type { GameEvent, GameState, SlotId } from "../game/types";
 import { prefersReducedMotion } from "../presentation/motion";
 import {
@@ -21,6 +24,7 @@ type GameStore = {
   selectedPlateId: string | null;
   lastEvents: GameEvent[];
   presentation: Presentation | null;
+  pendingPlacement: ResolutionRequest | null;
   nextPresentationId: number;
   history: HistoryEntry[];
   selectPlate: (plateId: string) => void;
@@ -31,6 +35,7 @@ type GameStore = {
 };
 
 const HISTORY_LIMIT = 200;
+const resolverClient = createResolverClient();
 const initialGame = loadGame() ?? createNewGame(Date.now() >>> 0);
 
 const initialHighScore = recordHighScore(initialGame.score);
@@ -42,39 +47,56 @@ export const useGameStore = create<GameStore>((set, get) => ({
   selectedPlateId: initialGame.tray[0]?.id ?? null,
   lastEvents: [],
   presentation: null,
+  pendingPlacement: null,
   nextPresentationId: 1,
   history: [],
 
-  selectPlate: (plateId) => set({ selectedPlateId: plateId }),
+  selectPlate: (plateId) => {
+    const current = get();
+    if (current.pendingPlacement !== null || !current.game.tray.some((plate) => plate.id === plateId)) return;
+    set({ selectedPlateId: plateId });
+  },
 
   placeSelectedPlate: (slotId) => {
     const currentStore = get();
-    if (currentStore.presentation !== null || currentStore.selectedPlateId === null) return;
+    if (currentStore.presentation !== null || currentStore.pendingPlacement !== null || currentStore.selectedPlateId === null) return;
+    const startState = preparePlacement(currentStore.game, currentStore.selectedPlateId, slotId);
+    if (startState === null) return;
+    const request: ResolutionRequest = { startState, targetSlotId: slotId };
+    set({ pendingPlacement: request });
 
-    const result = placePlate(currentStore.game, currentStore.selectedPlateId, slotId);
-    if (result.state === currentStore.game) return;
+    const commit = (candidates: CachedPlan) => {
+      // A restart or replacement of the game invalidates ownership, even if
+      // a reply for the previous board was already queued for delivery.
+      if (get().pendingPlacement !== request || get().game !== currentStore.game) return;
+      const result = finishPlacement(startState, candidates);
 
-    const presentation = result.steps.length > 0 && !prefersReducedMotion()
-      ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
-      : null;
+      const presentation = result.steps.length > 0 && !prefersReducedMotion()
+        ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
+        : null;
 
-    const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
-    saveGame(result.state);
-    set({
-      game: result.state,
-      highScore,
-      highScoreBeforePlacement: currentStore.highScore,
-      selectedPlateId: result.state.tray[0]?.id ?? null,
-      lastEvents: result.events,
-      presentation,
-      nextPresentationId: presentation === null
-        ? currentStore.nextPresentationId
-        : currentStore.nextPresentationId + 1,
-      history: [
-        ...currentStore.history,
-        { game: currentStore.game, selectedPlateId: currentStore.selectedPlateId },
-      ].slice(-HISTORY_LIMIT),
-    });
+      const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
+      saveGame(result.state);
+      set({
+        game: result.state,
+        highScore,
+        highScoreBeforePlacement: currentStore.highScore,
+        selectedPlateId: result.state.tray[0]?.id ?? null,
+        lastEvents: result.events,
+        presentation,
+        pendingPlacement: null,
+        nextPresentationId: presentation === null
+          ? currentStore.nextPresentationId
+          : currentStore.nextPresentationId + 1,
+        history: [
+          ...currentStore.history,
+          { game: currentStore.game, selectedPlateId: currentStore.selectedPlateId },
+        ].slice(-HISTORY_LIMIT),
+      });
+    };
+
+    if (hasMatchingNeighbor(request)) resolverClient.resolve(request, commit);
+    else commit([]);
   },
 
   finishPresentationStep: () => set((state) => ({
@@ -83,7 +105,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   undo: () => {
     const currentStore = get();
-    if (currentStore.presentation !== null) return;
+    if (currentStore.presentation !== null || currentStore.pendingPlacement !== null) return;
     const previous = currentStore.history[currentStore.history.length - 1];
     if (previous === undefined) return;
 
@@ -103,6 +125,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   restart: () => {
+    resolverClient.cancel();
     const game = createNewGame(Date.now() >>> 0);
     saveGame(game);
     set({
@@ -110,8 +133,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
       selectedPlateId: game.tray[0]?.id ?? null,
       lastEvents: [],
       presentation: null,
+      pendingPlacement: null,
       nextPresentationId: 1,
       history: [],
     });
   },
 }));
+
+// The committed logical board is already final during presentation. Start
+// speculation immediately, not after the last animation frame.
+const unsubscribeResolution = useGameStore.subscribe((current, previous) => {
+  if (current.game !== previous.game || current.selectedPlateId !== previous.selectedPlateId) {
+    resolverClient.schedule(current.game, current.selectedPlateId);
+  }
+});
+resolverClient.schedule(initialGame, useGameStore.getState().selectedPlateId);
+import.meta.hot?.dispose(() => {
+  unsubscribeResolution();
+  resolverClient.dispose();
+});

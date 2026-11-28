@@ -22,34 +22,38 @@ function cakeTypesAt(gameState: GameState, slotId: SlotId): CakeTypeId[] {
 describe("resolveBoard matching propagation", () => {
   it.each([
     {
-      name: "two adjacent groups consolidate into the larger matching group", originSlotId: "b1" as SlotId,
+      name: "two adjacent groups consolidate into the larger matching group", originSlotId: "b1",
       plates: { b1: plate("origin", ["strawberry"]), b2: plate("right", ["strawberry", "strawberry", "strawberry"]) },
       expected: { b1: [], b2: ["strawberry", "strawberry", "strawberry", "strawberry"] }, expectedCakeClears: 0,
     },
     {
-      name: "full larger group transfers into the only neighbor with capacity", originSlotId: "b2" as SlotId,
+      name: "full larger group transfers into the only neighbor with capacity", originSlotId: "b2",
       plates: { b1: plate("full", ["blueberry", "blueberry", "blueberry", "blueberry", "blueberry", "mint"]), b2: plate("origin", ["blueberry", "blueberry"]) },
       expected: { b1: ["blueberry", "mint"], b2: [] }, expectedCakeClears: 1,
     },
     {
-      name: "matching slices propagate through a three-plate chain", originSlotId: "b1" as SlotId,
+      name: "matching slices propagate through a three-plate chain", originSlotId: "b1",
       plates: { b0: plate("left", ["strawberry", "strawberry", "strawberry"]), b1: plate("origin", ["strawberry"]), b2: plate("right", ["strawberry"]) },
       expected: { b0: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], b1: [], b2: [] }, expectedCakeClears: 0,
     },
     {
-      name: "bridge placement consumes both matching branches before bridge disappears", originSlotId: "c2" as SlotId,
+      name: "bridge placement consolidates both matching flavors and frees every possible slot", originSlotId: "c2",
       plates: { c1: plate("left-green", ["mint"]), c2: plate("origin", ["mint", "strawberry"]), c3: plate("right-red", ["strawberry", "strawberry"]), d2: plate("below-red", ["strawberry"]) },
-      expected: { c1: ["mint", "mint"], c2: [], c3: ["strawberry", "strawberry", "strawberry", "strawberry"], d2: [] }, expectedCakeClears: 0,
+      expected: { c1: [], c2: ["mint", "mint", "strawberry", "strawberry", "strawberry", "strawberry"], c3: [], d2: [] }, expectedCakeClears: 0,
     },
     {
-      name: "different cake types propagate independently through different neighbors", originSlotId: "b1" as SlotId,
+      name: "different cake types propagate independently through different neighbors", originSlotId: "b1",
       plates: { b0: plate("left", ["orange", "orange", "orange"]), b1: plate("origin", ["orange", "lemon"]), b2: plate("right", ["lemon", "lemon", "lemon"]) },
       expected: { b0: ["orange", "orange", "orange", "orange"], b1: [], b2: ["lemon", "lemon", "lemon", "lemon"] }, expectedCakeClears: 0,
     },
-  ])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
+  ] satisfies { name: string; originSlotId: SlotId; plates: Partial<Record<SlotId, Plate>>; expected: Partial<Record<SlotId, CakeTypeId[]>>; expectedCakeClears: number }[])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
     const result = resolveBoard(state(plates), originSlotId);
-    for (const [slotId, cakeTypeIds] of Object.entries(expected)) {
-      expect(cakeTypesAt(result.state, slotId as SlotId)).toEqual(cakeTypeIds);
+    const expectedPlates: Partial<Record<SlotId, CakeTypeId[]>> = expected;
+    for (const slot of result.state.slots) {
+      const expectedFlavors = expectedPlates[slot.id];
+      if (expectedFlavors !== undefined) {
+        expect(cakeTypesAt(result.state, slot.id).sort()).toEqual([...expectedFlavors].sort());
+      }
     }
     expect(result.state.cakesCleared).toBe(expectedCakeClears);
     expect(result.state.status).toBe("playing");
@@ -101,6 +105,47 @@ describe("resolveBoard matching propagation", () => {
     expect(cakeTypesAt(result.state, "c3")).toContain("lemon");
   });
 
+  it("clears the orange cake from the second screenshot by reordering transfers", () => {
+    const initial = {
+      ...state({
+        a0: plate("a0", ["chocolate", "chocolate", "lemon"]),
+        a2: plate("a2", ["lemon"]),
+        a3: plate("a3", ["blueberry"]),
+        b1: plate("b1", Array<CakeTypeId>(4).fill("chocolate")),
+        b2: plate("b2", ["blueberry", "strawberry", "strawberry"]),
+        c1: plate("c1", ["strawberry", "strawberry"]),
+        c2: plate("c2", ["lemon", ...Array<CakeTypeId>(4).fill("orange")]),
+        c3: plate("c3", ["mint"]),
+        d1: plate("d1", ["lemon", "lemon"]),
+        d2: plate("d2", Array<CakeTypeId>(4).fill("mint")),
+        d3: plate("d3", ["chocolate", "chocolate"]),
+        e0: plate("e0", [...Array<CakeTypeId>(5).fill("orange"), "strawberry"]),
+        e1: plate("e1", ["mint", "mint"]),
+        e2: plate("e2", ["chocolate", "chocolate", "chocolate", "strawberry"]),
+        e3: plate("e3", Array<CakeTypeId>(4).fill("orange")),
+      }),
+      score: 2100,
+      cakesCleared: 21,
+      tray: [plate("incoming", ["blueberry", "lemon", "orange", "strawberry"]), plate("spare", ["blueberry", "lemon"])],
+    };
+    const result = placePlate(initial, "incoming", "d0");
+    expect(result.state.score).toBe(2200);
+    expect(result.state.cakesCleared).toBe(22);
+    expect(cakeTypesAt(result.state, "d0").sort()).toEqual(["blueberry", "lemon", "lemon", "lemon", "strawberry", "strawberry"]);
+    expect(cakeTypesAt(result.state, "e0")).toEqual([]);
+    expect(cakeTypesAt(result.state, "d1")).toEqual([]);
+    expect(result.events).toContainEqual({ type: "clear", slotId: "e0", cakeTypeId: "orange", score: 100 });
+    expect(placePlate(initial, "incoming", "d0")).toEqual(result);
+  });
+
+  it("does not perform pointless back-and-forth transfers between mixed plates", () => {
+    const initial = state({
+      c2: plate("mixed-left", ["orange", "orange", "orange", "orange", "mint", "mint"]),
+      c3: plate("mixed-right", ["orange", "orange", "chocolate", "chocolate", "chocolate"]),
+    });
+    expect(resolveBoard(initial, "c2")).toEqual({ state: initial, events: [], steps: [] });
+  });
+
   it("preserves legitimate mixed full plates when neither can receive a slice", () => {
     const initial = state({
       c2: plate("mixed-blue", ["blueberry", ...Array<CakeTypeId>(5).fill("strawberry")]),
@@ -121,9 +166,9 @@ describe("resolveBoard matching propagation", () => {
 
     expect(result.events.map((event) => event.type === "transfer"
       ? `${event.sourceSlotId}>${event.targetSlotId}x${event.sliceCount}`
-      : `clear:${event.slotId}`)).toEqual(["a2>a1x1", "clear:a1", "b1>b2x1"]);
-    expect(cakeTypesAt(result.state, "b1")).toEqual(["lemon"]);
-    expect(cakeTypesAt(result.state, "b2")).toEqual(["strawberry", "strawberry"]);
+      : `clear:${event.slotId}`)).toEqual(["a2>a1x1", "clear:a1", "b2>b1x1"]);
+    expect(cakeTypesAt(result.state, "b1").sort()).toEqual(["lemon", "strawberry", "strawberry"]);
+    expect(cakeTypesAt(result.state, "b2")).toEqual([]);
   });
 
   it("groups resolution events into ordered animation steps", () => {
@@ -154,7 +199,7 @@ describe("resolveBoard matching propagation", () => {
     expect(cakeTypesAt(result.state, "c3")).toEqual(["strawberry", "strawberry", "strawberry", "strawberry"]);
   });
 
-  it("clears the full orange target, then swaps blueberry and strawberry between the remaining pair", () => {
+  it("clears the full orange target, then frees an additional slot by consolidating both other flavors", () => {
     const result = resolveBoard(state({
       a0: plate("orange-five", ["orange", "orange", "orange", "orange", "orange"]),
       a1: plate("origin", ["blueberry", "strawberry", "orange"]),
@@ -167,11 +212,11 @@ describe("resolveBoard matching propagation", () => {
       "a1>a0x1:orange",
       "clear:a0",
       "a2>a1x1:blueberry",
-      "a1>a2x1:strawberry",
+      "a2>a1x1:strawberry",
     ]);
     expect(cakeTypesAt(result.state, "a0")).toEqual([]);
-    expect(cakeTypesAt(result.state, "a1")).toEqual(["blueberry", "blueberry"]);
-    expect(cakeTypesAt(result.state, "a2")).toEqual(["strawberry", "strawberry"]);
+    expect(cakeTypesAt(result.state, "a1").sort()).toEqual(["blueberry", "blueberry", "strawberry", "strawberry"]);
+    expect(cakeTypesAt(result.state, "a2")).toEqual([]);
     expect(result.state.cakesCleared).toBe(1);
     expect(result.state.score).toBe(100);
   });
