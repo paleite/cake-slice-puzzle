@@ -16,8 +16,15 @@ export type HudView = {
   phase: GamePhase;
 };
 
+const TRAY_SLOT_IDS = ["left", "center", "right"] as const satisfies { readonly length: typeof GAME_CONFIG.traySize };
+
+type TraySlotView = Readonly<{
+  id: typeof TRAY_SLOT_IDS[number];
+  plate: Plate | null;
+}>;
+
 export type TrayView = {
-  slots: readonly (Plate | null)[];
+  slots: readonly TraySlotView[];
   isResolving: boolean;
 };
 
@@ -71,7 +78,7 @@ export function buildTrayView(
 ): TrayView {
   const plates = presentation === null ? state.tray : presentation.startState.tray;
   return {
-    slots: Array.from({ length: GAME_CONFIG.traySize }, (_, index) => plates[index] ?? null),
+    slots: TRAY_SLOT_IDS.map((id, index) => ({ id, plate: plates[index] ?? null })),
     isResolving: presentation !== null,
   };
 }

@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HudScores } from "./HudScores";
@@ -6,11 +6,14 @@ import { HudScores } from "./HudScores";
 type ElementProps = { children?: ReactNode; className?: string };
 
 function children(element: ReactElement<ElementProps>) {
-  const elements: ReactElement<ElementProps>[] = [];
-  Children.forEach(element.props.children, (child) => {
-    if (isValidElement<ElementProps>(child)) elements.push(child);
-  });
-  return elements;
+  // These assertions inspect the component's direct JSX children, not React's
+  // flattened child collection (which rewrites keys).
+  const directChildren = element.props.children;
+  const candidates: readonly unknown[] = Array.isArray(directChildren)
+    ? directChildren
+    : [directChildren];
+  return candidates.filter((child): child is ReactElement<ElementProps> =>
+    isValidElement<ElementProps>(child));
 }
 
 describe("HUD score identity", () => {

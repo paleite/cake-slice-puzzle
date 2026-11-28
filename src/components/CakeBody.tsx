@@ -1,13 +1,16 @@
 import { useId } from "react";
 import type { CakeTypeId } from "../game/types";
 import {
-  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, createCakeGeometry,
+  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, SECTOR_COUNT, createCakeGeometry,
   groupCakeSegments, sectorBoundary, segmentInterval, visibleCutFaces, visibleOuterArcs,
   type CakeSector,
 } from "../presentation/cake-geometry";
 import type { ObjectProjection } from "../presentation/camera";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { CakeTopping } from "./CakeTopping";
+
+// Each boundary is a fixed part of the cake, independent of its rotation.
+const SECTOR_BOUNDARY_IDS = ["boundary-0", "boundary-60", "boundary-120", "boundary-180", "boundary-240", "boundary-300"] as const satisfies { readonly length: typeof SECTOR_COUNT };
 
 type CakeBodyProps = Readonly<{
   sectors: readonly CakeSector[];
@@ -119,12 +122,16 @@ export function CakeBody({ sectors, rotation, projection, lift = 0 }: CakeBodyPr
           );
         })}
         {/* Same-flavor seams are shallow frosting grooves, not geometry or exposed walls. */}
-        {sectors.map((flavor, index) => flavor !== null && sectors[(index + 5) % 6] === flavor ? (
-          <g key={index} fill="none">
-            <path d={seamPath(index, rotation, CAKE_HEIGHT - .45)} stroke="#fff6e8" strokeWidth=".45" opacity=".45"/>
-            <path d={seamPath(index, rotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
-          </g>
-        ) : null)}
+        {SECTOR_BOUNDARY_IDS.map((boundaryId, index) => {
+          const flavor = sectors[index];
+          if (flavor == null || sectors[(index + SECTOR_COUNT - 1) % SECTOR_COUNT] !== flavor) return null;
+          return (
+            <g key={boundaryId} fill="none">
+              <path d={seamPath(index, rotation, CAKE_HEIGHT - .45)} stroke="#fff6e8" strokeWidth=".45" opacity=".45"/>
+              <path d={seamPath(index, rotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
+            </g>
+          );
+        })}
         {toppings.map(({ flavor, index, x, y, scale }) => (
           <g key={index} transform={`translate(${x} ${y}) scale(${scale})`}><CakeTopping flavor={flavor} uid={uid}/></g>
         ))}
