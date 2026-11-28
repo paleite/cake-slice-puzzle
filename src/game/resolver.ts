@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "./config";
+import { getClearScore } from "./scoring";
 import { isCompletePlate } from "./completion";
 import { applyMergeCandidate, enumerateMergeCandidates, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
 import { getAdjacentSlotIds } from "./geometry";
@@ -100,7 +101,7 @@ function clearCompletedPlates(initialState: GameState, initialCleared: number, s
   let state = initialState;
   for (const slot of state.slots) {
     if (slot.plate === null || !isCompletePlate(slot.plate)) continue;
-    const clearScore = GAME_CONFIG.baseClearScore * (1 + Math.floor((state.cakesCleared - initialCleared) / 2));
+    const clearScore = getClearScore(state.cakesCleared - initialCleared);
     const event: ClearEvent = { type: "clear", slotId: slot.id, cakeTypeId: slot.plate.slices[0].cakeTypeId, score: clearScore };
     state = {
       ...state,

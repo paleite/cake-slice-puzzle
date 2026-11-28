@@ -60,7 +60,7 @@ export function finishPlacement(placedState: GameState, targetSlotId: SlotId, ca
   let nextState = resolved.state;
 
   if (nextState.tray.length === 0) {
-    const generated = generateTray(nextState.randomSeed, nextState.score);
+    const generated = generateTray(nextState.randomSeed, nextState.cakesCleared);
     nextState = { ...nextState, tray: generated.tray, randomSeed: generated.seed };
   }
 

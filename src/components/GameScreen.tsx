@@ -89,6 +89,16 @@ export function GameScreen() {
       <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
+        {!pending && hud.combo !== null && (
+          <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
+            <div className="combo-celebration__burst" />
+            <div className="combo-celebration__card">
+              <span className="combo-celebration__stars">{Array.from({ length: Math.min(hud.combo.count, 5) }, () => "★").join(" ")}</span>
+              <strong>{hud.combo.label}</strong>
+              <span>+{hud.combo.points.toLocaleString()}</span>
+            </div>
+          </div>
+        )}
       </div>
       <Tray />
 

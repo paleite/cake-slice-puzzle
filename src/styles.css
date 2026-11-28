@@ -455,3 +455,63 @@ button:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Non-blocking feedback only after the resolution presentation has finished. */
+.combo-celebration {
+  --combo-accent: #397457;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 4;
+  animation: combo-celebration 2.4s ease both;
+}
+.combo-celebration[data-tier="3"] { --combo-accent: #42679c; animation-duration: 2.8s; }
+.combo-celebration[data-tier="4"] { --combo-accent: #7853a5; animation-duration: 3.2s; }
+.combo-celebration[data-tier="5"] { --combo-accent: #96671e; animation-duration: 3.6s; }
+.combo-celebration__card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 14px 24px;
+  max-width: 96%;
+  border-radius: 18px;
+  background: #fff9ee;
+  color: var(--combo-accent);
+  border: 2px solid currentColor;
+  box-shadow: 0 8px 32px #6d463d30;
+  font-weight: 700;
+  text-align: center;
+}
+.combo-celebration__card strong { font-size: clamp(1.5rem, 7cqw, 2.7rem); text-transform: uppercase; }
+.combo-celebration__card span:last-child { font-size: clamp(1.2rem, 5cqw, 2rem); font-variant-numeric: tabular-nums; }
+.combo-celebration__stars { letter-spacing: .2em; }
+.combo-celebration__burst {
+  position: absolute;
+  width: 68%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, transparent 0deg 23deg, var(--combo-accent) 24deg 28deg, transparent 29deg 45deg);
+  opacity: 0;
+}
+.combo-celebration[data-tier="3"] .combo-celebration__burst,
+.combo-celebration[data-tier="4"] .combo-celebration__burst,
+.combo-celebration[data-tier="5"] .combo-celebration__burst { animation: combo-burst .85s ease-out both; }
+.combo-celebration[data-tier="4"] .combo-celebration__burst,
+.combo-celebration[data-tier="5"] .combo-celebration__burst { width: 95%; }
+@keyframes combo-celebration {
+  0% { opacity: 0; transform: scale(.88); }
+  12% { opacity: 1; transform: scale(1.03); }
+  22%, 78% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes combo-burst {
+  from { transform: scale(.45) rotate(-12deg); opacity: .45; }
+  to { transform: scale(1.15) rotate(8deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .combo-celebration { animation: none !important; }
+  .combo-celebration__burst { display: none; }
+}

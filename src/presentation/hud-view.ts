@@ -9,11 +9,22 @@ import {
   type Presentation,
 } from "./model";
 
+export type ComboCelebration = Readonly<{ count: number; points: number; label: string }>;
+
+export function getComboCelebration(events: readonly GameEvent[]): ComboCelebration | null {
+  const clears = events.filter((event) => event.type === "clear");
+  const count = clears.length;
+  if (count < 2) return null;
+  const labels = ["Double", "Triple", "Quadruple", "Quintuple"];
+  return { count, points: clears.reduce((sum, clear) => sum + clear.score, 0), label: (labels[count - 2] ?? `${count}× combo`) + "!" };
+}
+
 export type HudView = {
   score: number;
   cakesCleared: number;
   message: string;
   phase: GamePhase;
+  combo: ComboCelebration | null;
 };
 
 const TRAY_SLOT_IDS = ["left", "center", "right"] as const satisfies { readonly length: typeof GAME_CONFIG.traySize };
@@ -45,6 +56,8 @@ export function describeResolveStep(step: ResolveStep): string {
 }
 
 export function describeEvents(events: readonly GameEvent[]): string {
+  const combo = getComboCelebration(events);
+  if (combo !== null) return `${combo.label} +${combo.points.toLocaleString()}`;
   const lastEvent = events.at(-1);
   if (lastEvent === undefined) return DEFAULT_MESSAGE;
   return lastEvent.type === "clear"
@@ -69,6 +82,7 @@ export function buildHudView(
     cakesCleared: presentation === null ? state.cakesCleared : getPresentationCakesCleared(presentation),
     message: presentation === null ? describeEvents(lastEvents) : describePresentation(presentation, lastEvents),
     phase: getGamePhase(state.status, presentation),
+    combo: presentation === null ? getComboCelebration(lastEvents) : null,
   };
 }
 
