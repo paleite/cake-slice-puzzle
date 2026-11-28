@@ -101,6 +101,47 @@ describe("resolveBoard matching propagation", () => {
     expect(cakeTypesAt(result.state, "c3")).toContain("lemon");
   });
 
+  it("clears the orange cake from the second screenshot by reordering transfers", () => {
+    const initial = {
+      ...state({
+        a0: plate("a0", ["chocolate", "chocolate", "lemon"]),
+        a2: plate("a2", ["lemon"]),
+        a3: plate("a3", ["blueberry"]),
+        b1: plate("b1", Array<CakeTypeId>(4).fill("chocolate")),
+        b2: plate("b2", ["blueberry", "strawberry", "strawberry"]),
+        c1: plate("c1", ["strawberry", "strawberry"]),
+        c2: plate("c2", ["lemon", ...Array<CakeTypeId>(4).fill("orange")]),
+        c3: plate("c3", ["mint"]),
+        d1: plate("d1", ["lemon", "lemon"]),
+        d2: plate("d2", Array<CakeTypeId>(4).fill("mint")),
+        d3: plate("d3", ["chocolate", "chocolate"]),
+        e0: plate("e0", [...Array<CakeTypeId>(5).fill("orange"), "strawberry"]),
+        e1: plate("e1", ["mint", "mint"]),
+        e2: plate("e2", ["chocolate", "chocolate", "chocolate", "strawberry"]),
+        e3: plate("e3", Array<CakeTypeId>(4).fill("orange")),
+      }),
+      score: 2100,
+      cakesCleared: 21,
+      tray: [plate("incoming", ["blueberry", "lemon", "orange", "strawberry"]), plate("spare", ["blueberry", "lemon"])],
+    };
+    const result = placePlate(initial, "incoming", "d0");
+    expect(result.state.score).toBe(2200);
+    expect(result.state.cakesCleared).toBe(22);
+    expect(cakeTypesAt(result.state, "d0").sort()).toEqual(["blueberry", "strawberry", "strawberry"]);
+    expect(cakeTypesAt(result.state, "e0")).toEqual([]);
+    expect(cakeTypesAt(result.state, "d1")).toEqual(["lemon", "lemon", "lemon"]);
+    expect(result.events).toContainEqual({ type: "clear", slotId: "e0", cakeTypeId: "orange", score: 100 });
+    expect(placePlate(initial, "incoming", "d0")).toEqual(result);
+  });
+
+  it("does not perform pointless back-and-forth transfers between mixed plates", () => {
+    const initial = state({
+      c2: plate("mixed-left", ["orange", "orange", "orange", "orange", "mint", "mint"]),
+      c3: plate("mixed-right", ["orange", "orange", "chocolate", "chocolate", "chocolate"]),
+    });
+    expect(resolveBoard(initial, "c2")).toEqual({ state: initial, events: [], steps: [] });
+  });
+
   it("preserves legitimate mixed full plates when neither can receive a slice", () => {
     const initial = state({
       c2: plate("mixed-blue", ["blueberry", ...Array<CakeTypeId>(5).fill("strawberry")]),
