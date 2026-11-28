@@ -17,6 +17,18 @@ npm run build
 npm run preview
 ```
 
+## Advisory linting
+
+```bash
+npm ci
+npm ci --prefix tools/lint
+npm run lint
+```
+
+ESLint uses the core recommended rules, type-aware typescript-eslint recommended rules, React X strict-type-checked rules, official React Hooks recommended rules, and JSX accessibility recommended rules. All enabled rule severities are warnings; disabled rules stay disabled. Lint runs only for pull requests targeting `main`. It never gates the deployment workflow, and rule warnings do not fail the lint command. Configuration and parser failures remain actionable infrastructure errors.
+
+The lint dependencies are isolated in `tools/lint` because the game uses TypeScript 7, whereas the type-aware ESLint ecosystem used here requires the classic TypeScript API. ESLint 9 and React X 2.9.3 also maintain compatibility with the current JSX accessibility plugin. This does not change the game compiler. Use the root flat config in editors.
+
 ## CI and deployment
 
 The committed `package-lock.json` is the dependency source of truth. Use Node.js 24 and `npm ci` for reproducible installs.
