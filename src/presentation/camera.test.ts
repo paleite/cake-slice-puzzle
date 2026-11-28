@@ -90,7 +90,7 @@ describe("shared perspective camera", () => {
     const sectors = ["mint", null, null, null, null, null] as const;
     for (const slot of SLOT_LAYOUT) {
       const projection = createObjectProjection(getSlotWorldPosition(slot.id));
-      const [arc] = visibleOuterArcs({ start: -180, end: 180 }, projection.cameraDirection);
+      const [arc] = visibleOuterArcs({ start: -90, end: 270 }, projection.cameraDirection);
       const camera = projection.cameraDirection;
       for (const angle of [arc.start, arc.end]) {
         const radians = angle * Math.PI / 180;
