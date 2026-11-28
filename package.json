@@ -7,12 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" vite.config.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
     "vite": "latest",
-    "typescript": "latest",
     "react": "latest",
     "react-dom": "latest",
     "zustand": "latest",
@@ -22,6 +22,13 @@
   "devDependencies": {
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "vitest": "latest"
+    "vitest": "latest",
+    "@eslint/js": "^10.0.1",
+    "@eslint-react/eslint-plugin": "^5.0.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "8.74.0",
+    "eslint-plugin-jsx-a11y-x": "^0.2.0"
   }
 }
