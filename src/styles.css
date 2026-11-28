@@ -239,9 +239,6 @@ button:focus-visible {
   100% { opacity: 0; transform: translateY(-18px); }
 }
 
-.plate { animation: plate-drop 140ms ease-out both; }
-.board-slot--arrived .plate { animation: plate-receive 140ms ease-out both; }
-.board-slot--clearing .plate { animation: plate-clear var(--clear-ms) cubic-bezier(.4, 0, .6, 1) both; }
 
 .plate {
   position: relative;
