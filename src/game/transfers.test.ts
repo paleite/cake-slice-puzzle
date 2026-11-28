@@ -15,9 +15,19 @@ describe("findMergeCandidate", () => {
     expect(getMatchingComponentSlotIds(gameState, "c2", "strawberry")).toEqual(["c2", "c3", "d2"]);
   });
 
-  it("merges a full connected component into its largest open target", () => {
+  it("completes a cake at a smaller pure target rather than the largest mixed target in a connected component", () => {
     const result = findMergeCandidate(state({ b0: plate("left", ["blueberry", "blueberry", "blueberry", "blueberry", "blueberry", "mint"]), b1: plate("origin", ["blueberry", "blueberry", "lemon"]), b2: plate("right", ["blueberry"])}), "b1", new Set());
-    expect(result).toMatchObject({ cakeTypeId: "blueberry", targetSlotId: "b1" });
+    expect(result).toMatchObject({ cakeTypeId: "blueberry", targetSlotId: "b2", completesCake: true });
+    expect(result?.transfers).toEqual([{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b2", cakeTypeId: "blueberry", sliceCount: 5 }]);
+  });
+
+  it("uses the largest open matching group when no destination can complete a cake", () => {
+    const result = findMergeCandidate(state({
+      b0: plate("left", ["blueberry", "blueberry", "blueberry", "blueberry", "mint", "lemon"]),
+      b1: plate("origin", ["blueberry", "blueberry", "lemon"]),
+      b2: plate("right", ["blueberry", "mint"]),
+    }), "b1", new Set());
+    expect(result).toMatchObject({ cakeTypeId: "blueberry", targetSlotId: "b1", completesCake: false });
     expect(result?.transfers).toEqual([{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "blueberry", sliceCount: 3 }]);
   });
 
