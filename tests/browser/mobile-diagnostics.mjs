@@ -192,6 +192,11 @@ try {
       await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
       if (variant.motion) await page.locator(".board--animating").waitFor({ state: "visible" });
       if (variant.split) await page.locator('.board-split-art[data-kind="flight"]').first().waitFor({ state: "visible" });
+      if (variant.pixi && variant.motion) {
+        const reward = page.locator(".board-pixi-reward");
+        await reward.waitFor({ state: "visible" });
+        assert.equal(await reward.innerText(), "+100", label + ": clear reward");
+      }
       await page.waitForFunction(() => document.querySelector(".hud__value")?.textContent === "100");
       await page.locator(".board[aria-busy=false]").waitFor({ state: "visible" });
       const after = await page.evaluate(() => ({

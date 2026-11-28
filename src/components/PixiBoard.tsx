@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Application, Graphics } from "pixi.js";
+import { Application } from "pixi.js";
 import { BOARD_VIEWBOX } from "../presentation/camera";
 import type { BoardView } from "../presentation/board-view";
 import type { Presentation } from "../presentation/model";
 import { prefersReducedMotion } from "../presentation/motion";
 import { getBeatDurationMs } from "../presentation/timing";
-import { drawPixiBoard } from "../presentation/pixi-board-art";
+import { createPixiBoardArt, drawPixiBoard } from "../presentation/pixi-board-art";
 import type { SlotId } from "../game/types";
 
-type Renderer = Readonly<{ application: Application; graphics: Graphics }>;
+type Renderer = Readonly<{ application: Application; art: ReturnType<typeof createPixiBoardArt> }>;
 
 export default function PixiBoard({ view, presentation, onReadyChange }: {
   view: BoardView;
@@ -53,8 +53,8 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         initialized = true;
         if (disposed) { destroy(); return; }
 
-        const graphics = new Graphics();
-        application.stage.addChild(graphics);
+        const art = createPixiBoardArt();
+        application.stage.addChild(art.root);
         host.appendChild(application.canvas);
         contextLost = (event) => {
           event.preventDefault();
@@ -75,7 +75,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         observer = new ResizeObserver(resize);
         observer.observe(host);
         resize();
-        setRenderer({ application, graphics });
+        setRenderer({ application, art });
       } catch (reason) {
         if (!disposed) {
           setError(reason instanceof Error ? reason.message : String(reason));
@@ -101,7 +101,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       if (cancelled || renderer === null) return;
       const elapsed = reduced ? duration : Math.min(duration, now - started);
       try {
-        drawPixiBoard(renderer.graphics, view, presentation, elapsed, duration, previous);
+        drawPixiBoard(renderer.art, view, presentation, elapsed, duration, previous, reduced);
         renderer.application.render();
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : String(reason));
