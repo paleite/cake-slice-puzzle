@@ -182,7 +182,9 @@ describe("resolveBoard matching propagation", () => {
       [{ type: "clear", slotId: "b2", cakeTypeId: "strawberry", score: 100 }],
     ]);
     expect(cakeTypesAt(result.state, "b1")).toEqual(["lemon", "lemon"]);
-  }); mixed full plates when neither can receive a slice", () => {
+  });
+
+  it("preserves legitimate mixed full plates when neither can receive a slice", () => {
     const initial = state({
       c2: plate("mixed-blue", ["blueberry", ...Array<CakeTypeId>(5).fill("strawberry")]),
       c3: plate("mixed-lemon", ["lemon", ...Array<CakeTypeId>(5).fill("strawberry")]),
