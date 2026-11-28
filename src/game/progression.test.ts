@@ -30,7 +30,7 @@ describe("difficulty progression", () => {
 });
 
 describe("combo scoring", () => {
-  it.each([[0, 0], [1, 100], [2, 500], [3, 3000], [4, 10000], [5, 30000], [6, 50000], [7, 70000]])(
+  it.each([[0, 0], [1, 100], [2, 450], [3, 2800], [4, 10000], [5, 30000], [6, 50000], [7, 70000]])(
     "%i completions award %i points in total", (count, total) => {
       expect(getComboScore(count)).toBe(total);
       expect(Array.from({ length: count }, (_, index) => getClearScore(index)).reduce((sum, value) => sum + value, 0)).toBe(total);
@@ -48,9 +48,9 @@ describe("combo scoring", () => {
       tray: [incoming], score: 10_000, cakesCleared: 3, status: "playing", randomSeed: 34,
     };
     const result = placePlate(initial, incoming.id, "b1");
-    expect(result.state.score).toBe(10_500);
+    expect(result.state.score).toBe(10_450);
     expect(result.state.cakesCleared).toBe(5);
-    expect(result.events.filter((event) => event.type === "clear").map((event) => event.score)).toEqual([100, 400]);
+    expect(result.events.filter((event) => event.type === "clear").map((event) => event.score)).toEqual([100, 350]);
     expect(result.state.tray).toEqual(generateTray(34, 5).tray);
     expect(result.state.randomSeed).toBe(generateTray(34, 5).seed);
   });

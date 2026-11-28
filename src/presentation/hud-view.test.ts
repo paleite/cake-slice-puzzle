@@ -117,26 +117,26 @@ describe("hud view", () => {
   });
 
   it("summarizes a combo only after its presentation and supports unknown higher tiers", () => {
-    const events = [clear, { ...clear, score: 400 }];
+    const events = [clear, { ...clear, score: 350 }];
     expect(getComboCelebration([clear])).toBeNull();
-    expect(getComboCelebration(events)).toEqual({ count: 2, label: "Double!", points: 500 });
-    expect(buildHudView(state(500, 2), presentation(2, "settle"), events).combo).toBeNull();
-    expect(buildHudView(state(500, 2), null, events)).toMatchObject({ combo: { count: 2, points: 500 }, message: "Double! +500" });
+    expect(getComboCelebration(events)).toEqual({ count: 2, label: "Double!", points: 450 });
+    expect(buildHudView(state(450, 2), presentation(2, "settle"), events).combo).toBeNull();
+    expect(buildHudView(state(450, 2), null, events)).toMatchObject({ combo: { count: 2, points: 450 }, message: "Double! +450" });
     expect(getComboCelebration(Array.from({ length: 6 }, () => clear))?.label).toBe("6× combo!");
   });
 
   it("presents one current score at a time through consecutive clears", () => {
     const start = state(600, 6);
-    const secondClear: ClearEvent = { ...clear, score: 400 };
+    const secondClear: ClearEvent = { ...clear, score: 350 };
     const cascade = [
       { state: state(600, 6), events: [transfer] },
       { state: state(700, 7), events: [clear] },
-      { state: state(1100, 8), events: [secondClear] },
+      { state: state(1050, 8), events: [secondClear] },
     ];
     const base = { ...presentation(0, "rotate"), startState: start, steps: cascade };
-    expect(buildHudView(state(1100, 8), base, [clear, secondClear]).score).toBe(600);
-    expect(buildHudView(state(1100, 8), { ...base, index: 1, phase: "resolve" }, [clear, secondClear]).score).toBe(700);
-    expect(buildHudView(state(1100, 8), { ...base, index: 2, phase: "resolve" }, [clear, secondClear]).score).toBe(1100);
-    expect(buildHudView(state(1100, 8), null, [clear, secondClear]).score).toBe(1100);
+    expect(buildHudView(state(1050, 8), base, [clear, secondClear]).score).toBe(600);
+    expect(buildHudView(state(1050, 8), { ...base, index: 1, phase: "resolve" }, [clear, secondClear]).score).toBe(700);
+    expect(buildHudView(state(1050, 8), { ...base, index: 2, phase: "resolve" }, [clear, secondClear]).score).toBe(1050);
+    expect(buildHudView(state(1050, 8), null, [clear, secondClear]).score).toBe(1050);
   });
 });
