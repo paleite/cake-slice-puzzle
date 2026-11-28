@@ -15,11 +15,14 @@ function getPath(data: string): GraphicsPath {
 /** Paths are tessellated by Pixi directly; no SVG image or browser SVG scene. */
 export function drawArtShapes(graphics: Graphics, shapes: readonly ArtShape[], x: number, y: number, scale: number): void {
   graphics.save();
-  graphics.translateTransform(x, y).scaleTransform(scale, scale);
   for (const shape of shapes) {
-    graphics.save();
-    if (shape.translate !== undefined) graphics.translateTransform(...shape.translate);
-    if (shape.rotate !== undefined) graphics.rotateTransform(shape.rotate * Math.PI / 180);
+    // Local shape -> rotation -> local offset -> scale -> projected anchor.
+    // Set the affine matrix explicitly: scaling must never scale the anchor.
+    const radians = (shape.rotate ?? 0) * Math.PI / 180;
+    const cosine = Math.cos(radians) * scale;
+    const sine = Math.sin(radians) * scale;
+    const [offsetX, offsetY] = shape.translate ?? [0, 0];
+    graphics.setTransform(cosine, sine, -sine, cosine, x + offsetX * scale, y + offsetY * scale);
     graphics.beginPath();
     switch (shape.kind) {
       case "path": graphics.path(getPath(shape.d)); break;
@@ -29,7 +32,6 @@ export function drawArtShapes(graphics: Graphics, shapes: readonly ArtShape[], x
     }
     if (shape.fill !== undefined) graphics.fill({ color: shape.fill, alpha: shape.opacity ?? 1 });
     if (shape.stroke !== undefined) graphics.stroke({ color: shape.stroke, width: shape.strokeWidth ?? 1, alpha: shape.opacity ?? 1, cap: "round", join: "round" });
-    graphics.restore();
   }
   graphics.restore();
 }
