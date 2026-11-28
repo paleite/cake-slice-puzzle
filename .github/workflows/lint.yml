@@ -29,18 +29,21 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install locked application dependencies
-        run: npm ci
+      - name: Resolve unified lockfile (one-time migration)
+        run: npm install --package-lock-only --ignore-scripts
 
-      - name: Resolve lint toolchain lockfile
-        run: npm install --prefix tools/lint --package-lock-only --ignore-scripts
-
-      - name: Export generated lint lockfile for review
+      - name: Export generated lockfile for review
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const lines = fs.readFileSync("tools/lint/package-lock.json", "utf8").split("\n"); for (const line of lines) console.log("LINT_LOCK:" + line);'
+          node --input-type=module -e 'import fs from "node:fs"; const encoded = fs.readFileSync("package-lock.json").toString("base64"); for (let offset = 0; offset < encoded.length; offset += 3000) console.log("ROOT_LOCK:" + encoded.slice(offset, offset + 3000));'
 
-      - name: Install lint dependencies
-        run: npm ci --prefix tools/lint
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Lint source (warnings only)
         run: npm run lint
+
+      - name: Check migrated compiler
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
