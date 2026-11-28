@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="250" viewBox="0 0 840 250" role="img" aria-labelledby="title description">
+<title id="title">Partial transfer regression</title><desc id="description">Four mint plates with counts three, two, three, four. Greedy inward clears one cake. Collect three, send three to the right and two down clears two cakes.</desc>
+<rect width="840" height="250" rx="14" fill="#fff5e8"/>
+<g font-family="system-ui,sans-serif" fill="#33483e" text-anchor="middle">
+<text x="140" y="24" font-size="15" font-weight="bold">Initial placement</text>
+<text x="420" y="24" font-size="15" font-weight="bold">Maximal inward</text>
+<text x="700" y="24" font-size="15" font-weight="bold">Partial transfers</text>
+<g stroke="#bcae9c" stroke-dasharray="4 4" stroke-width="2" fill="none"><path d="M92 59V174M92 117H178"/><path d="M372 59V174M372 117H458"/><path d="M652 59V174M652 117H738"/></g>
+<g fill="#91c8a8" stroke="#648b73" stroke-width="2"><circle cx="92" cy="59" r="22"/><circle cx="92" cy="117" r="22" stroke="#c17b9b" stroke-width="4"/><circle cx="178" cy="117" r="22"/><circle cx="92" cy="174" r="22"/><circle cx="458" cy="117" r="22"/><circle cx="372" cy="174" r="22"/></g>
+<g fill="none" stroke="#bcae9c" stroke-dasharray="4 4"><circle cx="372" cy="59" r="22"/><circle cx="372" cy="117" r="22"/><circle cx="652" cy="59" r="22"/><circle cx="652" cy="117" r="22"/><circle cx="738" cy="117" r="22"/><circle cx="652" cy="174" r="22"/></g>
+<g font-size="17" font-weight="bold"><text x="92" y="65">3</text><text x="92" y="123">2</text><text x="178" y="123">3</text><text x="92" y="180">4</text><text x="458" y="123">2</text><text x="372" y="180">4</text></g>
+<text x="140" y="221" font-size="13">12 mint slices</text><text x="420" y="221" font-size="15" fill="#a34a44" font-weight="bold">1 cake · 100 points</text><text x="700" y="221" font-size="15" fill="#397457" font-weight="bold">2 cakes · 500 points</text>
+<path d="M251 117H278M270 111L278 117L270 123M531 117H558M550 111L558 117L550 123" stroke="#648b73" stroke-width="2" fill="none"/>
+</g></svg>
