@@ -6,7 +6,7 @@ export type Diagnostics = Readonly<{
   speculationEnabled: boolean;
   noPatterns: boolean;
   noGradients: boolean;
-  renderer: "shared" | "split";
+  renderer: "shared" | "split" | "pixi";
   noBoard: boolean;
 }>;
 
@@ -14,6 +14,7 @@ export type Diagnostics = Readonly<{
 export function readDiagnostics(search: string, supportsFilters: boolean): Diagnostics {
   const parameters = new URLSearchParams(search);
   const requestedGraphics = parameters.get("graphics");
+  const requestedRenderer = parameters.get("renderer");
   const graphics = requestedGraphics === "compatible" || requestedGraphics === "enhanced"
     ? requestedGraphics
     : supportsFilters ? "enhanced" : "compatible";
@@ -23,7 +24,7 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
     speculationEnabled: parameters.get("noSpeculation") !== "1",
     noPatterns: parameters.get("noPatterns") === "1",
     noGradients: parameters.get("noGradients") === "1",
-    renderer: parameters.get("renderer") === "split" ? "split" : "shared",
+    renderer: requestedRenderer === "split" || requestedRenderer === "pixi" ? requestedRenderer : "shared",
     noBoard: parameters.get("noBoard") === "1",
   };
 }
