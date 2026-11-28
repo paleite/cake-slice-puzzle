@@ -88,17 +88,9 @@ function getDisplaySlots(
   const step = getPresentationStep(presentation);
   if (step === undefined) return frameSlots;
 
-  const sourceSlotIds = new Set<SlotId>();
-  for (const event of step.events) {
-    if (event.type === "transfer") sourceSlotIds.add(event.sourceSlotId);
-  }
-
   const postStepSlots = new Map(step.state.slots.map((slot) => [slot.id, slot]));
   return frameSlots.map((slot) => {
     if (incoming.has(slot.id)) return postStepSlots.get(slot.id) ?? slot;
-    if (presentation.phase === "resolve" && sourceSlotIds.has(slot.id)) {
-      return postStepSlots.get(slot.id) ?? slot;
-    }
     return slot;
   });
 }
@@ -173,7 +165,7 @@ function getFlights(
     const to = getSlotCenter(event.targetSlotId);
     const sourceRotation = rotations.get(event.sourceSlotId) ?? 0;
     const targetRotation = rotations.get(event.targetSlotId) ?? 0;
-    const spinFrom = normalizeAngle(getSliceStartAngle(sourcePlate, event.cakeTypeId) + sourceRotation);
+    const firstSourceAngle = getSliceStartAngle(sourcePlate, event.cakeTypeId) + sourceRotation;
     const incomingIndexes = incoming.get(event.targetSlotId)?.indexes ?? [];
 
     for (let sliceIndex = 0; sliceIndex < event.sliceCount; sliceIndex += 1) {
@@ -182,6 +174,7 @@ function getFlights(
       consumed.set(event.targetSlotId, consumedCount + 1);
       if (incomingIndex === undefined) continue;
 
+      const spinFrom = normalizeAngle(firstSourceAngle + sliceIndex * 60);
       const freeStart = normalizeAngle(incomingIndex * 60 + targetRotation);
       let delta = ((freeStart - spinFrom + 540) % 360) - 180;
       if (Math.abs(delta) < 45) delta += delta <= 0 ? -360 : 360;
@@ -217,6 +210,25 @@ function getHiddenSliceIndexes(
   if (presentation.phase === "settle") return hidden;
   for (const [slotId, wedge] of incoming) {
     hidden.set(slotId, new Set(wedge.indexes));
+  }
+
+  if (presentation.phase === "resolve") {
+    const step = getPresentationStep(presentation);
+    const frame = getPresentationFrame(presentation);
+    for (const event of step?.events ?? []) {
+      if (event.type !== "transfer") continue;
+      const source = frame.slots.find((slot) => slot.id === event.sourceSlotId)?.plate;
+      if (source == null) continue;
+      const sorted = sortSlicesByType(source.slices);
+      const outgoing = new Set(hidden.get(event.sourceSlotId));
+      let remaining = event.sliceCount;
+      for (let index = 0; index < sorted.length && remaining > 0; index += 1) {
+        if (sorted[index].cakeTypeId !== event.cakeTypeId || outgoing.has(index)) continue;
+        outgoing.add(index);
+        remaining -= 1;
+      }
+      hidden.set(event.sourceSlotId, outgoing);
+    }
   }
   return hidden;
 }
