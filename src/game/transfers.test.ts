@@ -79,7 +79,7 @@ describe("findMergeCandidate", () => {
     }
   });
 
-  it("enumerates each maximal donor allocation without duplicates or arbitrary partial batches", () => {
+  it("enumerates every positive legal donor allocation without duplicates", () => {
     const gameState = state({
       b0: plate("left", ["blueberry", "blueberry", "mint"]),
       b1: plate("target", ["blueberry", "blueberry", "lemon", "lemon"]),
@@ -88,7 +88,7 @@ describe("findMergeCandidate", () => {
     const allocations = [...enumerateMergeCandidates(gameState, "b1")]
       .filter((candidate) => candidate.targetSlotId === "b1" && candidate.cakeTypeId === "blueberry")
       .map((candidate) => candidate.transfers.map((event) => `${event.sourceSlotId}:${event.sliceCount}`));
-    expect(allocations).toEqual([["b0:2"], ["b0:1", "b2:1"], ["b2:2"]]);
+    expect(allocations).toEqual([["b0:2"], ["b0:1", "b2:1"], ["b2:2"], ["b0:1"], ["b2:1"]]);
   });
 
   it("rejects illegal individual transfers without mutating the input board", () => {
