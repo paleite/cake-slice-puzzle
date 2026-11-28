@@ -46,7 +46,7 @@ The board uses a shared pinhole perspective camera. Ceramic plates, cake segment
 
 ## Verification and deployment
 
-Pull requests targeting `main` run advisory ESLint checks separately from the test and production-build workflow. ESLint uses the core recommended, typescript-eslint recommended type-checked, React X strict type-checked and React Hooks recommended presets. Dedicated JSX accessibility linting is deferred. Enabled rules report warnings, not errors.
+Pull requests targeting `main` run advisory ESLint checks separately from the test and production-build workflow. ESLint uses the core recommended, typescript-eslint recommended type-checked, React X strict type-checked, React Hooks recommended and JSX A11y X recommended presets. Enabled rules report warnings, not errors.
 
 Pushes to `main` run tests and the production build, then publish the verified `dist/` artifact directly to GitHub Pages. Lint does not run on main pushes. Deployment uses GitHub Actions as the Pages source and the `github-pages` environment — no generated publishing branch is required.
 

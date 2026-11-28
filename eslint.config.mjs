@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import eslint from "@eslint/js";
 import reactX from "@eslint-react/eslint-plugin";
 import reactHooks from "eslint-plugin-react-hooks";
+import jsxA11yX from "eslint-plugin-jsx-a11y-x";
 import typescriptEslint from "typescript-eslint";
 
 // Scope recommended configurations to the actual TypeScript projects.
@@ -35,6 +36,7 @@ const configurations = [
   },
   ...forFiles(reactX.configs["strict-type-checked"], reactFiles),
   ...forFiles(reactHooks.configs.flat.recommended, reactFiles),
+  ...forFiles(jsxA11yX.configs.recommended, ["src/**/*.tsx"]),
   {
     files: reactFiles,
     rules: {
