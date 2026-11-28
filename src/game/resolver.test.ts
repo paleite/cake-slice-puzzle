@@ -46,7 +46,7 @@ describe("resolveBoard matching propagation", () => {
       plates: { b0: plate("left", ["orange", "orange", "orange"]), b1: plate("origin", ["orange", "lemon"]), b2: plate("right", ["lemon", "lemon", "lemon"]) },
       expected: { b0: ["orange", "orange", "orange", "orange"], b1: [], b2: ["lemon", "lemon", "lemon", "lemon"] }, expectedCakeClears: 0,
     },
-  ])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
+  ] satisfies { name: string; originSlotId: SlotId; plates: Partial<Record<SlotId, Plate>>; expected: Partial<Record<SlotId, CakeTypeId[]>>; expectedCakeClears: number }[])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
     const result = resolveBoard(state(plates), originSlotId);
     const expectedPlates: Partial<Record<SlotId, CakeTypeId[]>> = expected;
     for (const slot of result.state.slots) {
