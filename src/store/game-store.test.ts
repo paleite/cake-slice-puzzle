@@ -126,6 +126,7 @@ describe("personal high score", () => {
     useGameStore.getState().placeSelectedPlate("a1");
     expect(useGameStore.getState().game.score).toBe(100);
     expect(useGameStore.getState().highScore).toBe(100);
+    expect(useGameStore.getState().highScoreBeforePlacement).toBe(0);
     expect(JSON.parse(stored.get(HIGH_SCORE_STORAGE_KEY) ?? "null")).toBe(100);
 
     while (useGameStore.getState().presentation !== null) {
@@ -138,6 +139,7 @@ describe("personal high score", () => {
     useGameStore.getState().placeSelectedPlate("a3"); // No matching neighbor.
     expect(useGameStore.getState().game.score).toBe(0);
     expect(useGameStore.getState().highScore).toBe(100);
+    expect(useGameStore.getState().highScoreBeforePlacement).toBe(100);
 
     vi.resetModules();
     const reloaded = await import("./game-store");
