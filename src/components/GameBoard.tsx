@@ -5,7 +5,7 @@ import {
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
 import { getPresentationStep } from "../presentation/model";
-import { STEP_TIMING } from "../presentation/timing";
+import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
 import { PlateScene } from "./Plate";
 import { PlateArt } from "./PlateArt";
@@ -69,6 +69,9 @@ export function GameBoard() {
                   rotationDegrees={view.plateRotations.get(slot.id) ?? 0}
                   animateRotation={presentation?.phase === "rotate" || presentation?.phase === "settle"}
                   hiddenSliceIndexes={hidden}
+                  sectorMotion={view.sectorMotions.get(slot.id)}
+                  motionBeatKey={presentation === null ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
+                  motionDurationMs={presentation === null ? undefined : getBeatDurationMs(presentation)}
                 />
               </g>
             )}

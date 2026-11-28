@@ -19,6 +19,41 @@ export type CakeSegment = Readonly<{
 }>;
 export type AngularInterval = Readonly<{ start: number; end: number }>;
 export type CutFace = Readonly<{ angle: number; flavor: CakeTypeId }>;
+export type PositionedSector = Readonly<{ index: number; flavor: CakeTypeId; start: number; end: number }>;
+
+export function positionedSectors(sectors: readonly CakeSector[], rotation: number, offsets?: readonly number[]): PositionedSector[] {
+  return sectors.flatMap((flavor, index) => {
+    if (flavor == null) return [];
+    const start = sectorBoundary(index, rotation) + (offsets?.[index] ?? 0);
+    return [{ index, flavor, start, end: start + SECTOR_DEGREES }];
+  });
+}
+
+export function sectorsTouch(left: PositionedSector, right: PositionedSector): boolean {
+  const gap = normalizeAngle(right.start - left.end);
+  return gap < 1e-7 || 360 - gap < 1e-7;
+}
+
+/** Group physically adjacent wedges, including those which close a gap during reflow. */
+export function positionedSegments(wedges: readonly PositionedSector[]): (CakeSegment & AngularInterval)[] {
+  if (wedges.length === 0) return [];
+  const joinsPrevious = (index: number) => {
+    const current = wedges[index];
+    const previous = wedges[(index + wedges.length - 1) % wedges.length];
+    return current.flavor === previous.flavor && sectorsTouch(previous, current);
+  };
+  if (wedges.every((_, index) => joinsPrevious(index))) {
+    const first = wedges[0];
+    return [{ flavor: first.flavor, startIndex: first.index, count: wedges.length, start: first.start, end: first.start + wedges.length * SECTOR_DEGREES }];
+  }
+  return wedges.flatMap((wedge, index) => {
+    if (joinsPrevious(index)) return [];
+    let count = 1;
+    while (count < wedges.length && joinsPrevious((index + count) % wedges.length)) count++;
+    return [{ flavor: wedge.flavor, startIndex: wedge.index, count, start: wedge.start, end: wedge.start + count * SECTOR_DEGREES }];
+  });
+}
+
 
 export function visibleSectors(sortedSlices: readonly Slice[], hidden?: ReadonlySet<number>): CakeSector[] {
   return Array.from({ length: SECTOR_COUNT }, (_, index) =>
@@ -66,16 +101,18 @@ export function visibleOuterArcs({ start, end }: AngularInterval, cameraDirectio
 }
 
 /** Radial walls face the camera only at cake-to-empty transitions. */
-export function visibleCutFaces(sectors: readonly CakeSector[], rotation: number, cameraDirection: WorldPosition): CutFace[] {
+export function visibleCutFaces(sectors: readonly CakeSector[], rotation: number, cameraDirection: WorldPosition, offsets?: readonly number[]): CutFace[] {
   const faces: CutFace[] = [];
-  for (let index = 0; index < SECTOR_COUNT; index += 1) {
-    const before = sectors[(index + SECTOR_COUNT - 1) % SECTOR_COUNT];
-    const after = sectors[index];
-    const angle = sectorBoundary(index, rotation);
+  const wedges = positionedSectors(sectors, rotation, offsets);
+  const outward = (angle: number) => {
     const radians = angle * Math.PI / 180;
-    const outward = Math.sin(radians) * cameraDirection.x - Math.cos(radians) * cameraDirection.y;
-    if (before == null && after != null && outward > 1e-7) faces.push({ angle, flavor: after });
-    if (before != null && after == null && outward < -1e-7) faces.push({ angle, flavor: before });
+    return Math.sin(radians) * cameraDirection.x - Math.cos(radians) * cameraDirection.y;
+  };
+  for (const [index, wedge] of wedges.entries()) {
+    const previous = wedges[(index + wedges.length - 1) % wedges.length];
+    const next = wedges[(index + 1) % wedges.length];
+    if (!sectorsTouch(previous, wedge) && outward(wedge.start) > 1e-7) faces.push({ angle: wedge.start, flavor: wedge.flavor });
+    if (!sectorsTouch(wedge, next) && outward(wedge.end) < -1e-7) faces.push({ angle: wedge.end, flavor: wedge.flavor });
   }
   const towardsCamera = (angle: number) => Math.cos(angle * Math.PI / 180) * cameraDirection.x + Math.sin(angle * Math.PI / 180) * cameraDirection.y;
   return faces.sort((left, right) => towardsCamera(left.angle) - towardsCamera(right.angle));
