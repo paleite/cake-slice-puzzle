@@ -11,6 +11,7 @@ export type ResolverCommand =
 export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan };
 
 type Checkpoint = { search: Generator<number, ResolutionPlan, void>; visited: number };
+type ScheduledRequest = { key: string; request: ResolutionRequest };
 type CacheEntry = { candidates: CachedPlan; weight: number };
 
 const DEFAULT_LIMITS = {
@@ -29,9 +30,9 @@ export class ResolutionScheduler {
   private readonly completed = new Map<string, CacheEntry>();
   private readonly checkpoints = new Map<string, Checkpoint>();
   private completedWeight = 0;
-  private speculative: ResolutionRequest[] = [];
+  private speculative: ScheduledRequest[] = [];
   private finishedSpeculation = new Set<string>();
-  private urgent: { id: number; request: ResolutionRequest } | null = null;
+  private urgent: ({ id: number } & ScheduledRequest) | null = null;
   private activeKey: string | null = null;
 
   constructor(
@@ -43,11 +44,11 @@ export class ResolutionScheduler {
   dispatch(command: ResolverCommand): void {
     switch (command.type) {
       case "schedule":
-        this.speculative = prioritizePlacements(command.game, command.selectedPlateId);
+        this.speculative = prioritizePlacements(command.game, command.selectedPlateId).map((request) => ({ key: resolutionKey(request), request }));
         this.finishedSpeculation = new Set();
         break;
       case "resolve":
-        this.urgent = { id: command.id, request: command.request };
+        this.urgent = { id: command.id, key: resolutionKey(command.request), request: command.request };
         // The actual move supersedes speculative work on this board. The
         // next committed board will supply a new schedule.
         this.speculative = [];
@@ -61,14 +62,13 @@ export class ResolutionScheduler {
     this.trimCheckpoints();
   }
 
-  private nextRequest(): ResolutionRequest | undefined {
-    if (this.urgent !== null) return this.urgent.request;
-    return this.speculative.find((request) => !this.finishedSpeculation.has(resolutionKey(request)));
+  private nextRequest(): ScheduledRequest | undefined {
+    if (this.urgent !== null) return this.urgent;
+    return this.speculative.find(({ key }) => !this.finishedSpeculation.has(key));
   }
 
   private nextKey(): string | null {
-    const request = this.nextRequest();
-    return request === undefined ? null : resolutionKey(request);
+    return this.nextRequest()?.key ?? null;
   }
 
   private readCache(key: string): CachedPlan | undefined {
@@ -112,7 +112,7 @@ export class ResolutionScheduler {
   private finish(key: string, candidates: CachedPlan): void {
     this.finishedSpeculation.add(key);
     const urgent = this.urgent;
-    if (urgent !== null && resolutionKey(urgent.request) === key) {
+    if (urgent !== null && urgent.key === key) {
       this.urgent = null;
       this.reply({ type: "resolved", id: urgent.id, candidates });
     }
@@ -123,13 +123,13 @@ export class ResolutionScheduler {
   runSlice(maxIterations: number, shouldYield: () => boolean = () => false): boolean {
     let iterations = 0;
     while (iterations < maxIterations && !shouldYield()) {
-      const request = this.nextRequest();
-      if (request === undefined) {
+      const scheduled = this.nextRequest();
+      if (scheduled === undefined) {
         this.activeKey = null;
         this.trimCheckpoints();
         return false;
       }
-      const key = resolutionKey(request);
+      const { key, request } = scheduled;
       this.activeKey = key;
       const cached = this.readCache(key);
       if (cached !== undefined) {
