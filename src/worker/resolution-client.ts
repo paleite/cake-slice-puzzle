@@ -1,3 +1,4 @@
+import { diagnostics } from "../lib/diagnostics";
 import { resolvePlacement } from "../game/placement";
 import { generateSurvivableTray, type GeneratedTray } from "../game/survivable-generator";
 import { planResolution } from "../game/resolver";
@@ -20,8 +21,10 @@ export type ResolverClient = {
 
 /** One browser-owned worker. The synchronous fallback preserves exact
  * gameplay if workers are unavailable or fail to start (also used in Node). */
-export function createResolverClient(createWorker: () => Worker = () =>
-  new Worker(new URL("./resolution.worker.ts", import.meta.url), { type: "module" })): ResolverClient {
+export function createResolverClient(
+  createWorker: () => Worker = () => new Worker(new URL("./resolution.worker.ts", import.meta.url), { type: "module" }),
+  speculationEnabled = diagnostics.speculationEnabled,
+): ResolverClient {
   let worker: Worker | null = null;
   let pending: Pending | null = null;
   let nextId = 0;
@@ -76,7 +79,7 @@ export function createResolverClient(createWorker: () => Worker = () =>
 
   return {
     schedule(game, selectedPlateId) {
-      if (typeof Worker === "undefined") return;
+      if (!speculationEnabled || typeof Worker === "undefined") return;
       send({ type: "schedule", game, selectedPlateId });
     },
     resolve(request, complete) {

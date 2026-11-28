@@ -77,3 +77,23 @@ it("returns the same refill on worker failure and a successful worker reply", ()
   worker.dispatchEvent(new Event("error"));
   expect(complete).toHaveBeenCalledExactlyOnceWith(candidates, refill);
 });
+
+it("disables speculative work without disabling actual worker resolution", () => {
+  vi.stubGlobal("Worker", FakeWorker);
+  const worker = new FakeWorker();
+  const createWorker = vi.fn(() => worker as unknown as Worker);
+  const client = createResolverClient(createWorker, false);
+  const game = createNewGame(1);
+  client.schedule(game, game.tray[0].id);
+  expect(createWorker).not.toHaveBeenCalled();
+  const request = fixture();
+  const complete = vi.fn();
+  client.resolve(request, complete);
+  expect(createWorker).toHaveBeenCalledTimes(1);
+  const candidates = planResolution(request.startState, request.targetSlotId).candidates;
+  worker.reply({ type: "resolved", id: 1, candidates });
+  expect(complete).toHaveBeenCalledExactlyOnceWith(candidates);
+  client.schedule(game, game.tray[0].id);
+  expect(worker.commands).toEqual([{ type: "resolve", id: 1, request }]);
+  client.dispose();
+});

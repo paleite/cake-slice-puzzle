@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { enhancedGraphics } from "../lib/diagnostics";
 import { createCakeGeometry, visibleOuterArcs } from "../presentation/cake-geometry";
 import { TABLE_HEIGHT, type ObjectProjection } from "../presentation/camera";
 
@@ -24,9 +25,11 @@ export function PlateArt({ projection, empty = false }: {
         <radialGradient id={`${uid}-dish`} cx=".36" cy=".25" r=".85">
           <stop stopColor="#fffdf4"/><stop offset="1" stopColor="#f9ecda"/>
         </radialGradient>
-        <filter id={`${uid}-shadow`} x="-25%" y="-30%" width="150%" height="160%">
-          <feGaussianBlur stdDeviation="2.3"/>
-        </filter>
+        {enhancedGraphics && !empty && (
+          <filter id={`${uid}-shadow`} x="-25%" y="-30%" width="150%" height="160%">
+            <feGaussianBlur stdDeviation="2.3"/>
+          </filter>
+        )}
       </defs>
       {empty ? (
         <>
@@ -35,7 +38,7 @@ export function PlateArt({ projection, empty = false }: {
         </>
       ) : (
         <>
-          <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, PLATE_RADIUS)} transform="translate(1.5 3)" fill="#8e5e43" opacity=".19" filter={`url(#${uid}-shadow)`}/>
+          <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, PLATE_RADIUS)} transform="translate(1.5 3)" fill="#8e5e43" opacity={enhancedGraphics ? ".19" : ".10"} filter={enhancedGraphics ? `url(#${uid}-shadow)` : undefined}/>
           {visibleOuterArcs(FULL_CIRCLE, projection.cameraDirection, PLATE_RADIUS).map((arc) => (
             <path key={arc.start} d={wallPath(arc, TABLE_HEIGHT, 0, PLATE_RADIUS)} fill={`url(#${uid}-edge)`} stroke="#c3a58f" strokeWidth=".75"/>
           ))}
