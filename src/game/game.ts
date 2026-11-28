@@ -1,16 +1,28 @@
-import { createEmptySlots } from "./geometry";
+import { createEmptySlots, getAdjacentSlotIds } from "./geometry";
 import { generateTray } from "./generator";
 import { planResolution, replayResolution } from "./resolver";
 import type { MergeCandidate } from "./transfers";
-import type { GameEvent, GameState, ResolveStep, SlotId } from "./types";
+import type { GameEvent, GameState, Plate, ResolveStep, SlotId } from "./types";
+
+// Keep the original compact opening when it is already settled. Otherwise
+// use a centered checkerboard layout: none of its three slots are neighbors.
+// The generated plates and RNG stream remain unchanged.
+function openingLayout(plates: readonly Plate[]): readonly SlotId[] {
+  const compact: readonly SlotId[] = ["b1", "b2", "c1"];
+  const hasMatchingNeighbors = plates.some((plate, index) =>
+    plates.some((neighbor, neighborIndex) =>
+      getAdjacentSlotIds(compact[index]).includes(compact[neighborIndex])
+      && plate.slices.some((slice) => neighbor.slices.some((other) => other.cakeTypeId === slice.cakeTypeId))));
+  return hasMatchingNeighbors ? ["b1", "c2", "d1"] : compact;
+}
 
 export function createNewGame(seed: number): GameState {
   const opening = generateTray(seed, 0);
   const generated = generateTray(opening.seed, 0);
-  const openingSlotIds = ["b1", "b2", "c1"] as const;
+  const openingSlotIds = openingLayout(opening.tray);
   return {
     slots: createEmptySlots().map((slot) => {
-      const openingIndex = openingSlotIds.indexOf(slot.id as typeof openingSlotIds[number]);
+      const openingIndex = openingSlotIds.indexOf(slot.id);
       return openingIndex === -1 ? slot : { ...slot, plate: opening.tray[openingIndex] };
     }),
     tray: generated.tray,
