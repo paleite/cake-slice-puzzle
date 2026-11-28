@@ -53,10 +53,9 @@ export function getMatchingComponentSlotIds(state: GameState, originSlotId: Slot
   return [...visited];
 }
 
-/** Enumerate all maximal batches, including alternative donor allocations.
- * Each source is a direct neighbor of the target, within the current
- * origin-connected matching component. A batch fills the target or exhausts
- * every adjacent matching donor. Further hops require a new batch.
+/** Enumerate every positive legal donor allocation, largest batches first.
+ * Each source is a direct neighbor of the target in the matching component
+ * at the start of this simultaneous transfer beat. Further hops need a new beat.
  */
 function* buildMergeCandidates(
   state: GameState,
@@ -72,14 +71,14 @@ function* buildMergeCandidates(
   const sources = component.filter((slotId) => getTransferCapacity(state, slotId, targetSlotId, cakeTypeId) > 0)
     .sort((left, right) => (slotOrder.get(left) ?? 0) - (slotOrder.get(right) ?? 0))
     .map((slotId) => ({ slotId, count: countType(state, slotId, cakeTypeId) }));
-  const total = Math.min(targetFreeCapacity, sources.reduce((sum, source) => sum + source.count, 0));
-  if (total === 0) return;
+  const maximumTotal = Math.min(targetFreeCapacity, sources.reduce((sum, source) => sum + source.count, 0));
+  if (maximumTotal === 0) return;
   const suffixCounts = Array<number>(sources.length + 1).fill(0);
   for (let index = sources.length - 1; index >= 0; index--) {
     suffixCounts[index] = suffixCounts[index + 1] + sources[index].count;
   }
 
-  function* allocations(index: number, remaining: number, transfers: TransferEvent[]): Generator<MergeCandidate> {
+  function* allocations(index: number, remaining: number, total: number, transfers: TransferEvent[]): Generator<MergeCandidate> {
     if (remaining === 0) {
       yield {
         cakeTypeId, targetSlotId, transfers,
@@ -95,12 +94,14 @@ function* buildMergeCandidates(
     const maximum = Math.min(source.count, remaining);
     // Earlier sources first retains the existing deterministic donor preference.
     for (let count = maximum; count >= minimum; count--) {
-      yield* allocations(index + 1, remaining - count, count === 0 ? transfers : [
+      yield* allocations(index + 1, remaining - count, total, count === 0 ? transfers : [
         ...transfers, { type: "transfer", sourceSlotId: source.slotId, targetSlotId, cakeTypeId, sliceCount: count },
       ]);
     }
   }
-  yield* allocations(0, total, []);
+  for (let total = maximumTotal; total >= 1; total--) {
+    yield* allocations(0, total, total, []);
+  }
 }
 
 export function* enumerateMergeCandidates(state: GameState, originSlotId: SlotId, excludedCakeTypeIds: ReadonlySet<CakeTypeId> = new Set()): Generator<MergeCandidate> {
