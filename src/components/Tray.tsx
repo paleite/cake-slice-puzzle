@@ -1,10 +1,18 @@
 import trayDivider from "../assets/cake/tray-divider.svg";
 import traySurface from "../assets/cake/tray-surface.svg";
 import compatibleTraySurface from "../assets/cake/tray-surface-compatible.svg";
-import { enhancedGraphics } from "../lib/diagnostics";
+import flatTraySurface from "../assets/cake/tray-surface-flat.svg";
+import flatCompatibleTraySurface from "../assets/cake/tray-surface-compatible-flat.svg";
+import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
+
+
 import { buildTrayView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { Plate } from "./Plate";
+
+const traySurfaceAsset = diagnostics.noGradients
+  ? (enhancedGraphics ? flatTraySurface : flatCompatibleTraySurface)
+  : (enhancedGraphics ? traySurface : compatibleTraySurface);
 
 export function Tray() {
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
@@ -16,7 +24,7 @@ export function Tray() {
 
   return (
     <section className="tray" aria-label="Next plates">
-      <img className="tray__surface" src={enhancedGraphics ? traySurface : compatibleTraySurface} alt="" aria-hidden="true" draggable={false} />
+      <img className="tray__surface" src={traySurfaceAsset} alt="" aria-hidden="true" draggable={false} />
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
         {view.slots.map(({ id, plate }) => (

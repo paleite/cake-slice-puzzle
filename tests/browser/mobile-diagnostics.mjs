@@ -10,6 +10,12 @@ const variants = [
   { query: "?noMotion=1", graphics: "enhanced", motion: false, speculation: true },
   { query: "?graphics=compatible&noSpeculation=1&noMotion=1", graphics: "compatible", motion: false, speculation: false },
   { query: "", graphics: "compatible", motion: true, speculation: true, unsupported: true },
+  { query: "?noPatterns=1", graphics: "enhanced", motion: true, speculation: true, noPatterns: true },
+  { query: "?noGradients=1", graphics: "enhanced", motion: true, speculation: true, noGradients: true },
+  { query: "?renderer=split", graphics: "enhanced", motion: true, speculation: true, split: true },
+  { query: "?renderer=split&graphics=compatible", graphics: "compatible", motion: true, speculation: true, split: true },
+  { query: "?noBoard=1", graphics: "enhanced", motion: true, speculation: true, noBoard: true },
+  { query: "?noGradients=1&graphics=compatible", graphics: "compatible", motion: true, speculation: true, noGradients: true },
 ];
 
 const plate = (id, flavor, quantity) => ({ id, slices: Array.from({ length: quantity }, () => ({ cakeTypeId: flavor })) });
@@ -25,6 +31,7 @@ const fixture = {
 
 const browser = await chromium.launch({ headless: true });
 let expectedState;
+let expectedWells;
 try {
   for (const variant of variants) {
     const context = await browser.newContext({
@@ -59,9 +66,64 @@ try {
       }, { game: fixture, unsupported: variant.unsupported ?? false });
       const label = variant.unsupported ? "automatic fallback" : variant.query || "automatic";
       await page.goto(url + variant.query);
-      await page.locator(".board-slot").first().waitFor({ state: "visible" });
+      await page.locator(".board").waitFor({ state: "visible" });
+      if (!variant.noBoard) await page.locator(".board-slot").first().waitFor({ state: "visible" });
       assert.equal(await page.locator("html").getAttribute("data-graphics"), variant.graphics, label);
       assert.equal(await page.locator("html").getAttribute("data-motion"), variant.motion ? "system" : "off", label);
+
+      if (variant.noBoard) {
+        assert.equal(await page.locator(".board svg, .board .board-slot").count(), 0, label);
+        assert.equal(await page.locator(".board-diagnostic-placeholder").count(), 1, label);
+        assert.equal(await page.locator(".tray-plate").count(), 3, label);
+        assert.equal(await page.locator(".hud__value").innerText(), "0", label);
+        assert.ok(await page.evaluate(() => window.diagnosticWorkerCommands.includes("schedule")), label);
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
+        assert.deepEqual(errors, [], label + ": page errors");
+        console.log(label + ": no board artwork or input, HUD/tray and startup speculation retained");
+        continue;
+      }
+      const artwork = await page.evaluate(async () => {
+        const board = document.querySelector(".board");
+        const rect = board.getBoundingClientRect();
+        const round = (value) => Math.round(value * 10) / 10;
+        const wells = [...board.querySelectorAll('path[fill="#fff8ed"]')].map((node) => {
+          const box = node.getBoundingClientRect();
+          return [round(box.x - rect.x), round(box.y - rect.y), round(box.width), round(box.height)];
+        }).sort((left, right) => left[1] - right[1] || left[0] - right[0]);
+        const splitRoots = [...board.querySelectorAll('svg.board-split-art[data-kind="plate"]')];
+        const trayImage = document.querySelector(".tray__surface");
+        const backgroundUrl = getComputedStyle(document.body).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1];
+        const assets = await Promise.all([trayImage.currentSrc || trayImage.src, backgroundUrl].map(async (asset) => {
+          const text = await (await fetch(asset)).text();
+          return new DOMParser().parseFromString(text, "image/svg+xml");
+        }));
+        return {
+          patterns: document.querySelectorAll("svg pattern").length,
+          patternUses: document.querySelectorAll('svg [fill$="-crumbs)"]').length,
+          gradients: document.querySelectorAll("svg linearGradient, svg radialGradient").length,
+          assetGradients: assets.reduce((count, asset) => count + asset.querySelectorAll("linearGradient, radialGradient").length, 0),
+          splitRoots: splitRoots.length,
+          bounded: splitRoots.every((node) => node.getBoundingClientRect().width < rect.width / 2),
+          sharedPaths: board.querySelectorAll(".board-scene path").length,
+          wells,
+        };
+      });
+      assert.equal(artwork.patterns === 0 && artwork.patternUses === 0, variant.noPatterns === true, label + ": crumb patterns");
+      assert.equal(artwork.gradients === 0 && artwork.assetGradients === 0, variant.noGradients === true, label + ": SVG gradients");
+      assert.equal(artwork.splitRoots, variant.split ? 20 : 0, label + ": independent SVG roots");
+      if (variant.split) {
+        assert.ok(artwork.bounded, label + ": SVG roots must be smaller than the board");
+        assert.equal(artwork.sharedPaths, 3, label + ": tabletop only in shared root");
+      }
+      assert.equal(artwork.wells.length, 19, label + ": visible empty wells");
+      if (expectedWells === undefined) expectedWells = artwork.wells;
+      else {
+        for (let index = 0; index < expectedWells.length; index++) {
+          for (let coordinate = 0; coordinate < 4; coordinate++) {
+            assert.ok(Math.abs(artwork.wells[index][coordinate] - expectedWells[index][coordinate]) < 1, label + ": projected well alignment");
+          }
+        }
+      }
 
       const filters = await page.evaluate(async () => {
         const image = document.querySelector(".tray__surface");
@@ -90,6 +152,7 @@ try {
       }
       await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
       if (variant.motion) await page.locator(".board--animating").waitFor({ state: "visible" });
+      if (variant.split) await page.locator('.board-split-art[data-kind="flight"]').first().waitFor({ state: "visible" });
       await page.waitForFunction(() => document.querySelector(".hud__value")?.textContent === "100");
       await page.locator(".board[aria-busy=false]").waitFor({ state: "visible" });
       const after = await page.evaluate(() => ({

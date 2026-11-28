@@ -8,6 +8,7 @@ import "./styles.css";
 // Set the CSS flags before the first React render.
 document.documentElement.dataset.graphics = diagnostics.graphics;
 document.documentElement.dataset.motion = diagnostics.noMotion ? "off" : "system";
+document.documentElement.dataset.gradients = diagnostics.noGradients ? "off" : "on";
 
 // prompt mode keeps updates from reloading the running game; Workbox skipWaiting
 // activates the new service worker so a normal page refresh picks up the new build.

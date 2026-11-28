@@ -1,3 +1,4 @@
+import { diagnostics } from "../lib/diagnostics";
 import type { CakeTypeId } from "../game/types";
 
 const BLUEBERRY_CLUSTER = [
@@ -9,7 +10,7 @@ const BLUEBERRY_CLUSTER = [
 export function CakeTopping({ flavor, uid }: { flavor: CakeTypeId; uid: string }) {
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
-      <ellipse cx="1.2" cy="2.1" rx="5.6" ry="3.1" fill={`url(#${uid}-topping-shadow)`} />
+      <ellipse cx="1.2" cy="2.1" rx="5.6" ry="3.1" fill={diagnostics.noGradients ? "#784139" : `url(#${uid}-topping-shadow)`} opacity={diagnostics.noGradients ? ".18" : undefined} />
       {flavor === "strawberry" && (
         <>
           <path d="M-4.5-2C-8-7-3-9 0-6.5C4-10 8-5 4.5-1L0 5Z" fill="#d95069" stroke="#a84d58" strokeWidth=".65" />
