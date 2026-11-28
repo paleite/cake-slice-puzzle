@@ -1,0 +1,130 @@
+import { useId } from "react";
+import type { CakeTypeId } from "../game/types";
+import {
+  arcPath, CAKE_HEIGHT, CAKE_RADIUS, creamWallPath, cutPath, groupCakeSegments,
+  projectCakePoint, seamPath, sectorBoundary, sectorPath, segmentInterval,
+  visibleCutFaces, visibleOuterArcs, wallPath, type CakeSector,
+} from "../presentation/cake-geometry";
+import { CAKE_MATERIALS } from "../presentation/cake-materials";
+import { CakeTopping } from "./CakeTopping";
+
+type CakeBodyProps = Readonly<{
+  sectors: readonly CakeSector[];
+  rotation: number;
+  lift?: number;
+}>;
+
+/** A fixed-camera extruded cake; the same body is used on plates and in flight. */
+export function CakeBody({ sectors, rotation, lift = 0 }: CakeBodyProps) {
+  const uid = `cake-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const segments = groupCakeSegments(sectors);
+  const flavors = [...new Set(segments.map((segment) => segment.flavor))];
+  const intervals = segments.map((segment) => ({ ...segment, ...segmentInterval(segment, rotation) }));
+  const fill = (flavor: CakeTypeId, material: string) => `url(#${uid}-${flavor}-${material})`;
+  const crumbs = `url(#${uid}-crumbs)`;
+  const cutFaces = visibleCutFaces(sectors, rotation);
+  const toppings = sectors.flatMap((flavor, index) => {
+    if (flavor === null) return [];
+    const point = projectCakePoint(sectorBoundary(index, rotation) + 30, 26, CAKE_HEIGHT + 1);
+    return [{ flavor, index, ...point }];
+  }).sort((left, right) => left.y - right.y);
+
+  if (segments.length === 0) return null;
+
+  return (
+    <g aria-hidden="true">
+      <defs>
+        <filter id={`${uid}-contact`} x="-20%" y="-30%" width="140%" height="160%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur stdDeviation={1.5 + lift * .12}/>
+        </filter>
+        <radialGradient id={`${uid}-topping-shadow`}>
+          <stop stopColor="#784139" stopOpacity=".32"/>
+          <stop offset=".55" stopColor="#784139" stopOpacity=".2"/>
+          <stop offset="1" stopColor="#784139" stopOpacity="0"/>
+        </radialGradient>
+        <pattern id={`${uid}-crumbs`} width="9.3" height="7.1" patternUnits="userSpaceOnUse">
+          <g fill="#77452f" opacity=".18">
+            <ellipse cx="1.4" cy="2.1" rx=".45" ry=".31"/>
+            <ellipse cx="6.3" cy="1.2" rx=".27" ry=".42"/>
+            <ellipse cx="4.4" cy="5.1" rx=".53" ry=".36"/>
+            <ellipse cx="8.2" cy="6.3" rx=".31" ry=".25"/>
+          </g>
+          <circle cx="2.2" cy="5.9" r=".3" fill="#fff2d2" opacity=".42"/>
+        </pattern>
+        {flavors.map((flavor) => {
+          const material = CAKE_MATERIALS[flavor];
+          return (
+            <g key={flavor}>
+              <radialGradient id={`${uid}-${flavor}-top`} gradientUnits="userSpaceOnUse" cx="32" cy="22" r="76">
+                <stop stopColor={material.light}/>
+                <stop offset=".58" stopColor={material.frosting}/>
+                <stop offset="1" stopColor={material.shade}/>
+              </radialGradient>
+              <linearGradient id={`${uid}-${flavor}-sponge`} gradientUnits="userSpaceOnUse" x1="12" y1="37" x2="88" y2="80">
+                <stop stopColor={material.spongeLight}/>
+                <stop offset="1" stopColor={material.spongeDark}/>
+              </linearGradient>
+              <linearGradient id={`${uid}-${flavor}-cream`} gradientUnits="userSpaceOnUse" x1="12" y1="41" x2="88" y2="80">
+                <stop stopColor="#fffdf0"/>
+                <stop offset=".5" stopColor={material.cream}/>
+                <stop offset="1" stopColor="#e8c9a6"/>
+              </linearGradient>
+            </g>
+          );
+        })}
+      </defs>
+      {/* Shadows remain on the support plane when the cake rises. */}
+      <g transform={`translate(1.2 ${1.5 + lift * .18})`} opacity={.24 / (1 + lift * .14)} filter={`url(#${uid}-contact)`}>
+        {intervals.map((interval) => <path key={interval.startIndex} d={sectorPath(interval, 0)} fill="#81523d"/>)}
+      </g>
+      <g transform={`translate(0 ${-lift})`}>
+        {cutFaces.map(({ angle, flavor }) => (
+          <g key={angle}>
+            <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={fill(flavor, "sponge")}/>
+            <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={crumbs}/>
+            <path d={cutPath(angle, 5, 9, rotation)} fill={fill(flavor, "cream")}/>
+            <path d={cutPath(angle, 11.5, CAKE_HEIGHT)} fill={CAKE_MATERIALS[flavor].shade}/>
+            <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill="#8b553d" opacity={.06 + .05 * Math.sin(angle * Math.PI / 180)}/>
+            <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill="none" stroke="#96684f" strokeWidth=".65" strokeLinejoin="round"/>
+          </g>
+        ))}
+        {intervals.flatMap((interval) => visibleOuterArcs(interval).map((arc) => (
+          <g key={`${interval.startIndex}-${arc.start}`}>
+            <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={fill(interval.flavor, "sponge")}/>
+            <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={crumbs}/>
+            <path d={creamWallPath(arc, rotation)} fill={fill(interval.flavor, "cream")}/>
+            <path d={wallPath(arc, 11.5, CAKE_HEIGHT)} fill={CAKE_MATERIALS[interval.flavor].shade}/>
+            <path d={wallPath(arc, 0, 1.4)} fill="#895337" opacity=".17"/>
+            <path d={arcPath(arc.start, arc.end, CAKE_RADIUS, 0)} fill="none" stroke="#9d6f51" strokeWidth=".65"/>
+          </g>
+        )))}
+        {intervals.map((interval) => {
+          const material = CAKE_MATERIALS[interval.flavor];
+          // Fixed, light-facing highlights on the top edge; they don't rotate with the cake.
+          const highlights = [-360, 0, 360, 720].map((turn) => ({
+            start: Math.max(interval.start, turn + 190),
+            end: Math.min(interval.end, turn + 285),
+          })).filter((arc) => arc.end - arc.start > 1e-7);
+          return (
+            <g key={interval.startIndex}>
+              <path d={sectorPath(interval)} fill={fill(interval.flavor, "top")} stroke={material.seam} strokeWidth=".9" strokeLinejoin="round"/>
+              {highlights.map((arc) => (
+                <path key={arc.start} d={arcPath(arc.start, arc.end, CAKE_RADIUS - 1.8)} stroke="#fff9ee" strokeWidth="1.15" strokeLinecap="round" opacity=".48" fill="none"/>
+              ))}
+            </g>
+          );
+        })}
+        {/* Same-flavor seams are shallow frosting grooves, not geometry or exposed walls. */}
+        {sectors.map((flavor, index) => flavor !== null && sectors[(index + 5) % 6] === flavor ? (
+          <g key={index} fill="none">
+            <path d={seamPath(index, rotation, CAKE_HEIGHT - .45)} stroke="#fff6e8" strokeWidth=".45" opacity=".45"/>
+            <path d={seamPath(index, rotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
+          </g>
+        ) : null)}
+        {toppings.map(({ flavor, index, x, y }) => (
+          <g key={index} transform={`translate(${x} ${y})`}><CakeTopping flavor={flavor} uid={uid}/></g>
+        ))}
+      </g>
+    </g>
+  );
+}
