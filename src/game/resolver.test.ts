@@ -169,7 +169,7 @@ describe("resolveBoard matching propagation", () => {
     }])).toThrow(RangeError);
   });
 
-  it("resolves a legal multi-hop completion as separate animation beats", () => {
+  it("resolves a legal multi-hop completion in separate beats with the fewest slice hops", () => {
     const result = resolveBoard(state({
       b0: plate("donor", ["strawberry", "strawberry", "strawberry"]),
       b1: plate("relay", ["strawberry", "lemon", "lemon"]),
@@ -177,9 +177,9 @@ describe("resolveBoard matching propagation", () => {
     }), "b1");
     expect(result.state.cakesCleared).toBe(1);
     expect(result.steps.map((step) => step.events)).toEqual([
-      [{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "strawberry", sliceCount: 3 }],
-      [{ type: "transfer", sourceSlotId: "b1", targetSlotId: "b2", cakeTypeId: "strawberry", sliceCount: 4 }],
-      [{ type: "clear", slotId: "b2", cakeTypeId: "strawberry", score: 100 }],
+      [{ type: "transfer", sourceSlotId: "b2", targetSlotId: "b1", cakeTypeId: "strawberry", sliceCount: 2 }],
+      [{ type: "transfer", sourceSlotId: "b1", targetSlotId: "b0", cakeTypeId: "strawberry", sliceCount: 3 }],
+      [{ type: "clear", slotId: "b0", cakeTypeId: "strawberry", score: 100 }],
     ]);
     expect(cakeTypesAt(result.state, "b1")).toEqual(["lemon", "lemon"]);
   });
