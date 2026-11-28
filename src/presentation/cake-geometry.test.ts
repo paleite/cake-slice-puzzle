@@ -38,7 +38,7 @@ describe("cake render geometry", () => {
     for (let pattern = 0; pattern < states.length ** SECTOR_COUNT; pattern += 1) {
       const sectors = Array.from({ length: SECTOR_COUNT }, (_, index) =>
         states[Math.floor(pattern / states.length ** index) % states.length]);
-      const reconstructed: CakeSector[] = Array(SECTOR_COUNT).fill(null);
+      const reconstructed: CakeSector[] = Array<CakeSector>(SECTOR_COUNT).fill(null);
       for (const segment of groupCakeSegments(sectors)) {
         for (let index = 0; index < segment.count; index += 1) {
           const position = (segment.startIndex + index) % SECTOR_COUNT;

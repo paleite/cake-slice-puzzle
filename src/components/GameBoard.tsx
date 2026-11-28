@@ -71,15 +71,15 @@ export function GameBoard() {
             )}
           </g>
         ))}
-        {view.flights.map((flight, index) => (
-          <SliceFlight key={`${presentation?.id ?? 0}-${view.stepIndex}-${index}`} flight={flight}/>
+        {view.flights.map((flight) => (
+          <SliceFlight key={`flight:${presentation?.id ?? 0}:${view.stepIndex}:${flight.event.targetSlotId}:${flight.targetSectorIndex}`} flight={flight}/>
         ))}
-        {clearEvents.map((event, index) => {
+        {clearEvents.map((event) => {
           if (event.type !== "clear") return null;
           const sceneSlot = sceneSlots.find(({ slot }) => slot.id === event.slotId);
           if (sceneSlot === undefined) return null;
           const point = projectBoard({ ...sceneSlot.position, z: 25 });
-          return <text className="board-scene__reward" key={`${presentation?.id}-${view.stepIndex}-${index}`} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
+          return <text className="board-scene__reward" key={`reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
         })}
       </svg>
       {sceneSlots.map(({ slot, position, available, visibleCount }) => {

@@ -79,8 +79,14 @@ describe("hud view", () => {
     const active = presentation(0, "rotate");
     const staged = buildTrayView({ tray: [] }, active);
     expect(staged.isResolving).toBe(true);
-    expect(staged.slots).toEqual([active.startState.tray[0], null, null]);
-    expect(buildTrayView({ tray: [] }, null)).toEqual({ slots: [null, null, null], isResolving: false });
+    expect(staged.slots).toEqual([
+      { id: "left", plate: active.startState.tray[0] },
+      { id: "center", plate: null },
+      { id: "right", plate: null },
+    ]);
+    expect(buildTrayView({ tray: [] }, null)).toEqual({ slots: [
+      { id: "left", plate: null }, { id: "center", plate: null }, { id: "right", plate: null },
+    ], isResolving: false });
   });
 
   it("retains three tray slots while the final plate resolves and until refill", () => {
@@ -93,17 +99,19 @@ describe("hud view", () => {
     for (const [index, phase] of [[0, "rotate"], [0, "resolve"], [1, "resolve"], [2, "settle"]] as const) {
       const active = { ...presentation(index, phase), startState: emptyStart };
       expect(buildTrayView({ tray: refill }, active)).toEqual({
-        slots: [null, null, null],
+        slots: [{ id: "left", plate: null }, { id: "center", plate: null }, { id: "right", plate: null }],
         isResolving: true,
       });
     }
-    expect(buildTrayView({ tray: refill }, null)).toEqual({ slots: refill, isResolving: false });
+    expect(buildTrayView({ tray: refill }, null)).toEqual({ slots: [
+      { id: "left", plate: refill[0] }, { id: "center", plate: refill[1] }, { id: "right", plate: refill[2] },
+    ], isResolving: false });
     for (let count = 0; count <= refill.length; count++) {
       const tray = refill.slice(0, count);
       expect(buildTrayView({ tray }, null).slots).toEqual([
-        tray[0] ?? null,
-        tray[1] ?? null,
-        tray[2] ?? null,
+        { id: "left", plate: tray[0] ?? null },
+        { id: "center", plate: tray[1] ?? null },
+        { id: "right", plate: tray[2] ?? null },
       ]);
     }
   });

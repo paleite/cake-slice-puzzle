@@ -80,6 +80,7 @@ describe("board view", () => {
     expect(view.slots.find((slot) => slot.id === "b1")?.plate?.slices).toHaveLength(6);
     expect(view.hiddenSliceIndexes.get("b1")).toEqual(new Set([5]));
     expect(view.flights).toEqual([{
+      targetSectorIndex: 5,
       event: transfer,
       from: getSlotCenter("b2"),
       to: getSlotCenter("b1"),
@@ -110,6 +111,8 @@ describe("board view", () => {
     const view = buildBoardView({ slots: [] }, active);
 
     expect(view.flights).toHaveLength(2);
+    expect(view.flights.map((flight) => flight.targetSectorIndex)).toEqual([2, 3]);
+    expect(new Set(view.flights.map((flight) => `${flight.event.targetSlotId}:${flight.targetSectorIndex}`)).size).toBe(view.flights.length);
     expect(view.flights.map((flight) => [flight.spinFrom, flight.spinTo])).toEqual([
       [240, 60],
       [300, 120],

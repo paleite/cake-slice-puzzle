@@ -27,7 +27,8 @@ describe("game store", () => {
 
     useGameStore.getState().placeSelectedPlate(emptySlot!.id);
 
-    const saved = JSON.parse(stored.get(STORAGE_KEY) ?? "null");
+    const saved: unknown = JSON.parse(stored.get(STORAGE_KEY) ?? "null");
+    if (saved === null || typeof saved !== "object") throw new Error("Expected a saved game object");
 
     expect(Object.keys(saved).sort()).toEqual([
       "cakesCleared",

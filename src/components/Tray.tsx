@@ -16,8 +16,8 @@ export function Tray() {
       <img className="tray__surface" src={traySurface} alt="" aria-hidden="true" draggable={false} />
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
-        {view.slots.map((plate, index) => (
-          <div className="tray-slot" key={index} aria-hidden={plate === null ? true : undefined}>
+        {view.slots.map(({ id, plate }) => (
+          <div className="tray-slot" key={id} aria-hidden={plate === null ? true : undefined}>
             {plate !== null && (
               <button
                 type="button"

@@ -12,6 +12,8 @@ import {
 export type SlotCenter = WorldPosition;
 
 export type SliceFlightView = {
+  /** The target wedge is unique within a resolution beat. */
+  targetSectorIndex: number;
   event: TransferEvent;
   from: SlotCenter;
   to: SlotCenter;
@@ -168,6 +170,7 @@ function getFlights(
       let delta = ((freeStart - spinFrom + 540) % 360) - 180;
       if (Math.abs(delta) < 45) delta += delta <= 0 ? -360 : 360;
       flights.push({
+        targetSectorIndex: incomingIndex,
         event,
         from,
         to,

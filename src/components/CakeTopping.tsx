@@ -1,5 +1,11 @@
 import type { CakeTypeId } from "../game/types";
 
+const BLUEBERRY_CLUSTER = [
+  { id: "left", x: -3.2, y: -2.5 },
+  { id: "right", x: 3, y: -3.7 },
+  { id: "front", x: 0, y: 2 },
+] as const;
+
 export function CakeTopping({ flavor, uid }: { flavor: CakeTypeId; uid: string }) {
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
@@ -21,8 +27,8 @@ export function CakeTopping({ flavor, uid }: { flavor: CakeTypeId; uid: string }
       )}
       {flavor === "blueberry" && (
         <g>
-          {[[-3.2,-2.5],[3,-3.7],[0,2]].map(([x,y], index) => (
-            <g key={index} transform={`translate(${x} ${y})`}>
+          {BLUEBERRY_CLUSTER.map(({ id, x, y }) => (
+            <g key={id} transform={`translate(${x} ${y})`}>
               <circle r="3.5" fill="#5967af" stroke="#47477d" strokeWidth=".6" />
               <path d="m-1.6-1 1.6.7 1.4-1-.4 1.6.9 1.2-1.7-.4-1.3.7.3-1.5Z" fill="#aeb8eb"/>
               <circle cx="-1.3" cy="-1.8" r=".65" fill="#d9e2ff"/>

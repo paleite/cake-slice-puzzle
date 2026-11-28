@@ -6,12 +6,12 @@ import { STEP_TIMING } from "../presentation/timing";
 /** Interpolate projected geometry, not the flattened SVG; resolve beats snap exactly. */
 export function useCakeRotation(target: number, animate: boolean): number {
   const [angle, setAngle] = useState(target);
-  const current = useRef(target);
+  const currentAngleRef = useRef(target);
   useLayoutEffect(() => {
-    const from = current.current;
+    const from = currentAngleRef.current;
     const delta = getRotationDelta(from, target);
     if (!animate || prefersReducedMotion() || Math.abs(delta) < 0.001) {
-      current.current = target;
+      currentAngleRef.current = target;
       setAngle(target);
       return;
     }
@@ -20,8 +20,8 @@ export function useCakeRotation(target: number, animate: boolean): number {
     const tick = (now: number) => {
       const progress = Math.min(1, (now - started) / STEP_TIMING.rotateMs);
       const eased = progress * progress * (3 - 2 * progress);
-      current.current = from + delta * eased;
-      setAngle(current.current);
+      currentAngleRef.current = from + delta * eased;
+      setAngle(currentAngleRef.current);
       if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
