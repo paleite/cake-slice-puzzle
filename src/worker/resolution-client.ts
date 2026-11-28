@@ -1,3 +1,5 @@
+import { resolvePlacement } from "../game/placement";
+import { generateSurvivableTray, type GeneratedTray } from "../game/survivable-generator";
 import { planResolution } from "../game/resolver";
 import type { ResolutionRequest } from "../game/resolution-request";
 import type { GameState } from "../game/types";
@@ -6,7 +8,7 @@ import type { CachedPlan, ResolverCommand, ResolverReply } from "./resolution-sc
 type Pending = {
   id: number;
   request: ResolutionRequest;
-  complete: (candidates: CachedPlan) => void;
+  complete: (candidates: CachedPlan, refill?: GeneratedTray) => void;
 };
 
 export type ResolverClient = {
@@ -29,7 +31,16 @@ export function createResolverClient(createWorker: () => Worker = () =>
     const current = pending;
     pending = null;
     if (current !== null) {
-      current.complete(planResolution(current.request.startState, current.request.targetSlotId).candidates);
+      const { startState, targetSlotId } = current.request;
+      const candidates = planResolution(startState, targetSlotId).candidates;
+      if (startState.tray.length === 0) {
+        const { state } = resolvePlacement(startState, targetSlotId, candidates);
+        if (state.status === "playing") {
+          current.complete(candidates, generateSurvivableTray(state).generated);
+          return;
+        }
+      }
+      current.complete(candidates);
     }
   }
 
@@ -49,7 +60,8 @@ export function createResolverClient(createWorker: () => Worker = () =>
           const current = pending;
           if (current === null || event.data.type !== "resolved" || event.data.id !== current.id) return;
           pending = null;
-          current.complete(event.data.candidates);
+          if (event.data.refill === undefined) current.complete(event.data.candidates);
+          else current.complete(event.data.candidates, event.data.refill);
         });
         worker.addEventListener("error", fail);
         worker.addEventListener("messageerror", fail);

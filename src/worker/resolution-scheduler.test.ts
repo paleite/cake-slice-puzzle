@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { preparePlacement, finishPlacement, placePlate } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
 import { prioritizePlacements, resolutionKey, hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
+import { generateSurvivableTray } from "../game/survivable-generator";
+import { resolvePlacement } from "../game/placement";
 import { planResolution, searchResolution } from "../game/resolver";
 import type { CakeTypeId, GameState, Plate, SlotId } from "../game/types";
 import { ResolutionScheduler, type ResolverReply } from "./resolution-scheduler";
@@ -121,4 +123,82 @@ describe("speculative resolution scheduling", () => {
     expect(replies).toEqual([{ type: "resolved", id: 1, candidates: planResolution(actual.startState, actual.targetSlotId).candidates }]);
     expect(scheduler.stats.completedPlans).toBe(0);
   });
+});
+
+describe("speculative tray refill", () => {
+  it("prepares the last plate's refill, including trivial crowded moves, and reuses it only for the same seed and progress", () => {
+    const game = fixture();
+    game.tray = [plate("last", ["mint", "mint"])];
+    game.slots = game.slots.map((slot) => ["a0", "a1", "a2", "a3"].includes(slot.id) ? slot
+      : { ...slot, plate: plate(slot.id, ["chocolate", "chocolate", "chocolate", "orange", "orange", "orange"]) });
+    const search = vi.fn(searchResolution);
+    const replies: ResolverReply[] = [];
+    const scheduler = new ResolutionScheduler((reply) => replies.push(reply), undefined, search);
+    const actual = request(game, "last", "a0");
+    expect(hasMatchingNeighbor(actual)).toBe(false);
+    scheduler.dispatch({ type: "schedule", game, selectedPlateId: "last" });
+    drain(scheduler);
+    expect(scheduler.stats.completedRefills).toBe(4);
+    expect(scheduler.stats.refillSearches).toBe(4);
+    const count = search.mock.calls.length;
+    scheduler.dispatch({ type: "resolve", id: 1, request: actual });
+    drain(scheduler);
+    const state = resolvePlacement(actual.startState, actual.targetSlotId, []).state;
+    expect(replies[0]).toEqual({ type: "resolved", id: 1, candidates: [], refill: generateSurvivableTray(state).generated });
+    expect(scheduler.stats.refillCacheHits).toBe(1);
+    expect(scheduler.stats.refillSearches).toBe(4);
+    expect(search).toHaveBeenCalledTimes(count);
+    const changed = { ...actual, startState: { ...actual.startState, randomSeed: 77, cakesCleared: 35 } };
+    scheduler.dispatch({ type: "resolve", id: 2, request: changed });
+    drain(scheduler);
+    expect(replies[1].refill).toEqual(generateSurvivableTray(resolvePlacement(changed.startState, changed.targetSlotId, []).state).generated);
+    expect(search).toHaveBeenCalledTimes(count);
+    expect(scheduler.stats.completedRefills).toBe(5);
+    expect(scheduler.stats.refillSearches).toBe(5);
+  });
+
+  it("promotes an in-progress speculative refill and delivers exactly the cold result", () => {
+    const game = fixture();
+    game.tray = [plate("last", ["mint", "mint"])];
+    game.slots = game.slots.map((slot) => ["a0", "a1", "a2", "a3"].includes(slot.id) ? slot
+      : { ...slot, plate: plate(slot.id, ["chocolate", "chocolate", "chocolate", "orange", "orange", "orange"]) });
+    const actual = request(game, "last", "a0");
+    const replies: ResolverReply[] = [];
+    const scheduler = new ResolutionScheduler((reply) => replies.push(reply));
+    scheduler.dispatch({ type: "schedule", game, selectedPlateId: "last" });
+    scheduler.runSlice(3);
+    expect(scheduler.stats.completedPlans).toBe(1);
+    expect(scheduler.stats.completedRefills).toBe(0);
+    expect(scheduler.stats.refillSearches).toBe(1);
+    expect(replies).toEqual([]);
+    scheduler.dispatch({ type: "resolve", id: 2, request: actual });
+    drain(scheduler);
+    expect(replies).toHaveLength(1);
+    expect(replies[0].id).toBe(2);
+    expect(scheduler.stats.refillSearches).toBe(1);
+    expect(finishPlacement(actual.startState, actual.targetSlotId, replies[0].candidates, replies[0].refill)).toEqual(placePlate(game, "last", "a0"));
+  });
+});
+
+it("does not refill a game-ending last placement or leak an interrupted refill to another request", () => {
+  const game = fixture();
+  game.tray = [plate("last", ["mint", "mint"])];
+  game.slots = game.slots.map((slot) => slot.id === "a0" ? slot
+    : { ...slot, plate: plate(slot.id, ["chocolate", "chocolate", "chocolate", "orange", "orange", "orange"]) });
+  const actual = request(game, "last", "a0");
+  const replies: ResolverReply[] = [];
+  const scheduler = new ResolutionScheduler((reply) => replies.push(reply));
+  scheduler.dispatch({ type: "resolve", id: 1, request: actual });
+  drain(scheduler);
+  expect(replies).toEqual([{ type: "resolved", id: 1, candidates: [] }]);
+  expect(finishPlacement(actual.startState, actual.targetSlotId, []).state.status).toBe("game-over");
+  const open = fixture();
+  open.tray = [plate("last", ["mint", "mint"])];
+  const final = request(open, "last", "a0");
+  scheduler.dispatch({ type: "resolve", id: 2, request: final });
+  scheduler.runSlice(2);
+  const nonFinal = { ...final, startState: { ...final.startState, tray: [plate("remaining", ["mint", "mint"])] } };
+  scheduler.dispatch({ type: "resolve", id: 3, request: nonFinal });
+  drain(scheduler);
+  expect(replies[1]).toEqual({ type: "resolved", id: 3, candidates: [] });
 });

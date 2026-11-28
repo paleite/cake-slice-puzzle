@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNewGame } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
 import type { GameState } from "../game/types";
+import { generateSurvivableTray } from "../game/survivable-generator";
+import { resolvePlacement } from "../game/placement";
 import { planResolution } from "../game/resolver";
 import type { ResolverCommand, ResolverReply } from "../worker/resolution-scheduler";
 
@@ -200,4 +202,65 @@ it("previews a requested placement and commits only the owned worker reply", asy
   expect(useGameStore.getState().game).toBe(restarted);
   expect(useGameStore.getState().pendingPlacement).toBeNull();
   expect(useGameStore.getState().history).toHaveLength(0);
+});
+
+it("commits a congested last-plate refill atomically and reproduces it after undo", async () => {
+  const commands: ResolverCommand[] = [];
+  const transport: { deliver?: (message: ResolverReply) => void } = {};
+  class FakeWorker extends EventTarget {
+    constructor() {
+      super();
+      transport.deliver = (message) => this.dispatchEvent(new MessageEvent("message", { data: message }));
+    }
+    postMessage(command: ResolverCommand) { commands.push(command); }
+    terminate() { /* test worker */ }
+  }
+  vi.stubGlobal("Worker", FakeWorker);
+  const { useGameStore } = await import("./game-store");
+  const game: GameState = {
+    slots: createEmptySlots().map((slot) => slot.row === 0 ? slot : {
+      ...slot, plate: { id: slot.id, slices: [
+        ...Array.from({ length: 3 }, () => ({ cakeTypeId: "chocolate" as const })),
+        ...Array.from({ length: 3 }, () => ({ cakeTypeId: "orange" as const })),
+      ] },
+    }),
+    tray: [{ id: "last", slices: [{ cakeTypeId: "mint" }, { cakeTypeId: "mint" }] }],
+    score: 0, cakesCleared: 0, status: "playing", randomSeed: 42,
+  };
+  useGameStore.setState({ game, selectedPlateId: "last" });
+  const deliver = transport.deliver;
+  if (deliver === undefined) throw new Error("Expected worker");
+  function place() {
+    useGameStore.getState().placeSelectedPlate("a0");
+    expect(useGameStore.getState().game).toBe(game);
+    expect(useGameStore.getState().pendingPlacement).not.toBeNull();
+    const command = commands.filter((item) => item.type === "resolve").at(-1);
+    if (command === undefined) throw new Error("Expected worker request");
+    const candidates = planResolution(command.request.startState, command.request.targetSlotId).candidates;
+    const refill = generateSurvivableTray(resolvePlacement(command.request.startState, command.request.targetSlotId, candidates).state).generated;
+    return { type: "resolved" as const, id: command.id, candidates, refill };
+  }
+  const first = place();
+  expect(stored.has(STORAGE_KEY)).toBe(false);
+  deliver(first);
+  const committed = useGameStore.getState().game;
+  expect(committed.tray).toEqual(first.refill.tray);
+  expect(committed.randomSeed).toBe(first.refill.seed);
+  expect(JSON.parse(stored.get(STORAGE_KEY) ?? "null")).toEqual(committed);
+  expect(useGameStore.getState().pendingPlacement).toBeNull();
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().game).toBe(game);
+  const second = place();
+  expect(second.refill).toEqual(first.refill);
+  deliver(first);
+  expect(useGameStore.getState().game).toBe(game);
+  deliver(second);
+  expect(useGameStore.getState().game).toEqual(committed);
+  useGameStore.getState().undo();
+  const third = place();
+  useGameStore.getState().restart();
+  const restarted = useGameStore.getState().game;
+  deliver(third);
+  expect(useGameStore.getState().game).toBe(restarted);
+  expect(useGameStore.getState().pendingPlacement).toBeNull();
 });

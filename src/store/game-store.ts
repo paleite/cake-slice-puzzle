@@ -1,7 +1,9 @@
 import { create } from "zustand";
+import { GAME_CONFIG } from "../game/config";
 import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
 import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
 import { createResolverClient } from "../worker/resolution-client";
+import type { GeneratedTray } from "../game/survivable-generator";
 import type { CachedPlan } from "../worker/resolution-scheduler";
 import type { GameEvent, GameState, SlotId } from "../game/types";
 import { prefersReducedMotion } from "../presentation/motion";
@@ -65,11 +67,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const request: ResolutionRequest = { startState, targetSlotId: slotId };
     set({ pendingPlacement: request });
 
-    const commit = (candidates: CachedPlan) => {
+    const commit = (candidates: CachedPlan, refill?: GeneratedTray) => {
       // A restart or replacement of the game invalidates ownership, even if
       // a reply for the previous board was already queued for delivery.
       if (get().pendingPlacement !== request || get().game !== currentStore.game) return;
-      const result = finishPlacement(startState, slotId, candidates);
+      const result = finishPlacement(startState, slotId, candidates, refill);
 
       const presentation = result.steps.length > 0 && !prefersReducedMotion()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
@@ -95,7 +97,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
     };
 
-    if (hasMatchingNeighbor(request)) resolverClient.resolve(request, commit);
+    const needsRefillSearch = startState.tray.length === 0
+      && startState.slots.filter((slot) => slot.plate === null).length <= GAME_CONFIG.traySize;
+    if (needsRefillSearch || hasMatchingNeighbor(request)) resolverClient.resolve(request, commit);
     else commit([]);
   },
 
