@@ -16,17 +16,21 @@ export function Tray() {
       <img className="tray__surface" src={traySurface} alt="" aria-hidden="true" draggable={false} />
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
-        {view.plates.map((plate) => (
-          <button
-            type="button"
-            key={plate.id}
-            className={`tray-plate${selectedPlateId === plate.id ? " tray-plate--selected" : ""}`}
-            onClick={() => selectPlate(plate.id)}
-            aria-pressed={selectedPlateId === plate.id}
-            aria-label={`Select plate with ${plate.slices.length} slices`}
-          >
-            <Plate plate={plate} compact />
-          </button>
+        {view.slots.map((plate, index) => (
+          <div className="tray-slot" key={index} aria-hidden={plate === null ? true : undefined}>
+            {plate !== null && (
+              <button
+                type="button"
+                key={plate.id}
+                className={`tray-plate${selectedPlateId === plate.id ? " tray-plate--selected" : ""}`}
+                onClick={() => selectPlate(plate.id)}
+                aria-pressed={selectedPlateId === plate.id}
+                aria-label={`Select plate with ${plate.slices.length} slices`}
+              >
+                <Plate plate={plate} compact />
+              </button>
+            )}
+          </div>
         ))}
       </div>
     </section>
