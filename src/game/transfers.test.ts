@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createEmptySlots } from "./geometry";
-import { applyMergeCandidate, enumerateMergeCandidates, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
+import { applyMergeCandidate, applyTransfer, enumerateMergeCandidates, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
 import { isCompletePlate } from "./completion";
-import type { CakeTypeId, GameState, Plate, SlotId } from "./types";
+import type { CakeTypeId, GameState, Plate, SlotId, TransferEvent } from "./types";
 
 function plate(id: string, types: CakeTypeId[]): Plate { return { id, slices: types.map((cakeTypeId) => ({ cakeTypeId })) }; }
 function state(plates: Partial<Record<SlotId, Plate>>): GameState {
@@ -15,10 +15,10 @@ describe("findMergeCandidate", () => {
     expect(getMatchingComponentSlotIds(gameState, "c2", "strawberry")).toEqual(["c2", "c3", "d2"]);
   });
 
-  it("completes a cake at a smaller pure target rather than the largest mixed target in a connected component", () => {
+  it("does not treat a remote donor as an immediate completing transfer", () => {
     const result = findMergeCandidate(state({ b0: plate("left", ["blueberry", "blueberry", "blueberry", "blueberry", "blueberry", "mint"]), b1: plate("origin", ["blueberry", "blueberry", "lemon"]), b2: plate("right", ["blueberry"])}), "b1", new Set());
-    expect(result).toMatchObject({ cakeTypeId: "blueberry", targetSlotId: "b2", completesCake: true });
-    expect(result?.transfers).toEqual([{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b2", cakeTypeId: "blueberry", sliceCount: 5 }]);
+    expect(result).toMatchObject({ cakeTypeId: "blueberry", targetSlotId: "b1", completesCake: false });
+    expect(result?.transfers).toEqual([{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "blueberry", sliceCount: 3 }]);
   });
 
   it("uses the largest open matching group when no destination can complete a cake", () => {
@@ -89,6 +89,36 @@ describe("findMergeCandidate", () => {
       .filter((candidate) => candidate.targetSlotId === "b1" && candidate.cakeTypeId === "blueberry")
       .map((candidate) => candidate.transfers.map((event) => `${event.sourceSlotId}:${event.sliceCount}`));
     expect(allocations).toEqual([["b0:2"], ["b0:1", "b2:1"], ["b2:2"]]);
+  });
+
+  it("rejects illegal individual transfers without mutating the input board", () => {
+    const gameState = state({
+      a0: plate("source", ["strawberry", "strawberry"]),
+      a1: plate("adjacent", ["strawberry"]),
+      a2: plate("remote", ["strawberry"]),
+      b0: plate("full", ["strawberry", "mint", "mint", "mint", "mint", "mint"]),
+      b1: plate("diagonal", ["strawberry"]),
+      c0: plate("different", ["mint"]),
+    });
+    const original = structuredClone(gameState);
+    const valid: TransferEvent = { type: "transfer", sourceSlotId: "a0", targetSlotId: "a1", cakeTypeId: "strawberry", sliceCount: 1 };
+    const illegal: TransferEvent[] = [
+      { ...valid, targetSlotId: "a2" },
+      { ...valid, targetSlotId: "b1" },
+      { ...valid, targetSlotId: "a0" },
+      { ...valid, targetSlotId: "b0" },
+      { ...valid, sourceSlotId: "b0", targetSlotId: "c0" },
+      { ...valid, sourceSlotId: "a2", targetSlotId: "a3" },
+      { ...valid, sourceSlotId: "b2", targetSlotId: "b1" },
+      { ...valid, sliceCount: 3 },
+      { ...valid, sliceCount: 0 },
+      { ...valid, sliceCount: -1 },
+      { ...valid, sliceCount: 1.5 },
+      { ...valid, sliceCount: Number.NaN },
+    ];
+    for (const transfer of illegal) expect(() => applyTransfer(gameState, transfer)).toThrow(RangeError);
+    expect(gameState).toEqual(original);
+    expect(applyTransfer(gameState, valid).slots.find((slot) => slot.id === "a1")?.plate?.slices).toHaveLength(2);
   });
 
   it("ignores excluded types and disconnected matching pairs", () => {
