@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNewGame } from "../game/game";
-import { loadGame, saveGame } from "./persistence";
+import { loadGame, loadHighScore, recordHighScore, saveGame } from "./persistence";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
+const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
 let stored = new Map<string, string>();
 
 function memoryStorage(onWrite?: () => void) {
@@ -41,5 +42,36 @@ describe("game persistence", () => {
       throw new Error("QuotaExceededError");
     }));
     expect(() => saveGame(createNewGame(1))).not.toThrow();
+  });
+});
+
+describe("high score persistence", () => {
+  it("starts at zero and never replaces a higher stored score", () => {
+    expect(loadHighScore()).toBe(0);
+    expect(recordHighScore(300)).toBe(300);
+    expect(recordHighScore(100)).toBe(300);
+    expect(recordHighScore(300)).toBe(300);
+    expect(loadHighScore()).toBe(300);
+    expect(recordHighScore(400)).toBe(400);
+    expect(loadHighScore()).toBe(400);
+  });
+
+  it.each(["not-json", "-100", "1.5", '"300"', "null", "{}"])(
+    "recovers from an invalid stored record: %s",
+    (raw) => {
+      stored.set(HIGH_SCORE_STORAGE_KEY, raw);
+      expect(loadHighScore()).toBe(0);
+      expect(recordHighScore(100)).toBe(100);
+      expect(loadHighScore()).toBe(100);
+    },
+  );
+
+  it("returns the earned record even when reads and writes throw", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => { throw new Error("SecurityError"); },
+      setItem: () => { throw new Error("QuotaExceededError"); },
+    });
+    expect(loadHighScore()).toBe(0);
+    expect(recordHighScore(200)).toBe(200);
   });
 });
