@@ -45,3 +45,22 @@ export function useFlightProgress(durationMs: number): number {
   }, [durationMs]);
   return progress;
 }
+
+/** A phase-keyed clock: new beats start at zero, never at the prior beat's progress. */
+export function useSectorMotionProgress(beatKey: string | undefined, durationMs: number): number {
+  const [frame, setFrame] = useState<{ beatKey: string; progress: number } | null>(null);
+  useLayoutEffect(() => {
+    if (beatKey === undefined || prefersReducedMotion()) return;
+    const started = performance.now();
+    let animationFrame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - started) / durationMs);
+      setFrame({ beatKey, progress: progress * progress * (3 - 2 * progress) });
+      if (progress < 1) animationFrame = requestAnimationFrame(tick);
+    };
+    animationFrame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animationFrame);
+  }, [beatKey, durationMs]);
+  if (beatKey === undefined || prefersReducedMotion()) return 1;
+  return frame?.beatKey === beatKey ? frame.progress : 0;
+}

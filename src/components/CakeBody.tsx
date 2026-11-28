@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { CakeTypeId } from "../game/types";
 import {
   CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, SECTOR_COUNT, createCakeGeometry,
-  groupCakeSegments, sectorBoundary, segmentInterval, visibleCutFaces, visibleOuterArcs,
+  positionedSectors, positionedSegments, sectorsTouch, visibleCutFaces, visibleOuterArcs,
   type CakeSector,
 } from "../presentation/cake-geometry";
 import type { ObjectProjection } from "../presentation/camera";
@@ -17,26 +17,26 @@ type CakeBodyProps = Readonly<{
   rotation: number;
   projection: ObjectProjection;
   lift?: number;
+  sectorOffsets?: readonly number[];
 }>;
 
 /** A fixed-camera extruded cake; the same body is used on plates and in flight. */
-export function CakeBody({ sectors, rotation, projection, lift = 0 }: CakeBodyProps) {
+export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffsets }: CakeBodyProps) {
   const { arcPath, creamWallPath, cutPath, projectCakePoint, seamPath, sectorPath, wallPath } = createCakeGeometry(projection, lift);
   const groundGeometry = createCakeGeometry(projection);
   const uid = `cake-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const segments = groupCakeSegments(sectors);
-  const flavors = [...new Set(segments.map((segment) => segment.flavor))];
-  const intervals = segments.map((segment) => ({ ...segment, ...segmentInterval(segment, rotation) }));
+  const wedges = positionedSectors(sectors, rotation, sectorOffsets);
+  const intervals = positionedSegments(wedges);
+  const flavors = [...new Set(intervals.map((segment) => segment.flavor))];
   const fill = (flavor: CakeTypeId, material: string) => `url(#${uid}-${flavor}-${material})`;
   const crumbs = `url(#${uid}-crumbs)`;
-  const cutFaces = visibleCutFaces(sectors, rotation, projection.cameraDirection);
-  const toppings = sectors.flatMap((flavor, index) => {
-    if (flavor === null) return [];
-    const point = projectCakePoint(sectorBoundary(index, rotation) + 30, 26, CAKE_HEIGHT + 1);
-    return [{ flavor, index, ...point }];
+  const cutFaces = visibleCutFaces(sectors, rotation, projection.cameraDirection, sectorOffsets);
+  const toppings = wedges.map(({ flavor, index, start }) => {
+    const point = projectCakePoint(start + 30, 26, CAKE_HEIGHT + 1);
+    return { flavor, index, ...point };
   }).sort((left, right) => right.depth - left.depth);
 
-  if (segments.length === 0) return null;
+  if (intervals.length === 0) return null;
 
   return (
     <g aria-hidden="true">
@@ -122,13 +122,15 @@ export function CakeBody({ sectors, rotation, projection, lift = 0 }: CakeBodyPr
           );
         })}
         {/* Same-flavor seams are shallow frosting grooves, not geometry or exposed walls. */}
-        {SECTOR_BOUNDARY_IDS.map((boundaryId, index) => {
-          const flavor = sectors[index];
-          if (flavor == null || sectors[(index + SECTOR_COUNT - 1) % SECTOR_COUNT] !== flavor) return null;
+        {wedges.map((wedge, position) => {
+          const { flavor, index } = wedge;
+          const previous = wedges[(position + wedges.length - 1) % wedges.length];
+          if (previous.flavor !== flavor || !sectorsTouch(previous, wedge)) return null;
+          const seamRotation = rotation + (sectorOffsets?.[index] ?? 0);
           return (
-            <g key={boundaryId} fill="none">
-              <path d={seamPath(index, rotation, CAKE_HEIGHT - .45)} stroke="#fff6e8" strokeWidth=".45" opacity=".45"/>
-              <path d={seamPath(index, rotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
+            <g key={SECTOR_BOUNDARY_IDS[index]} fill="none">
+              <path d={seamPath(index, seamRotation, CAKE_HEIGHT - .45)} stroke="#fff6e8" strokeWidth=".45" opacity=".45"/>
+              <path d={seamPath(index, seamRotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
             </g>
           );
         })}
