@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
-import { CAKE_SLICE_ASSETS } from "../presentation/cake-assets";
 import { buildHudView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { GameBoard } from "./GameBoard";
@@ -18,6 +17,7 @@ export function GameScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const score = useGameStore((state) => state.game.score);
   const highScore = useGameStore((state) => state.highScore);
+  const highScoreBeforePlacement = useGameStore((state) => state.highScoreBeforePlacement);
   const cakesCleared = useGameStore((state) => state.game.cakesCleared);
   const status = useGameStore((state) => state.game.status);
   const lastEvents = useGameStore((state) => state.lastEvents);
@@ -29,75 +29,78 @@ export function GameScreen() {
 
   const hud = buildHudView({ score, cakesCleared, status }, presentation, lastEvents);
 
+  const visibleHighScore = presentation === null
+    ? highScore
+    : Math.max(highScoreBeforePlacement, hud.score);
+  const newRecord = lastEvents.some((event) => event.type === "clear")
+    && visibleHighScore > highScoreBeforePlacement;
+
   return (
     <main className="game-shell">
       <header className="hud">
-        <div>
-          <span className="hud__eyebrow">Score</span>
-          <strong className="hud__value" key={`score-${hud.score}`}>
+        <div className="hud__scores">
+          <span className="visually-hidden">Current score</span>
+          <strong className="hud__value" key={hud.score}>
             {hud.score.toLocaleString()}
           </strong>
-          <span className="hud__eyebrow hud__record-label">High score</span>
-          <strong className="hud__record">{highScore.toLocaleString()}</strong>
+          <div className={`hud__record${newRecord ? " hud__record--new" : ""}`} key={visibleHighScore}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="hud__crown">
+              <path d="m3 6 5 4 4-6 4 6 5-4-2.5 12h-13Z" fill="currentColor" stroke="#fff5d7" strokeWidth="1.2" strokeLinejoin="round" />
+            </svg>
+            <span className="hud__record-label">Best</span>
+            <strong>{visibleHighScore.toLocaleString()}</strong>
+          </div>
         </div>
-        <div className="hud__center">
+        <div className="hud__actions">
           <button
             type="button"
-            className="hud__title hud__menu-trigger"
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <img src={CAKE_SLICE_ASSETS.strawberry} className="hud__title-icon" alt="" />
-            Cake Slice <span aria-hidden="true">⌄</span>
-          </button>
-          <button
-            type="button"
-            className="hud__undo"
+            className="hud__control"
             onClick={undo}
             disabled={!canUndo}
-            aria-label="Undo last step"
-            title={
-              presentation !== null
-                ? "Wait for the cake to finish"
-                : canUndo
-                  ? "Undo last step"
-                  : "Nothing to undo"
-            }
+            aria-label="Undo last move"
           >
-            <span className="hud__undo-icon" aria-hidden="true">↶</span>
-            <span className="hud__undo-label">Undo</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="hud__control"
+            aria-label="Settings"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.73v.5a2 2 0 0 1-1 1.73l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.73v-.5a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
           </button>
         </div>
-        <div className="hud__right">
-          <span className="hud__eyebrow">Cleared</span>
-          <strong className="hud__value">{hud.cakesCleared}</strong>
-        </div>
+        {menuOpen && (
+          <div className="game-menu" aria-label="Game settings">
+            <details>
+              <summary>How to play</summary>
+              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices.</p>
+            </details>
+            <button
+              type="button"
+              onClick={() => {
+                restart();
+                setMenuOpen(false);
+              }}
+            >
+              Restart game
+            </button>
+            <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
+          </div>
+        )}
       </header>
 
-      <div className="event-banner" aria-live="polite">{hud.message}</div>
+      <div className="visually-hidden" role="status">{hud.message}</div>
       <div className="board-frame">
         <GameBoard />
       </div>
       <Tray />
-
-      {menuOpen && (
-        <div className="game-menu" role="menu" aria-label="Game menu">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              restart();
-              setMenuOpen(false);
-            }}
-          >
-            Restart game
-          </button>
-          <button type="button" role="menuitem" onClick={() => setMenuOpen(false)}>
-            Close
-          </button>
-        </div>
-      )}
 
       {hud.phase === "complete" && (
         <div className="game-over" role="dialog" aria-modal="true" aria-label="Game over">
