@@ -4,7 +4,6 @@ import { isCompletePlate } from "./completion";
 import { createEmptySlots } from "./geometry";
 import { createNewGame, placePlate } from "./game";
 import { planResolution, resolveBoard } from "./resolver";
-import { applyMergeCandidate, enumerateMergeCandidates } from "./transfers";
 import { CAKE_TYPES, type CakeTypeId, type GameState, type Plate, type SlotId } from "./types";
 import { randomInteger } from "./random";
 
@@ -41,8 +40,58 @@ function clear(game: GameState): GameState {
     slots: game.slots.map((slot) => completed.includes(slot) ? { ...slot, plate: null } : slot) };
 }
 
-/** Deliberately unpruned reference traversal, independent of the search ranking,
- * bound and canonical-key implementation. Candidate enumeration is separately tested. */
+// Independent oracle: use coordinates, flavor counts and brute-force
+// adjacent donor allocations. No production candidate or transfer functions.
+function adjacent(left: GameState["slots"][number], right: GameState["slots"][number]): boolean {
+  return Math.abs(left.row - right.row) + Math.abs(left.column - right.column) === 1;
+}
+
+function flavorCount(slot: GameState["slots"][number], flavor: CakeTypeId): number {
+  return slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
+}
+
+function* referenceSuccessors(game: GameState, origin: SlotId): Generator<GameState> {
+  const originSlot = game.slots.find((slot) => slot.id === origin);
+  if (originSlot === undefined) return;
+  for (const flavor of CAKE_TYPES) {
+    if (flavorCount(originSlot, flavor) === 0) continue;
+    const component = [originSlot];
+    for (const member of component) {
+      for (const neighbor of game.slots) {
+        if (!component.includes(neighbor) && adjacent(member, neighbor) && flavorCount(neighbor, flavor) > 0) component.push(neighbor);
+      }
+    }
+    for (const target of component) {
+      if (target.plate === null) continue;
+      const donors = component.filter((source) => adjacent(source, target));
+      const total = Math.min(6 - target.plate.slices.length, donors.reduce((sum, source) => sum + flavorCount(source, flavor), 0));
+      if (total <= 0) continue;
+      function* allocate(index: number, quantities: number[]): Generator<GameState> {
+        if (index < donors.length) {
+          for (let quantity = 0; quantity <= flavorCount(donors[index], flavor); quantity++) {
+            yield* allocate(index + 1, [...quantities, quantity]);
+          }
+          return;
+        }
+        if (quantities.reduce((sum, quantity) => sum + quantity, 0) !== total) return;
+        yield { ...game, slots: game.slots.map((slot) => {
+          if (slot.plate === null) return slot;
+          if (slot === target) return { ...slot, plate: { ...slot.plate, slices: [...slot.plate.slices, ...Array.from({ length: total }, () => ({ cakeTypeId: flavor }))] } };
+          let remaining = quantities[donors.indexOf(slot)] ?? 0;
+          const slices = slot.plate.slices.filter((slice) => {
+            if (remaining > 0 && slice.cakeTypeId === flavor) { remaining--; return false; }
+            return true;
+          });
+          return { ...slot, plate: slices.length === 0 ? null : { ...slot.plate, slices } };
+        }) };
+      }
+      yield* allocate(0, []);
+    }
+  }
+}
+
+/** Unpruned reference traversal, independent of production legality,
+ * candidate enumeration, state transitions, ranking and bounds. */
 function referenceSearch(initial: GameState, origin: SlotId) {
   const root = clear(initial);
   const pending = [{ game: root, depth: 0 }];
@@ -56,8 +105,8 @@ function referenceSearch(initial: GameState, origin: SlotId) {
       best = score;
       bestDepth = depth;
     }
-    for (const candidate of enumerateMergeCandidates(game, origin)) {
-      const next = clear(applyMergeCandidate(game, candidate));
+    for (const successor of referenceSuccessors(game, origin)) {
+      const next = clear(successor);
       const nextKey = key(next);
       if (visited.has(nextKey)) continue;
       visited.add(nextKey);
@@ -125,6 +174,19 @@ describe("optimal resolution search", () => {
         let before = result.startState;
         const visited = new Set([key(before)]);
         for (const step of result.steps) {
+          const transferred = new Map<SlotId, number>();
+          for (const event of step.events) {
+            if (event.type !== "transfer") continue;
+            const source = before.slots.find((slot) => slot.id === event.sourceSlotId);
+            const target = before.slots.find((slot) => slot.id === event.targetSlotId);
+            if (source === undefined || target === undefined || target.plate === null) throw new Error("Missing transfer endpoint");
+            expect(adjacent(source, target)).toBe(true);
+            expect(flavorCount(source, event.cakeTypeId)).toBeGreaterThanOrEqual(event.sliceCount);
+            expect(flavorCount(target, event.cakeTypeId)).toBeGreaterThan(0);
+            const received = (transferred.get(target.id) ?? 0) + event.sliceCount;
+            transferred.set(target.id, received);
+            expect(target.plate.slices.length + received).toBeLessThanOrEqual(6);
+          }
           for (const flavor of CAKE_TYPES) {
             const count = (value: GameState) => value.slots.reduce((total, slot) =>
               total + (slot.plate?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0), 0);
@@ -146,8 +208,8 @@ describe("optimal resolution search", () => {
   }, 60_000);
 
   it("certifies the optimum on a dense matching board without exploring every donor combination", () => {
-    const connected = ["a0", "a1", "a2", "b0", "b1", "b2"] as const;
-    const initial = state(Object.fromEntries(connected.map((id) => [id, plate(id, ["orange"])])));
+    const connected = ["a1", "b0", "b1", "b2", "c1"] as const;
+    const initial = state(Object.fromEntries(connected.map((id) => [id, plate(id, id === "b1" ? ["orange", "orange"] : ["orange"])])));
     const plan = planResolution(initial, "b1");
     const result = resolveBoard(initial, "b1");
     expect(result.state.cakesCleared).toBe(1);

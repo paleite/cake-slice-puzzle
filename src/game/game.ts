@@ -43,8 +43,8 @@ export function preparePlacement(state: GameState, plateId: string, targetSlotId
   };
 }
 
-export function finishPlacement(placedState: GameState, candidates: readonly MergeCandidate[]): PlacementResult {
-  const resolved = replayResolution(placedState, candidates);
+export function finishPlacement(placedState: GameState, targetSlotId: SlotId, candidates: readonly MergeCandidate[]): PlacementResult {
+  const resolved = replayResolution(placedState, targetSlotId, candidates);
   let nextState = resolved.state;
 
   if (nextState.tray.length === 0) {
@@ -61,5 +61,5 @@ export function finishPlacement(placedState: GameState, candidates: readonly Mer
 export function placePlate(state: GameState, plateId: string, targetSlotId: SlotId): PlacementResult {
   const placedState = preparePlacement(state, plateId, targetSlotId);
   if (placedState === null) return { state, events: [], steps: [], startState: state };
-  return finishPlacement(placedState, planResolution(placedState, targetSlotId).candidates);
+  return finishPlacement(placedState, targetSlotId, planResolution(placedState, targetSlotId).candidates);
 }

@@ -69,7 +69,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       // A restart or replacement of the game invalidates ownership, even if
       // a reply for the previous board was already queued for delivery.
       if (get().pendingPlacement !== request || get().game !== currentStore.game) return;
-      const result = finishPlacement(startState, candidates);
+      const result = finishPlacement(startState, slotId, candidates);
 
       const presentation = result.steps.length > 0 && !prefersReducedMotion()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
