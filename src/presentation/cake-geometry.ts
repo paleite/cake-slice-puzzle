@@ -1,12 +1,14 @@
 import type { CakeTypeId, Slice } from "../game/types";
 import { normalizeAngle } from "./plate-geometry";
+import type { ObjectProjection, WorldPosition } from "./camera";
 
 export const SECTOR_COUNT = 6;
 export const SECTOR_DEGREES = 60;
 export const CAKE_RADIUS = 38;
-export const CAKE_HEIGHT = 14;
-export const CAKE_CENTER = { x: 50, y: 54 } as const;
-export const CAKE_Y_SCALE = 0.62;
+export const CAKE_HEIGHT = 18;
+export const CREAM_BOTTOM = 6.4;
+export const CREAM_TOP = 11.6;
+export const FROSTING_BOTTOM = 14.8;
 const FIRST_BOUNDARY = -120;
 
 export type CakeSector = CakeTypeId | null;
@@ -48,59 +50,35 @@ export function segmentInterval(segment: CakeSegment, rotation: number): Angular
   return { start, end: start + segment.count * SECTOR_DEGREES };
 }
 
-/** The camera faces positive Y. Only the front semicircle is visible. */
-export function visibleOuterArcs({ start, end }: AngularInterval): AngularInterval[] {
+/** A cylinder's visible arc ends at the two tangent rays from the camera. */
+export function visibleOuterArcs({ start, end }: AngularInterval, cameraDirection: WorldPosition, radius = CAKE_RADIUS): AngularInterval[] {
+  const distance = Math.hypot(cameraDirection.x, cameraDirection.y);
+  if (distance <= radius) throw new RangeError("Camera must be outside the cake cylinder");
+  const facing = Math.atan2(cameraDirection.y, cameraDirection.x) * 180 / Math.PI;
+  const half = Math.acos(radius / distance) * 180 / Math.PI;
   const result: AngularInterval[] = [];
-  for (let turn = Math.floor(start / 360); turn <= Math.floor(end / 360); turn += 1) {
-    const arcStart = Math.max(start, turn * 360);
-    const arcEnd = Math.min(end, turn * 360 + 180);
+  for (let turn = Math.floor((start - facing - half) / 360); turn <= Math.ceil((end - facing + half) / 360); turn += 1) {
+    const arcStart = Math.max(start, facing - half + turn * 360);
+    const arcEnd = Math.min(end, facing + half + turn * 360);
     if (arcEnd - arcStart > 1e-7) result.push({ start: arcStart, end: arcEnd });
   }
   return result;
 }
 
-/** Only cake-to-empty transitions expose a cut face, never flavor-to-flavor transitions. */
-export function visibleCutFaces(sectors: readonly CakeSector[], rotation: number): CutFace[] {
+/** Radial walls face the camera only at cake-to-empty transitions. */
+export function visibleCutFaces(sectors: readonly CakeSector[], rotation: number, cameraDirection: WorldPosition): CutFace[] {
   const faces: CutFace[] = [];
   for (let index = 0; index < SECTOR_COUNT; index += 1) {
     const before = sectors[(index + SECTOR_COUNT - 1) % SECTOR_COUNT];
     const after = sectors[index];
     const angle = sectorBoundary(index, rotation);
-    const cosine = Math.cos(angle * Math.PI / 180);
-    if (before == null && after != null && cosine < -1e-7) faces.push({ angle, flavor: after });
-    if (before != null && after == null && cosine > 1e-7) faces.push({ angle, flavor: before });
+    const radians = angle * Math.PI / 180;
+    const outward = Math.sin(radians) * cameraDirection.x - Math.cos(radians) * cameraDirection.y;
+    if (before == null && after != null && outward > 1e-7) faces.push({ angle, flavor: after });
+    if (before != null && after == null && outward < -1e-7) faces.push({ angle, flavor: before });
   }
-  return faces.sort((left, right) => Math.sin(left.angle * Math.PI / 180) - Math.sin(right.angle * Math.PI / 180));
-}
-
-export function projectCakePoint(angle: number, radius = CAKE_RADIUS, height = 0) {
-  const radians = normalizeAngle(angle) * Math.PI / 180;
-  return {
-    x: CAKE_CENTER.x + radius * Math.cos(radians),
-    y: CAKE_CENTER.y + radius * Math.sin(radians) * CAKE_Y_SCALE - height,
-  };
-}
-
-function coordinates(point: { x: number; y: number }): string {
-  return `${point.x.toFixed(4)} ${point.y.toFixed(4)}`;
-}
-
-export function arcPath(start: number, end: number, radius = CAKE_RADIUS, height = CAKE_HEIGHT): string {
-  return `M${coordinates(projectCakePoint(start, radius, height))} A${radius} ${radius * CAKE_Y_SCALE} 0 ${end - start > 180 ? 1 : 0} 1 ${coordinates(projectCakePoint(end, radius, height))}`;
-}
-
-export function sectorPath({ start, end }: AngularInterval, height = CAKE_HEIGHT, radius = CAKE_RADIUS): string {
-  if (end - start >= 360 - 1e-7) {
-    // Two half-arcs are required for an SVG full circle.
-    const left = coordinates(projectCakePoint(180, radius, height));
-    const right = coordinates(projectCakePoint(0, radius, height));
-    return `M${left} A${radius} ${radius * CAKE_Y_SCALE} 0 0 1 ${right} A${radius} ${radius * CAKE_Y_SCALE} 0 0 1 ${left} Z`;
-  }
-  return `M${coordinates(projectCakePoint(start, 0, height))} L${arcPath(start, end, radius, height).slice(1)} Z`;
-}
-
-export function wallPath({ start, end }: AngularInterval, lower: number, upper: number): string {
-  return `${arcPath(start, end, CAKE_RADIUS, upper)} L${coordinates(projectCakePoint(end, CAKE_RADIUS, lower))} A${CAKE_RADIUS} ${CAKE_RADIUS * CAKE_Y_SCALE} 0 0 0 ${coordinates(projectCakePoint(start, CAKE_RADIUS, lower))} Z`;
+  const towardsCamera = (angle: number) => Math.cos(angle * Math.PI / 180) * cameraDirection.x + Math.sin(angle * Math.PI / 180) * cameraDirection.y;
+  return faces.sort((left, right) => towardsCamera(left.angle) - towardsCamera(right.angle));
 }
 
 /** Small deterministic deviations in material boundaries, not the gameplay silhouette. */
@@ -109,20 +87,60 @@ export function materialHeight(angle: number, rotation: number, nominal: number)
   return nominal + 0.32 * Math.sin(radians * 5) + 0.18 * Math.cos(radians * 9);
 }
 
-export function creamWallPath({ start, end }: AngularInterval, rotation: number): string {
-  const count = Math.max(1, Math.ceil((end - start) / 5));
-  const angles = Array.from({ length: count + 1 }, (_, index) => start + (end - start) * index / count);
-  const edge = (angle: number, nominal: number) =>
-    coordinates(projectCakePoint(angle, CAKE_RADIUS, materialHeight(angle, rotation, nominal)));
-  return `M${angles.map((angle) => edge(angle, 9)).join(" L")} L${angles.slice().reverse().map((angle) => edge(angle, 5)).join(" L")} Z`;
+function coordinates(point: { x: number; y: number }): string {
+  return `${point.x.toFixed(4)} ${point.y.toFixed(4)}`;
 }
 
-export function cutPath(angle: number, lower: number, upper: number, rotation?: number): string {
-  const heightAtEdge = (height: number) => rotation === undefined ? height : materialHeight(angle, rotation, height);
-  return `M${coordinates(projectCakePoint(angle, 0, upper))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS, heightAtEdge(upper)))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS, heightAtEdge(lower)))} L${coordinates(projectCakePoint(angle, 0, lower))} Z`;
+/** Sample circular world arcs at a maximum 4° step before projecting them.
+ * The sampled vertices use the exact pinhole projection; SVG joins them with chords.
+ */
+function sampleAngles(start: number, end: number): number[] {
+  const count = Math.max(1, Math.ceil((end - start) / 4));
+  return Array.from({ length: count + 1 }, (_, index) => start + (end - start) * index / count);
 }
 
-export function seamPath(index: number, rotation: number, height = CAKE_HEIGHT): string {
-  const angle = sectorBoundary(index, rotation);
-  return `M${coordinates(projectCakePoint(angle, 0, height))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS - 0.5, height))}`;
+/** All geometry is generated in one object's local screen coordinates, translated
+ * from the shared world camera. Lift is a real world Z offset, never a 2D transform.
+ */
+export function createCakeGeometry(projection: ObjectProjection, lift = 0) {
+  function projectCakePoint(angle: number, radius = CAKE_RADIUS, height = 0) {
+    const radians = normalizeAngle(angle) * Math.PI / 180;
+    return projection.project(radius * Math.cos(radians), radius * Math.sin(radians), height + lift);
+  }
+
+  function arcPoints(start: number, end: number, radius: number, height: number): string[] {
+    return sampleAngles(start, end).map((angle) => coordinates(projectCakePoint(angle, radius, height)));
+  }
+
+  function arcPath(start: number, end: number, radius = CAKE_RADIUS, height = CAKE_HEIGHT): string {
+    return `M${arcPoints(start, end, radius, height).join(" L")}`;
+  }
+
+  function sectorPath({ start, end }: AngularInterval, height = CAKE_HEIGHT, radius = CAKE_RADIUS): string {
+    if (end - start >= 360 - 1e-7) return `${arcPath(0, 360, radius, height)} Z`;
+    return `M${coordinates(projectCakePoint(start, 0, height))} L${arcPoints(start, end, radius, height).join(" L")} Z`;
+  }
+
+  function wallPath({ start, end }: AngularInterval, lower: number, upper: number, radius = CAKE_RADIUS): string {
+    return `M${arcPoints(start, end, radius, upper).join(" L")} L${arcPoints(start, end, radius, lower).reverse().join(" L")} Z`;
+  }
+
+  function creamWallPath({ start, end }: AngularInterval, rotation: number): string {
+    const angles = sampleAngles(start, end);
+    const edge = (angle: number, nominal: number) =>
+      coordinates(projectCakePoint(angle, CAKE_RADIUS, materialHeight(angle, rotation, nominal)));
+    return `M${angles.map((angle) => edge(angle, CREAM_TOP)).join(" L")} L${angles.slice().reverse().map((angle) => edge(angle, CREAM_BOTTOM)).join(" L")} Z`;
+  }
+
+  function cutPath(angle: number, lower: number, upper: number, rotation?: number): string {
+    const heightAtEdge = (height: number) => rotation === undefined ? height : materialHeight(angle, rotation, height);
+    return `M${coordinates(projectCakePoint(angle, 0, upper))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS, heightAtEdge(upper)))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS, heightAtEdge(lower)))} L${coordinates(projectCakePoint(angle, 0, lower))} Z`;
+  }
+
+  function seamPath(index: number, rotation: number, height = CAKE_HEIGHT): string {
+    const angle = sectorBoundary(index, rotation);
+    return `M${coordinates(projectCakePoint(angle, 0, height))} L${coordinates(projectCakePoint(angle, CAKE_RADIUS - 0.5, height))}`;
+  }
+
+  return { projectCakePoint, arcPath, sectorPath, wallPath, creamWallPath, cutPath, seamPath };
 }
