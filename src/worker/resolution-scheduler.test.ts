@@ -153,15 +153,18 @@ describe("speculative tray refill", () => {
     expect(scheduler.stats.completedRefills).toBe(5);
   });
 
-  it("resumes a partially validated speculative refill and delivers exactly the cold result", () => {
+  it("promotes an in-progress speculative refill and delivers exactly the cold result", () => {
     const game = fixture();
     game.tray = [plate("last", ["mint", "mint"])];
+    game.slots = game.slots.map((slot) => ["a0", "a1", "a2", "a3"].includes(slot.id) ? slot
+      : { ...slot, plate: plate(slot.id, ["chocolate", "chocolate", "chocolate", "orange", "orange", "orange"]) });
     const actual = request(game, "last", "a0");
     const replies: ResolverReply[] = [];
     const scheduler = new ResolutionScheduler((reply) => replies.push(reply));
-    scheduler.dispatch({ type: "resolve", id: 1, request: actual });
-    scheduler.runSlice(1);
-    scheduler.dispatch({ type: "cancel" });
+    scheduler.dispatch({ type: "schedule", game, selectedPlateId: "last" });
+    scheduler.runSlice(3);
+    expect(scheduler.stats.completedPlans).toBe(1);
+    expect(scheduler.stats.completedRefills).toBe(0);
     expect(replies).toEqual([]);
     scheduler.dispatch({ type: "resolve", id: 2, request: actual });
     drain(scheduler);
@@ -169,4 +172,27 @@ describe("speculative tray refill", () => {
     expect(replies[0].id).toBe(2);
     expect(finishPlacement(actual.startState, actual.targetSlotId, replies[0].candidates, replies[0].refill)).toEqual(placePlate(game, "last", "a0"));
   });
+});
+
+it("does not refill a game-ending last placement or leak an interrupted refill to another request", () => {
+  const game = fixture();
+  game.tray = [plate("last", ["mint", "mint"])];
+  game.slots = game.slots.map((slot) => slot.id === "a0" ? slot
+    : { ...slot, plate: plate(slot.id, ["chocolate", "chocolate", "chocolate", "orange", "orange", "orange"]) });
+  const actual = request(game, "last", "a0");
+  const replies: ResolverReply[] = [];
+  const scheduler = new ResolutionScheduler((reply) => replies.push(reply));
+  scheduler.dispatch({ type: "resolve", id: 1, request: actual });
+  drain(scheduler);
+  expect(replies).toEqual([{ type: "resolved", id: 1, candidates: [] }]);
+  expect(finishPlacement(actual.startState, actual.targetSlotId, []).state.status).toBe("game-over");
+  const open = fixture();
+  open.tray = [plate("last", ["mint", "mint"])];
+  const final = request(open, "last", "a0");
+  scheduler.dispatch({ type: "resolve", id: 2, request: final });
+  scheduler.runSlice(2);
+  const nonFinal = { ...final, startState: { ...final.startState, tray: [plate("remaining", ["mint", "mint"])] } };
+  scheduler.dispatch({ type: "resolve", id: 3, request: nonFinal });
+  drain(scheduler);
+  expect(replies[1]).toEqual({ type: "resolved", id: 3, candidates: [] });
 });
