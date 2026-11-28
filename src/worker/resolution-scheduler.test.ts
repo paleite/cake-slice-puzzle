@@ -139,11 +139,14 @@ describe("speculative tray refill", () => {
     scheduler.dispatch({ type: "schedule", game, selectedPlateId: "last" });
     drain(scheduler);
     expect(scheduler.stats.completedRefills).toBe(4);
+    expect(scheduler.stats.refillSearches).toBe(4);
     const count = search.mock.calls.length;
     scheduler.dispatch({ type: "resolve", id: 1, request: actual });
     drain(scheduler);
     const state = resolvePlacement(actual.startState, actual.targetSlotId, []).state;
     expect(replies[0]).toEqual({ type: "resolved", id: 1, candidates: [], refill: generateSurvivableTray(state).generated });
+    expect(scheduler.stats.refillCacheHits).toBe(1);
+    expect(scheduler.stats.refillSearches).toBe(4);
     expect(search).toHaveBeenCalledTimes(count);
     const changed = { ...actual, startState: { ...actual.startState, randomSeed: 77, cakesCleared: 35 } };
     scheduler.dispatch({ type: "resolve", id: 2, request: changed });
@@ -151,6 +154,7 @@ describe("speculative tray refill", () => {
     expect(replies[1].refill).toEqual(generateSurvivableTray(resolvePlacement(changed.startState, changed.targetSlotId, []).state).generated);
     expect(search).toHaveBeenCalledTimes(count);
     expect(scheduler.stats.completedRefills).toBe(5);
+    expect(scheduler.stats.refillSearches).toBe(5);
   });
 
   it("promotes an in-progress speculative refill and delivers exactly the cold result", () => {
@@ -165,11 +169,13 @@ describe("speculative tray refill", () => {
     scheduler.runSlice(3);
     expect(scheduler.stats.completedPlans).toBe(1);
     expect(scheduler.stats.completedRefills).toBe(0);
+    expect(scheduler.stats.refillSearches).toBe(1);
     expect(replies).toEqual([]);
     scheduler.dispatch({ type: "resolve", id: 2, request: actual });
     drain(scheduler);
     expect(replies).toHaveLength(1);
     expect(replies[0].id).toBe(2);
+    expect(scheduler.stats.refillSearches).toBe(1);
     expect(finishPlacement(actual.startState, actual.targetSlotId, replies[0].candidates, replies[0].refill)).toEqual(placePlate(game, "last", "a0"));
   });
 });

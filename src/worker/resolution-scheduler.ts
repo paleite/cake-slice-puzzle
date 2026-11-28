@@ -47,6 +47,8 @@ export class ResolutionScheduler {
   private completedWeight = 0;
   private readonly refills = new Map<string, GeneratedTray | null>();
   private refillCheckpoint: RefillCheckpoint | null = null;
+  private refillSearches = 0;
+  private refillCacheHits = 0;
   private speculative: ScheduledRequest[] = [];
   private finishedSpeculation = new Set<string>();
   private urgent: ({ id: number } & ScheduledRequest) | null = null;
@@ -148,11 +150,13 @@ export class ResolutionScheduler {
     const key = refillKey(scheduled.request);
     const cached = this.refills.get(key);
     if (cached !== undefined) {
+      this.refillCacheHits++;
       this.refills.delete(key);
       this.refills.set(key, cached);
       this.finish(scheduled.key, candidates, cached);
       return;
     }
+    this.refillSearches++;
     this.refillCheckpoint = { key, candidates, search: searchRefill(scheduled.request, candidates) };
   }
 
@@ -223,6 +227,8 @@ export class ResolutionScheduler {
       completedPlans: this.completed.size,
       completedWeight: this.completedWeight,
       completedRefills: this.refills.size,
+      refillSearches: this.refillSearches,
+      refillCacheHits: this.refillCacheHits,
       suspendedSearches: suspended.length,
       suspendedStates: suspended.reduce((sum, [, checkpoint]) => sum + checkpoint.visited, 0),
     };

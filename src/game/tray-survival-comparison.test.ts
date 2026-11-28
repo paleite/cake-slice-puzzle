@@ -92,8 +92,8 @@ function survives(game: GameState, strategy: "random" | "greedy" | "planning", s
 }
 
 it("compares production refill against unfiltered generation on paired seeds and congested boards", () => {
-  const baseline = [];
-  const filtered = [];
+  const baseline: ReturnType<typeof run>[] = [];
+  const filtered: ReturnType<typeof run>[] = [];
   for (let seed = 1; seed <= 30; seed++) {
     baseline.push(run(seed, false));
     filtered.push(run(seed, true));
