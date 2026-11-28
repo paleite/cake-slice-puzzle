@@ -1,3 +1,5 @@
+import { diagnosticParameters } from "./diagnostic-modes";
+
 export type GraphicsMode = "enhanced" | "compatible";
 
 export type Diagnostics = Readonly<{
@@ -8,11 +10,18 @@ export type Diagnostics = Readonly<{
   noGradients: boolean;
   renderer: "shared" | "split" | "pixi";
   noBoard: boolean;
+  noBackground: boolean;
+  noTray: boolean;
+  noHud: boolean;
+  noViewportSync: boolean;
+  noServiceWorker: boolean;
+  minimal: boolean;
+  pixelRatio: 1 | null;
 }>;
 
 /** URL overrides are per page load, never written to the saved game or storage. */
 export function readDiagnostics(search: string, supportsFilters: boolean): Diagnostics {
-  const parameters = new URLSearchParams(search);
+  const parameters = diagnosticParameters(search);
   const requestedGraphics = parameters.get("graphics");
   const requestedRenderer = parameters.get("renderer");
   const graphics = requestedGraphics === "compatible" || requestedGraphics === "enhanced"
@@ -26,6 +35,13 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
     noGradients: parameters.get("noGradients") === "1",
     renderer: requestedRenderer === "split" || requestedRenderer === "pixi" ? requestedRenderer : "shared",
     noBoard: parameters.get("noBoard") === "1",
+    noBackground: parameters.get("noBackground") === "1",
+    noTray: parameters.get("noTray") === "1",
+    noHud: parameters.get("noHud") === "1",
+    noViewportSync: parameters.get("noViewportSync") === "1",
+    noServiceWorker: parameters.get("noServiceWorker") === "1",
+    minimal: parameters.get("minimal") === "1",
+    pixelRatio: parameters.get("pixelRatio") === "1" ? 1 : null,
   };
 }
 

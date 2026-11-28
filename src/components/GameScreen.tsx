@@ -40,7 +40,7 @@ export function GameScreen() {
 
   return (
     <main className="game-shell">
-      <header className="hud">
+      {diagnostics.noHud ? <div className="diagnostic-hud-placeholder" aria-hidden="true"/> : <header className="hud">
         <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
         <div className="hud__actions">
           <button
@@ -82,10 +82,11 @@ export function GameScreen() {
             >
               Restart game
             </button>
+            <a href="?diagnostic=0">Rendering diagnostics</a>
             <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
           </div>
         )}
-      </header>
+      </header>}
 
       <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
       <div className="board-frame">
@@ -101,9 +102,9 @@ export function GameScreen() {
           </div>
         )}
       </div>
-      <Tray />
+      {diagnostics.noTray ? <div className="diagnostic-tray-placeholder" aria-hidden="true"/> : <Tray />}
 
-      {hud.phase === "complete" && (
+      {!diagnostics.noHud && !diagnostics.noTray && hud.phase === "complete" && (
         <div className="game-over" role="dialog" aria-modal="true" aria-label="Game over">
           <div className="game-over__card">
             <div className="game-over__cake" aria-hidden="true"><Plate plate={HERO_PLATE} /></div>

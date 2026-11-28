@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Application } from "pixi.js";
+import { diagnostics } from "../lib/diagnostics";
 import { BOARD_VIEWBOX } from "../presentation/camera";
 import type { BoardView } from "../presentation/board-view";
 import type { Presentation } from "../presentation/model";
@@ -43,7 +44,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
           preference: "webgl",
           antialias: true,
           autoDensity: true,
-          resolution: Math.min(window.devicePixelRatio || 1, 2),
+          resolution: diagnostics.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2),
           backgroundAlpha: 0,
           width: Math.max(1, host.clientWidth),
           height: Math.max(1, host.clientHeight),
