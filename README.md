@@ -5,16 +5,27 @@ Greenfield PWA prototype for a deterministic cake-slice plate-merging puzzle.
 ## Run
 
 ```bash
-pnpm install
-pnpm dev
+npm ci
+npm run dev
 ```
 
 ## Production build
 
 ```bash
-pnpm build
-pnpm preview
+npm test
+npm run build
+npm run preview
 ```
+
+## CI and deployment
+
+The committed `package-lock.json` is the dependency source of truth. Use Node.js 24 and `npm ci` for reproducible installs.
+
+The [CI and GitHub Pages workflow](.github/workflows/pages.yml) runs tests and the production build for pull requests targeting `main` and pushes to `main`. Only successful builds from `main` are published. The workflow uploads `dist/` as a Pages artifact and deploys it to the `github-pages` environment; there is no need to commit build output to `gh-pages`.
+
+One-time migration: in **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source. If the existing `github-pages` environment restricts deployment to `gh-pages`, allow `main` instead. Leave the old `gh-pages` branch intact until the first successful artifact deployment.
+
+To retry after configuration or a transient failure, open **Actions → CI and GitHub Pages → Run workflow**, choose `main`, and run it. The live site is [Cake Slice Puzzle](https://paleite.github.io/cake-slice-puzzle/).
 
 ## Layers
 
