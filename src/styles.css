@@ -612,3 +612,10 @@ button:focus-visible {
   .activation-wave { display: none; }
 }
 :root[data-motion="off"] .activation-wave { display: none; }
+
+/* Diagnostic overrides only; normal layout and artwork remain unchanged. */
+:root[data-background="off"], :root[data-background="off"] body { background: #fce4dc; }
+:root[data-background="off"] .game-shell::before { content: none; background-image: none; }
+:root[data-viewport="css"] .game-shell { height: 100dvh; max-height: 100dvh; }
+.diagnostic-hud-placeholder { min-height: 64px; }
+.diagnostic-tray-placeholder { min-height: 100px; }

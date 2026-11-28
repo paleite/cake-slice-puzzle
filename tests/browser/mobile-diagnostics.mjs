@@ -229,6 +229,75 @@ try {
       await context.close();
     }
   }
+
+  // Use the same browser context and actual Next links: every mode is a full
+  // document navigation, with the same saved game and high score.
+  const cycleContext = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, serviceWorkers: "block", reducedMotion: "no-preference",
+  });
+  try {
+    const page = await cycleContext.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(game => {
+      if (!sessionStorage.getItem("cycler-seeded")) {
+        localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game));
+        localStorage.setItem("cake-slice-puzzle:high-score:v1", "22600");
+        sessionStorage.setItem("cycler-seeded", "1");
+      }
+      const NativeWorker = window.Worker;
+      window.diagnosticWorkerStarts = 0;
+      window.Worker = class extends NativeWorker {
+        constructor(...args) { super(...args); window.diagnosticWorkerStarts++; }
+      };
+    }, fixture);
+    await page.goto(url + "?diagnostic=0");
+    const panel = page.locator("#diagnostic-cycler");
+    for (let mode = 0; mode < 12; mode++) {
+      await panel.waitFor({ state: "visible" });
+      assert.match(await panel.innerText(), new RegExp("^" + (mode + 1) + "/12"));
+      assert.equal(await page.locator("#root #diagnostic-cycler").count(), 0);
+      if (mode === 0) {
+        await page.getByText("Plain HTML test.", { exact: false }).waitFor();
+        assert.equal(await page.locator(".game-shell, svg, canvas, .tray").count(), 0);
+        assert.equal(await page.evaluate(() => window.diagnosticWorkerStarts), 0);
+        assert.equal(await page.evaluate(() => document.styleSheets.length), 0);
+      } else {
+        await page.locator(".game-shell").waitFor({ state: "visible" });
+        assert.equal(await page.locator(".tray").count(), [4, 11].includes(mode) ? 0 : 1);
+        assert.equal(await page.locator(".hud").count(), [5, 11].includes(mode) ? 0 : 1);
+        assert.equal(await page.locator(".board-slot").count(), [6, 11].includes(mode) ? 0 : 20);
+        if ([2, 10, 11].includes(mode)) {
+          assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
+          assert.equal(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
+        }
+        if ([3, 10, 11].includes(mode)) {
+          assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-height")), "");
+        }
+        if ([8, 9, 10].includes(mode)) {
+          await page.locator(".board-pixi[data-state=ready] canvas").waitFor({ state: "visible" });
+          await page.locator(".board[aria-busy=false]").waitFor({ state: "visible" });
+          const ratio = await page.locator(".board canvas").evaluate(canvas => canvas.width / canvas.getBoundingClientRect().width);
+          assert.ok(Math.abs(ratio - (mode === 8 ? 2 : 1)) < .02);
+        }
+        if (mode === 11) assert.equal(await page.locator("svg, canvas").count(), 0);
+      }
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:high-score:v1"))), 22600);
+      await panel.getByRole("link", { name: "Next", exact: true }).click();
+      await page.waitForURL("**/?diagnostic=" + ((mode + 1) % 12));
+    }
+    await panel.getByRole("link", { name: "Previous", exact: true }).click();
+    await page.waitForURL("**/?diagnostic=11");
+    await panel.getByRole("link", { name: "Exit", exact: true }).click();
+    await page.locator(".game-shell").waitFor();
+    assert.equal(await panel.count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("Diagnostic cycler: all 12 modes, navigation and persisted state verified");
+  } finally {
+    await cycleContext.close();
+  }
 } finally {
   await browser.close();
 }

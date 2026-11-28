@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDiagnostics } from "./diagnostics";
 
-const defaults = { graphics: "enhanced", noMotion: false, speculationEnabled: true, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false };
+const defaults = { graphics: "enhanced", noMotion: false, speculationEnabled: true, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
 
 describe("diagnostic URL flags", () => {
   it("uses filter capability detection only when no graphics override is provided", () => {
@@ -31,4 +31,19 @@ describe("diagnostic URL flags", () => {
     expect(readDiagnostics("?renderer=split&graphics=compatible", true)).toEqual({ ...defaults, renderer: "split", graphics: "compatible" });
     expect(readDiagnostics("?renderer=other&noBoard=0", true)).toEqual(defaults);
   });
+});
+
+it("applies cycler presets without leaking options between modes", () => {
+  expect(readDiagnostics("?diagnostic=0", true)).toEqual({ ...defaults, minimal: true });
+  expect(readDiagnostics("?diagnostic=1", true)).toEqual(defaults);
+  expect(readDiagnostics("?diagnostic=2", true)).toEqual({ ...defaults, noBackground: true });
+  expect(readDiagnostics("?diagnostic=3", true)).toEqual({ ...defaults, noViewportSync: true });
+  expect(readDiagnostics("?diagnostic=4", true)).toEqual({ ...defaults, noTray: true });
+  expect(readDiagnostics("?diagnostic=5", true)).toEqual({ ...defaults, noHud: true });
+  expect(readDiagnostics("?diagnostic=6", true)).toEqual({ ...defaults, noBoard: true });
+  expect(readDiagnostics("?diagnostic=7", true)).toEqual({ ...defaults, noServiceWorker: true });
+  expect(readDiagnostics("?diagnostic=8", true)).toEqual({ ...defaults, renderer: "pixi" });
+  expect(readDiagnostics("?diagnostic=9", true)).toEqual({ ...defaults, renderer: "pixi", pixelRatio: 1 });
+  expect(readDiagnostics("?diagnostic=99", true)).toEqual(defaults);
+  expect(readDiagnostics("?diagnostic=2&noBackground=0", true)).toEqual(defaults);
 });
