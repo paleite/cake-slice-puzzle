@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { enhancedGraphics } from "../lib/diagnostics";
+import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import type { CakeTypeId } from "../game/types";
 import {
   CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, SECTOR_COUNT, createCakeGeometry,
@@ -29,7 +29,9 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
   const wedges = positionedSectors(sectors, rotation, sectorOffsets);
   const intervals = positionedSegments(wedges);
   const flavors = [...new Set(intervals.map((segment) => segment.flavor))];
-  const fill = (flavor: CakeTypeId, material: string) => `url(#${uid}-${flavor}-${material})`;
+  const fill = (flavor: CakeTypeId, material: "top" | "sponge" | "cream") => diagnostics.noGradients
+    ? CAKE_MATERIALS[flavor][material === "top" ? "frosting" : material === "sponge" ? "spongeLight" : "cream"]
+    : `url(#${uid}-${flavor}-${material})`;
   const crumbs = `url(#${uid}-crumbs)`;
   const cutFaces = visibleCutFaces(sectors, rotation, projection.cameraDirection, sectorOffsets);
   const toppings = wedges.map(({ flavor, index, start }) => {
@@ -47,12 +49,12 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
             <feGaussianBlur stdDeviation={1.5 + lift * .12}/>
           </filter>
         )}
-        <radialGradient id={`${uid}-topping-shadow`}>
+        {!diagnostics.noGradients && <radialGradient id={`${uid}-topping-shadow`}>
           <stop stopColor="#784139" stopOpacity=".32"/>
           <stop offset=".55" stopColor="#784139" stopOpacity=".2"/>
           <stop offset="1" stopColor="#784139" stopOpacity="0"/>
-        </radialGradient>
-        <pattern id={`${uid}-crumbs`} width="9.3" height="7.1" patternUnits="userSpaceOnUse">
+        </radialGradient>}
+        {!diagnostics.noPatterns && <pattern id={`${uid}-crumbs`} width="9.3" height="7.1" patternUnits="userSpaceOnUse">
           <g fill="#77452f" opacity=".18">
             <ellipse cx="1.4" cy="2.1" rx=".45" ry=".31"/>
             <ellipse cx="6.3" cy="1.2" rx=".27" ry=".42"/>
@@ -60,8 +62,8 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
             <ellipse cx="8.2" cy="6.3" rx=".31" ry=".25"/>
           </g>
           <circle cx="2.2" cy="5.9" r=".3" fill="#fff2d2" opacity=".42"/>
-        </pattern>
-        {flavors.map((flavor) => {
+        </pattern>}
+        {!diagnostics.noGradients && flavors.map((flavor) => {
           const material = CAKE_MATERIALS[flavor];
           return (
             <g key={flavor}>
@@ -91,7 +93,7 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
         {cutFaces.map(({ angle, flavor }) => (
           <g key={angle}>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={fill(flavor, "sponge")}/>
-            <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={crumbs}/>
+            {!diagnostics.noPatterns && <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={crumbs}/>}
             <path d={cutPath(angle, CREAM_BOTTOM, CREAM_TOP, rotation)} fill={fill(flavor, "cream")}/>
             <path d={cutPath(angle, FROSTING_BOTTOM, CAKE_HEIGHT)} fill={CAKE_MATERIALS[flavor].shade}/>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill="#8b553d" opacity={.06 + .05 * Math.sin(angle * Math.PI / 180)}/>
@@ -101,7 +103,7 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
         {intervals.flatMap((interval) => visibleOuterArcs(interval, projection.cameraDirection).map((arc) => (
           <g key={`${interval.startIndex}-${arc.start}`}>
             <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={fill(interval.flavor, "sponge")}/>
-            <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={crumbs}/>
+            {!diagnostics.noPatterns && <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={crumbs}/>}
             <path d={creamWallPath(arc, rotation)} fill={fill(interval.flavor, "cream")}/>
             <path d={wallPath(arc, FROSTING_BOTTOM, CAKE_HEIGHT)} fill={CAKE_MATERIALS[interval.flavor].shade}/>
             <path d={wallPath(arc, 0, 1.4)} fill="#895337" opacity=".17"/>

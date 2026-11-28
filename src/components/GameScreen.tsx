@@ -90,7 +90,7 @@ export function GameScreen() {
       <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
-        {!pending && !diagnostics.noMotion && hud.combo !== null && (
+        {!diagnostics.noBoard && !pending && !diagnostics.noMotion && hud.combo !== null && (
           <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
             <div className="combo-celebration__burst" />
             <div className="combo-celebration__card">

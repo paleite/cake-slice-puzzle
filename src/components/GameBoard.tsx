@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import { enhancedGraphics } from "../lib/diagnostics";
+import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { buildBoardView } from "../presentation/board-view";
 import {
-  BOARD_VIEWBOX, TABLE_HEIGHT, COLUMN_PITCH, ROW_PITCH, createObjectProjection,
+  ART_ORIGIN, BOARD_VIEWBOX, TABLE_HEIGHT, COLUMN_PITCH, ROW_PITCH, createObjectProjection,
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
 import { getPresentationStep } from "../presentation/model";
@@ -11,6 +11,7 @@ import { useGameStore } from "../store/game-store";
 import { PlateScene } from "./Plate";
 import { PlateArt } from "./PlateArt";
 import { SliceFlight } from "./SliceFlight";
+import { SplitArt } from "./SplitArt";
 
 const boardCorners = [
   [-2 * COLUMN_PITCH - 8, -2.5 * ROW_PITCH - 8],
@@ -41,6 +42,53 @@ export function GameBoard() {
     return { slot, position, projection, hidden, available, visibleCount, className: classNames.join(" ") };
   });
 
+  const split = diagnostics.renderer === "split";
+  const tabletop = (
+    <>
+      <defs>
+        {!diagnostics.noGradients && <linearGradient id="board-tabletop" x1="0" y1="0" x2=".25" y2="1">
+          <stop stopColor="#fffaf1"/><stop offset="1" stopColor="#ffead9"/>
+        </linearGradient>}
+        {enhancedGraphics && <filter id="board-table-shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="5"/></filter>}
+      </defs>
+      <path d={boardPath} transform="translate(0 5)" fill="#a46d51" opacity={enhancedGraphics ? ".16" : ".08"} filter={enhancedGraphics ? "url(#board-table-shadow)" : undefined} strokeLinejoin="round"/>
+      <path d={boardPath} fill={diagnostics.noGradients ? "#fff2e5" : "url(#board-tabletop)"} stroke="#e6c6af" strokeWidth="5" strokeLinejoin="round"/>
+      <path d={boardPath} fill="none" stroke="#fffdf6" strokeWidth="2" strokeLinejoin="round"/>
+    </>
+  );
+  const plates = sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => {
+    const art = slot.plate === null ? <PlateArt projection={projection} empty/> : (
+      <g className={className}>
+        <PlateScene
+          plate={slot.plate}
+          projection={projection}
+          rotationDegrees={view.plateRotations.get(slot.id) ?? 0}
+          animateRotation={presentation?.phase === "rotate" || presentation?.phase === "settle"}
+          hiddenSliceIndexes={hidden}
+          sectorMotion={view.sectorMotions.get(slot.id)}
+          motionBeatKey={presentation === null ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
+          motionDurationMs={presentation === null ? undefined : getBeatDurationMs(presentation)}
+        />
+      </g>
+    );
+    return split
+      ? <SplitArt key={slot.id} anchor={projection.anchor} kind="plate">{art}</SplitArt>
+      : <g key={slot.id} transform={objectTransform(projection)}>{art}</g>;
+  });
+  const flights = view.flights.map((flight) => (
+    <SliceFlight key={`flight:${presentation?.id ?? 0}:${view.stepIndex}:${flight.event.targetSlotId}:${flight.targetSectorIndex}`} flight={flight} split={split}/>
+  ));
+  const rewards = clearEvents.map((event) => {
+    if (event.type !== "clear") return null;
+    const sceneSlot = sceneSlots.find(({ slot }) => slot.id === event.slotId);
+    if (sceneSlot === undefined) return null;
+    const point = projectBoard({ ...sceneSlot.position, z: 25 });
+    const key = `reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`;
+    return split
+      ? <SplitArt key={key} anchor={point} kind="reward"><text className="board-scene__reward" x={ART_ORIGIN.x} y={ART_ORIGIN.y} textAnchor="middle">+{event.score}</text></SplitArt>
+      : <text className="board-scene__reward" key={key} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
+  });
+
   return (
     <section
       className={view.isAnimating ? "board board--animating" : "board"}
@@ -51,46 +99,22 @@ export function GameBoard() {
         "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height,
       } as CSSProperties}
     >
-      <svg className="board-scene" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`} aria-hidden="true">
-        <defs>
-          <linearGradient id="board-tabletop" x1="0" y1="0" x2=".25" y2="1">
-            <stop stopColor="#fffaf1"/><stop offset="1" stopColor="#ffead9"/>
-          </linearGradient>
-          {enhancedGraphics && <filter id="board-table-shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="5"/></filter>}
-        </defs>
-        <path d={boardPath} transform="translate(0 5)" fill="#a46d51" opacity={enhancedGraphics ? ".16" : ".08"} filter={enhancedGraphics ? "url(#board-table-shadow)" : undefined} strokeLinejoin="round"/>
-        <path d={boardPath} fill="url(#board-tabletop)" stroke="#e6c6af" strokeWidth="5" strokeLinejoin="round"/>
-        <path d={boardPath} fill="none" stroke="#fffdf6" strokeWidth="2" strokeLinejoin="round"/>
-        {sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => (
-          <g key={slot.id} transform={objectTransform(projection)}>
-            {slot.plate === null ? <PlateArt projection={projection} empty/> : (
-              <g className={className}>
-                <PlateScene
-                  plate={slot.plate}
-                  projection={projection}
-                  rotationDegrees={view.plateRotations.get(slot.id) ?? 0}
-                  animateRotation={presentation?.phase === "rotate" || presentation?.phase === "settle"}
-                  hiddenSliceIndexes={hidden}
-                  sectorMotion={view.sectorMotions.get(slot.id)}
-                  motionBeatKey={presentation === null ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
-                  motionDurationMs={presentation === null ? undefined : getBeatDurationMs(presentation)}
-                />
-              </g>
-            )}
-          </g>
-        ))}
-        {view.flights.map((flight) => (
-          <SliceFlight key={`flight:${presentation?.id ?? 0}:${view.stepIndex}:${flight.event.targetSlotId}:${flight.targetSectorIndex}`} flight={flight}/>
-        ))}
-        {clearEvents.map((event) => {
-          if (event.type !== "clear") return null;
-          const sceneSlot = sceneSlots.find(({ slot }) => slot.id === event.slotId);
-          if (sceneSlot === undefined) return null;
-          const point = projectBoard({ ...sceneSlot.position, z: 25 });
-          return <text className="board-scene__reward" key={`reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
-        })}
-      </svg>
-      {sceneSlots.map(({ slot, position, available, visibleCount }) => {
+      {diagnostics.noBoard ? (
+        <div className="board-diagnostic-placeholder" role="status">Board rendering disabled for diagnosis</div>
+      ) : (
+        <>
+          <svg className="board-scene" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`} aria-hidden="true">
+            {tabletop}
+            {!split && plates}
+            {!split && flights}
+            {!split && rewards}
+          </svg>
+          {split && plates}
+          {split && flights}
+          {split && rewards}
+        </>
+      )}
+      {!diagnostics.noBoard && sceneSlots.map(({ slot, position, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const label = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;
         return (

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { enhancedGraphics } from "../lib/diagnostics";
+import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { createCakeGeometry, visibleOuterArcs } from "../presentation/cake-geometry";
 import { TABLE_HEIGHT, type ObjectProjection } from "../presentation/camera";
 
@@ -16,6 +16,7 @@ export function PlateArt({ projection, empty = false }: {
   return (
     <g aria-hidden="true">
       <defs>
+        {!diagnostics.noGradients && <>
         <linearGradient id={`${uid}-edge`} x1="0" y1="0" x2=".2" y2="1">
           <stop stopColor="#fff5e7"/><stop offset="1" stopColor="#d2b29b"/>
         </linearGradient>
@@ -25,6 +26,7 @@ export function PlateArt({ projection, empty = false }: {
         <radialGradient id={`${uid}-dish`} cx=".36" cy=".25" r=".85">
           <stop stopColor="#fffdf4"/><stop offset="1" stopColor="#f9ecda"/>
         </radialGradient>
+        </>}
         {enhancedGraphics && !empty && (
           <filter id={`${uid}-shadow`} x="-25%" y="-30%" width="150%" height="160%">
             <feGaussianBlur stdDeviation="2.3"/>
@@ -40,10 +42,10 @@ export function PlateArt({ projection, empty = false }: {
         <>
           <path d={sectorPath(FULL_CIRCLE, TABLE_HEIGHT, PLATE_RADIUS)} transform="translate(1.5 3)" fill="#8e5e43" opacity={enhancedGraphics ? ".19" : ".10"} filter={enhancedGraphics ? `url(#${uid}-shadow)` : undefined}/>
           {visibleOuterArcs(FULL_CIRCLE, projection.cameraDirection, PLATE_RADIUS).map((arc) => (
-            <path key={arc.start} d={wallPath(arc, TABLE_HEIGHT, 0, PLATE_RADIUS)} fill={`url(#${uid}-edge)`} stroke="#c3a58f" strokeWidth=".75"/>
+            <path key={arc.start} d={wallPath(arc, TABLE_HEIGHT, 0, PLATE_RADIUS)} fill={diagnostics.noGradients ? "#e1c8af" : `url(#${uid}-edge)`} stroke="#c3a58f" strokeWidth=".75"/>
           ))}
-          <path d={sectorPath(FULL_CIRCLE, 0, PLATE_RADIUS)} fill={`url(#${uid}-ceramic)`} stroke="#c5ab96" strokeWidth=".85"/>
-          <path d={sectorPath(FULL_CIRCLE, 0, 40.5)} fill={`url(#${uid}-dish)`} stroke="#e8d0ba" strokeWidth=".8"/>
+          <path d={sectorPath(FULL_CIRCLE, 0, PLATE_RADIUS)} fill={diagnostics.noGradients ? "#fff8ec" : `url(#${uid}-ceramic)`} stroke="#c5ab96" strokeWidth=".85"/>
+          <path d={sectorPath(FULL_CIRCLE, 0, 40.5)} fill={diagnostics.noGradients ? "#fff5e7" : `url(#${uid}-dish)`} stroke="#e8d0ba" strokeWidth=".8"/>
           <path d={arcPath(192, 283, 43, 0)} fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" opacity=".85"/>
         </>
       )}

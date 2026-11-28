@@ -5,8 +5,9 @@ import { prefersReducedMotion } from "../presentation/motion";
 import { STEP_TIMING } from "../presentation/timing";
 import { CakeBody } from "./CakeBody";
 import { useFlightProgress } from "./use-cake-motion";
+import { SplitArt } from "./SplitArt";
 
-export function SliceFlight({ flight }: { flight: SliceFlightView }) {
+export function SliceFlight({ flight, split = false }: { flight: SliceFlightView; split?: boolean }) {
   const { event, from, to, spinFrom, spinTo } = flight;
   const progress = useFlightProgress(STEP_TIMING.transferMs);
   const reduced = prefersReducedMotion();
@@ -15,9 +16,8 @@ export function SliceFlight({ flight }: { flight: SliceFlightView }) {
   const projection = createObjectProjection(position);
   const rotation = spinFrom + (spinTo - spinFrom) * eased;
   const lift = reduced ? 0 : 12 * Math.sin(progress * Math.PI);
-  return (
-    <g transform={objectTransform(projection)} aria-hidden="true">
-      <CakeBody sectors={visibleSectors([{ cakeTypeId: event.cakeTypeId }])} rotation={rotation} projection={projection} lift={lift}/>
-    </g>
-  );
+  const art = <CakeBody sectors={visibleSectors([{ cakeTypeId: event.cakeTypeId }])} rotation={rotation} projection={projection} lift={lift}/>;
+  return split
+    ? <SplitArt anchor={projection.anchor} kind="flight">{art}</SplitArt>
+    : <g transform={objectTransform(projection)} aria-hidden="true">{art}</g>;
 }

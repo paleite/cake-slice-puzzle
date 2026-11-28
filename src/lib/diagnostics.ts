@@ -4,6 +4,10 @@ export type Diagnostics = Readonly<{
   graphics: GraphicsMode;
   noMotion: boolean;
   speculationEnabled: boolean;
+  noPatterns: boolean;
+  noGradients: boolean;
+  renderer: "shared" | "split";
+  noBoard: boolean;
 }>;
 
 /** URL overrides are per page load, never written to the saved game or storage. */
@@ -17,6 +21,10 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
     graphics,
     noMotion: parameters.get("noMotion") === "1",
     speculationEnabled: parameters.get("noSpeculation") !== "1",
+    noPatterns: parameters.get("noPatterns") === "1",
+    noGradients: parameters.get("noGradients") === "1",
+    renderer: parameters.get("renderer") === "split" ? "split" : "shared",
+    noBoard: parameters.get("noBoard") === "1",
   };
 }
 
