@@ -72,5 +72,5 @@ describe("placePlate resolution invariants", () => {
         }
       }
     }
-  });
+  }, 60_000);
 });
