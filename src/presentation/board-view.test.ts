@@ -221,11 +221,18 @@ describe("board view", () => {
       a1: plate("origin", ["blueberry", "strawberry", "orange"]),
       a2: plate("right", ["blueberry", "strawberry"]),
     });
-    const result = resolveBoard(start, "a1");
-    // Exercise the reverse-direction animation even if the optimizer chooses a different resting state.
+    // Exercise an explicit legal swap, independent of the optimizer's
+    // preferred direction. This test owns the presentation trace.
+    const orangeEvent: TransferEvent = { type: "transfer", sourceSlotId: "a1", targetSlotId: "a0", cakeTypeId: "orange", sliceCount: 1 };
+    const blueEvent: TransferEvent = { type: "transfer", sourceSlotId: "a2", targetSlotId: "a1", cakeTypeId: "blueberry", sliceCount: 1 };
     const swapEvent: TransferEvent = { type: "transfer", sourceSlotId: "a1", targetSlotId: "a2", cakeTypeId: "strawberry", sliceCount: 1 };
-    const swapState = state({ a1: plate("origin", ["blueberry", "blueberry"]), a2: plate("right", ["strawberry", "strawberry"]) });
-    const swapSteps = [...result.steps.slice(0, 3), { state: swapState, events: [swapEvent] }];
+    const remaining = { a1: plate("origin", ["blueberry", "strawberry"]), a2: plate("right", ["blueberry", "strawberry"]) };
+    const swapSteps: ResolveStep[] = [
+      { state: state({ ...remaining, a0: plate("orange-five", Array<CakeTypeId>(6).fill("orange")) }), events: [orangeEvent] },
+      { state: state(remaining), events: [{ type: "clear", slotId: "a0", cakeTypeId: "orange", score: 100 }] },
+      { state: state({ a1: plate("origin", ["blueberry", "strawberry", "blueberry"]), a2: plate("right", ["strawberry"]) }), events: [blueEvent] },
+      { state: state({ a1: plate("origin", ["blueberry", "blueberry"]), a2: plate("right", ["strawberry", "strawberry"]) }), events: [swapEvent] },
+    ];
     const base: Presentation = {
       id: 12,
       placedSlotId: "a1",

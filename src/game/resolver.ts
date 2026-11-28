@@ -1,97 +1,94 @@
 import { GAME_CONFIG } from "./config";
 import { getClearScore } from "./scoring";
 import { isCompletePlate } from "./completion";
-import { applyMergeCandidate, enumerateMergeCandidates, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
-import { getAdjacentSlotIds } from "./geometry";
-import { CAKE_TYPES, type ClearEvent, type GameState, type ResolveResult, type SlotId } from "./types";
+import { applyMergeCandidate, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
+import { applyPackedCandidate, decodeCandidate, encodeBoard, enumeratePackedCandidates, matchingMasks, packedKey, plateInfo, type BoardGeometry, type PackedBoard, type PackedCandidate } from "./resolution-board";
+import type { ClearEvent, GameState, ResolveResult, SlotId } from "./types";
 
 type Rank = readonly [clears: number, emptySlots: number, concentration: number];
-type Path = Readonly<{ previous: Path | null; candidate: MergeCandidate }>;
-type SearchNode = Readonly<{ state: GameState; path: Path | null; bound: Rank }>;
+type Path = Readonly<{ previous: Path | null; candidate: PackedCandidate }>;
+// Minimize beats, slice hops, hops into mixed plates, hops from larger to
+// smaller groups, and finally hops into the origin, in that order.
+type PathCost = readonly [beats: number, hops: number, mixedDestination: number, largerToSmaller: number, inbound: number];
+type SearchNode = Readonly<{
+  board: PackedBoard;
+  clears: number;
+  masks: readonly number[];
+  path: Path | null;
+  bound: Rank;
+  cost: PathCost;
+  key: string;
+}>;
 
-function counts(state: GameState) {
-  return state.slots.map((slot) => {
-    const result = Array<number>(CAKE_TYPES.length).fill(0);
-    for (const slice of slot.plate?.slices ?? []) result[CAKE_TYPES.indexOf(slice.cakeTypeId)]++;
-    return result;
-  });
+function compareCosts(left: PathCost, right: PathCost): number {
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2] || left[3] - right[3] || left[4] - right[4];
 }
 
-type FlavorCounts = ReturnType<typeof counts>;
-
-function sumSquares(values: readonly number[]): number {
-  return values.reduce((sum, count) => sum + count * count, 0);
+function extendCost(node: SearchNode, candidate: PackedCandidate, origin: number): PathCost {
+  const [beats, hops, mixedDestination, largerToSmaller, inbound] = node.cost;
+  let uphill = 0;
+  for (const [source, quantity] of candidate.transfers) {
+    if (plateInfo(node.board[source]).counts[candidate.flavor] > candidate.existing) uphill += quantity;
+  }
+  const quantity = candidate.total;
+  return [beats + 1, hops + quantity, mixedDestination + (candidate.pure ? 0 : quantity),
+    largerToSmaller + uphill, inbound + (candidate.target === origin ? quantity : 0)];
 }
 
-/** Slice ordering and plate IDs do not affect legal transfers or the objective.
- * Plate identities never move between slots; a removed plate cannot reappear.
- */
-function boardKey(board: FlavorCounts): string {
-  return board.map((slot) => slot.join("")).join("");
-}
-
-function rank(state: GameState, board: FlavorCounts): Rank {
-  return [
-    state.cakesCleared,
-    state.slots.filter((slot) => slot.plate === null).length,
-    board.reduce((total, slot) => total + sumSquares(slot), 0),
-  ];
+function rank(board: PackedBoard, clears: number, geometry: BoardGeometry): Rank {
+  let empty = geometry.slotCount - board.length;
+  let concentration = 0;
+  for (const encoded of board) {
+    if (encoded === 0) empty++;
+    else concentration += plateInfo(encoded).squares;
+  }
+  return [clears, empty, concentration];
 }
 
 function compareRanks(left: Rank, right: Rank): number {
   return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
-/** An admissible upper bound (never underestimates a reachable outcome).
- * A flavor's matching component can only shrink: a target must already
- * contain that flavor. Slices outside the origin component are immovable.
- * Assume every possible complete cake clears, then optimistically pack the
- * remaining slices and concentrate each remaining movable flavor in one group.
+/** Admissible lexicographic upper bound. Matching components can only
+ * shrink. Outside-component counts are fixed; optimistically clear and
+ * perfectly pack every movable flavor, ignoring relay/capacity conflicts.
+ * A singleton component cannot transfer, so its counts are also fixed.
  */
-function upperBound(state: GameState, board: FlavorCounts, originIndex: number, adjacency: readonly (readonly number[])[]): Rank {
-  // The compact flavor-count matrix avoids repeated lookups and slice filtering
-  // when computing the matching component for each bound.
-  const fixedSlots = new Set<number>();
+function upperBound(board: PackedBoard, clears: number, geometry: BoardGeometry, masks: readonly number[]): Rank {
+  let fixedSlots = 0;
   let fixedSlices = 0;
-  let movableRemainder = 0;
-  let possibleClears = 0;
   let concentration = 0;
-  for (let typeIndex = 0; typeIndex < CAKE_TYPES.length; typeIndex++) {
-    const component = new Set<number>();
-    if (board[originIndex]?.[typeIndex] > 0) {
-      const pending = [originIndex];
-      component.add(originIndex);
-      for (let index = 0; index < pending.length; index++) {
-        for (const neighbor of adjacency[pending[index]]) {
-          if (board[neighbor][typeIndex] > 0 && !component.has(neighbor)) {
-            pending.push(neighbor);
-            component.add(neighbor);
-          }
-        }
-      }
-    }
-    let movable = 0;
-    for (const [index, slot] of board.entries()) {
-      const count = slot[typeIndex];
+  const movable = Array<number>(masks.length).fill(0);
+  for (let index = 0; index < board.length; index++) {
+    if (board[index] === 0) continue;
+    const counts = plateInfo(board[index]).counts;
+    const bit = 1 << index;
+    let fixed = false;
+    for (let flavor = 0; flavor < counts.length; flavor++) {
+      const count = counts[flavor];
       if (count === 0) continue;
-      if (component.has(index)) {
-        movable += count;
+      const mask = masks[flavor];
+      if ((mask & bit) !== 0 && (mask & (mask - 1)) !== 0) {
+        movable[flavor] += count;
       } else {
-        fixedSlots.add(index);
+        fixed = true;
         fixedSlices += count;
         concentration += count * count;
       }
     }
-    possibleClears += Math.floor(movable / GAME_CONFIG.plateCapacity);
-    const remainder = movable % GAME_CONFIG.plateCapacity;
+    if (fixed) fixedSlots++;
+  }
+  let possibleClears = 0;
+  let movableRemainder = 0;
+  for (const count of movable) {
+    possibleClears += Math.floor(count / GAME_CONFIG.plateCapacity);
+    const remainder = count % GAME_CONFIG.plateCapacity;
     movableRemainder += remainder;
     concentration += remainder * remainder;
   }
-  return [
-    state.cakesCleared + possibleClears,
-    state.slots.length - Math.max(fixedSlots.size, Math.ceil((fixedSlices + movableRemainder) / GAME_CONFIG.plateCapacity)),
-    concentration,
-  ];
+  return [clears + possibleClears,
+    geometry.slotCount - Math.max(fixedSlots, Math.ceil((fixedSlices + movableRemainder) / GAME_CONFIG.plateCapacity)),
+    concentration];
 }
 
 /** Completion is mandatory before another transfer. The clear score depends
@@ -120,60 +117,66 @@ export type ResolutionPlan = Readonly<{
   expandedStates: number;
 }>;
 
-/** Exact search of the reachable orthogonal maximal-batch graph. No depth or time cutoff.
- * Breadth-first order picks the fewest transfer beats among equally ranked
- * outcomes. Deduplication prevents back-and-forth cycles. A state is a valid
- * resting point if no reachable outcome improves the objective.
+/** Exact search of all legal orthogonal batches, including partial ones.
+ * Breadth-first layers minimize beats. Equal-depth arrivals at the same board
+ * retain the cheapest path; later arrivals are dominated. No depth or time
+ * cutoff. The board bound never prunes a potentially better equal-rank path.
  */
 export function* searchResolution(initialState: GameState, originSlotId: SlotId): Generator<number, ResolutionPlan, void> {
   const root = clearCompletedPlates(initialState, initialState.cakesCleared);
-  const rootCounts = counts(root);
-  const originIndex = root.slots.findIndex((slot) => slot.id === originSlotId);
-  const indexes = new Map(root.slots.map((slot, index) => [slot.id, index]));
-  const adjacency = root.slots.map((slot) => getAdjacentSlotIds(slot.id).flatMap((id) => {
-    const index = indexes.get(id);
-    return index === undefined ? [] : [index];
-  }));
-  const visited = new Set([boardKey(rootCounts)]);
-  const rootNode: SearchNode = { state: root, path: null, bound: upperBound(root, rootCounts, originIndex, adjacency) };
+  const { board, geometry } = encodeBoard(root, originSlotId);
+  const rootKey = packedKey(board);
+  const rootCost: PathCost = [0, 0, 0, 0, 0];
+  const visited = new Map<string, PathCost>([[rootKey, rootCost]]);
+  const masks = matchingMasks(board, geometry);
+  const rootNode: SearchNode = { board, clears: root.cakesCleared, masks, path: null,
+    bound: upperBound(board, root.cakesCleared, geometry, masks), cost: rootCost, key: rootKey };
   let best = rootNode;
-  let bestRank = rank(root, rootCounts);
+  let bestRank = rank(board, root.cakesCleared, geometry);
   let expandedStates = 0;
   let frontier: SearchNode[] = [rootNode];
+
+  function canImproveFrom(node: SearchNode): boolean {
+    const comparison = compareRanks(node.bound, bestRank);
+    return comparison > 0 || (comparison === 0 && node.cost[0] < best.cost[0]);
+  }
 
   while (frontier.length > 0) {
     const nextFrontier: SearchNode[] = [];
     for (const node of frontier) {
       yield visited.size;
-      const nodeBound = node.bound;
-      if (compareRanks(nodeBound, bestRank) <= 0) continue;
+      if (visited.get(node.key) !== node.cost || !canImproveFrom(node)) continue;
       expandedStates++;
-      for (const candidate of enumerateMergeCandidates(node.state, originSlotId)) {
+      for (const candidate of enumeratePackedCandidates(node.board, geometry, node.masks)) {
         yield visited.size;
-        const state = clearCompletedPlates(applyMergeCandidate(node.state, candidate), initialState.cakesCleared);
-        const board = counts(state);
-        const key = boardKey(board);
-        if (visited.has(key)) continue;
-        visited.add(key);
-        const childRank = rank(state, board);
+        const nextBoard = applyPackedCandidate(node.board, candidate);
+        const key = packedKey(nextBoard);
+        const previousCost = visited.get(key);
+        if (previousCost !== undefined && previousCost[0] < node.cost[0] + 1) continue;
+        const cost = extendCost(node, candidate, geometry.origin);
+        if (previousCost !== undefined && compareCosts(previousCost, cost) <= 0) continue;
+        visited.set(key, cost);
+        const clears = node.clears + Number(candidate.completesCake);
+        const childRank = rank(nextBoard, clears, geometry);
+        const childMasks = matchingMasks(nextBoard, geometry);
         const child: SearchNode = {
-          state, path: { previous: node.path, candidate },
-          bound: upperBound(state, board, originIndex, adjacency),
+          board: nextBoard, clears, masks: childMasks, path: { previous: node.path, candidate },
+          bound: upperBound(nextBoard, clears, geometry, childMasks), cost, key,
         };
-        if (compareRanks(childRank, bestRank) > 0) {
+        const comparison = compareRanks(childRank, bestRank);
+        if (comparison > 0 || (comparison === 0 && compareCosts(cost, best.cost) < 0)) {
           best = child;
           bestRank = childRank;
         }
-        if (compareRanks(child.bound, bestRank) > 0) nextFrontier.push(child);
-        // No subsequent child can beat a certified optimum for this parent.
-        if (compareRanks(nodeBound, bestRank) <= 0) break;
+        if (canImproveFrom(child)) nextFrontier.push(child);
+        if (!canImproveFrom(node)) break;
       }
     }
     frontier = nextFrontier;
   }
 
   const candidates: MergeCandidate[] = [];
-  for (let path = best.path; path !== null; path = path.previous) candidates.push(path.candidate);
+  for (let path = best.path; path !== null; path = path.previous) candidates.push(decodeCandidate(path.candidate, geometry));
   candidates.reverse();
   return { candidates, visitedStates: visited.size, expandedStates };
 }

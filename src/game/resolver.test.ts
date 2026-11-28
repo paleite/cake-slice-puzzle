@@ -169,7 +169,7 @@ describe("resolveBoard matching propagation", () => {
     }])).toThrow(RangeError);
   });
 
-  it("resolves a legal multi-hop completion as separate animation beats", () => {
+  it("resolves a legal multi-hop completion in separate beats with the fewest slice hops", () => {
     const result = resolveBoard(state({
       b0: plate("donor", ["strawberry", "strawberry", "strawberry"]),
       b1: plate("relay", ["strawberry", "lemon", "lemon"]),
@@ -177,9 +177,9 @@ describe("resolveBoard matching propagation", () => {
     }), "b1");
     expect(result.state.cakesCleared).toBe(1);
     expect(result.steps.map((step) => step.events)).toEqual([
-      [{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "strawberry", sliceCount: 3 }],
-      [{ type: "transfer", sourceSlotId: "b1", targetSlotId: "b2", cakeTypeId: "strawberry", sliceCount: 4 }],
-      [{ type: "clear", slotId: "b2", cakeTypeId: "strawberry", score: 100 }],
+      [{ type: "transfer", sourceSlotId: "b2", targetSlotId: "b1", cakeTypeId: "strawberry", sliceCount: 2 }],
+      [{ type: "transfer", sourceSlotId: "b1", targetSlotId: "b0", cakeTypeId: "strawberry", sliceCount: 3 }],
+      [{ type: "clear", slotId: "b0", cakeTypeId: "strawberry", score: 100 }],
     ]);
     expect(cakeTypesAt(result.state, "b1")).toEqual(["lemon", "lemon"]);
   });
@@ -237,7 +237,7 @@ describe("resolveBoard matching propagation", () => {
     expect(cakeTypesAt(result.state, "c3")).toEqual([]);
   });
 
-  it("clears the full orange target, then frees an additional slot by consolidating both other flavors", () => {
+  it("clears the orange target, then prefers equally economical outward consolidation", () => {
     const result = resolveBoard(state({
       a0: plate("orange-five", ["orange", "orange", "orange", "orange", "orange"]),
       a1: plate("origin", ["blueberry", "strawberry", "orange"]),
@@ -249,12 +249,12 @@ describe("resolveBoard matching propagation", () => {
       : `clear:${event.slotId}`)).toEqual([
       "a1>a0x1:orange",
       "clear:a0",
-      "a2>a1x1:blueberry",
-      "a2>a1x1:strawberry",
+      "a1>a2x1:blueberry",
+      "a1>a2x1:strawberry",
     ]);
     expect(cakeTypesAt(result.state, "a0")).toEqual([]);
-    expect(cakeTypesAt(result.state, "a1").sort()).toEqual(["blueberry", "blueberry", "strawberry", "strawberry"]);
-    expect(cakeTypesAt(result.state, "a2")).toEqual([]);
+    expect(cakeTypesAt(result.state, "a1")).toEqual([]);
+    expect(cakeTypesAt(result.state, "a2").sort()).toEqual(["blueberry", "blueberry", "strawberry", "strawberry"]);
     expect(result.state.cakesCleared).toBe(1);
     expect(result.state.score).toBe(100);
   });

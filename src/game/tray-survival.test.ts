@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createNewGame, finishPlacement, placePlate } from "./game";
+import { finishPlacement, placePlate } from "./game";
 import { generateTray } from "./generator";
 import { createEmptySlots } from "./geometry";
 import { preparePlacement, resolvePlacement } from "./placement";
-import { randomInteger } from "./random";
 import { planResolution } from "./resolver";
 import { generateSurvivableTray, searchSurvivableTray } from "./survivable-generator";
 import { certifyTraySurvival, searchTraySurvival, type Placement } from "./tray-survival";
@@ -40,23 +39,41 @@ function referenceSurvival(game: GameState): boolean {
     slot.plate === null && referenceSurvival(resolve(game, { plateId: candidate.id, targetSlotId: slot.id }))));
 }
 
-/** Reproduce a real one-slot dead tray from the baseline experiment. No
- * manipulated board or tray: use the original generator after each move. */
+/** Historical seed 101 / move 75 fixture, reconstructed with the baseline
+ * count model. Freeze the board and RNG state: different optimal resolver
+ * tie-breaks legitimately change the preceding game trajectory. */
 function seededDeadTray(): GameState {
-  let game = createNewGame(101);
-  let seed = (101 ^ 0xabcdef) >>> 0;
-  for (let move = 0; move < 75; move++) {
-    const empty = game.slots.filter((slot) => slot.plate === null);
-    const slotChoice = randomInteger(seed, 0, empty.length - 1);
-    const plateChoice = randomInteger(slotChoice.seed, 0, game.tray.length - 1);
-    seed = plateChoice.seed;
-    game = resolve(game, { plateId: game.tray[plateChoice.value].id, targetSlotId: empty[slotChoice.value].id });
-    if (game.tray.length === 0 && game.status === "playing" && move < 74) {
-      const generated = generateTray(game.randomSeed, game.cakesCleared);
-      game = { ...game, tray: generated.tray, randomSeed: generated.seed };
-    }
-  }
-  return game;
+  const compositions: Partial<Record<SlotId, CakeTypeId[]>> = {
+    a0: ["chocolate", "chocolate", "chocolate"],
+    a1: ["lemon", "lemon", "lemon", "lemon"],
+    a2: ["mint", "mint", "mint", "mint"],
+    a3: ["chocolate", "chocolate", "chocolate"],
+    b1: ["blueberry", "blueberry", "blueberry", "blueberry"],
+    b2: ["lemon", "lemon", "lemon", "lemon"],
+    b3: ["strawberry", "strawberry", "strawberry"],
+    c0: ["blueberry", "blueberry", "blueberry", "blueberry", "blueberry"],
+    c1: ["strawberry", "strawberry", "lemon", "chocolate", "chocolate"],
+    c2: ["mint", "mint"],
+    c3: ["lemon", "lemon", "lemon", "lemon", "lemon"],
+    d0: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"],
+    d1: ["mint"],
+    d2: ["strawberry", "strawberry"],
+    d3: ["mint", "mint", "blueberry"],
+    e0: ["chocolate", "chocolate", "chocolate"],
+    e1: ["lemon", "lemon", "lemon"],
+    e2: ["chocolate", "chocolate"],
+    e3: ["lemon", "lemon"],
+  };
+  return {
+    ...crowded(["b0"]),
+    slots: createEmptySlots().map((slot) => {
+      const flavors = compositions[slot.id];
+      return { ...slot, plate: flavors === undefined ? null : plate(slot.id, flavors) };
+    }),
+    score: 3200,
+    cakesCleared: 26,
+    randomSeed: 3361909139,
+  };
 }
 
 describe("tray survivability", () => {
@@ -135,7 +152,7 @@ describe("survivable generation", () => {
     expect(generateSurvivableTray(game, { maximumCandidates: 2, maximumWork: 30_000 }).firstStatus).toBe("unsolvable");
   });
 
-  it("replaces the real seed 101 dead tray after move 75 and replays the certified witness", () => {
+  it("replaces the historical seed 101 dead tray fixture and replays the certified witness", () => {
     const game = seededDeadTray();
     expect(game.tray).toEqual([]);
     expect(game.slots.filter((slot) => slot.plate === null)).toHaveLength(1);
