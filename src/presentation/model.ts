@@ -1,7 +1,7 @@
 import type { GameState, ResolveStep, SlotId } from "../game/types";
 
 export type GamePhase = "idle" | "presenting" | "complete";
-export type PresentationPhase = "rotate" | "resolve" | "settle";
+export type PresentationPhase = "activate" | "rotate" | "resolve" | "settle";
 
 export type Presentation = {
   id: number;
@@ -25,11 +25,12 @@ export function createPresentation(
     startState,
     steps,
     index: 0,
-    phase: steps[0].events.some((event) => event.type === "transfer") ? "rotate" : "resolve",
+    phase: steps[0].events.some((event) => event.type === "transfer") ? "activate" : "resolve",
   };
 }
 
 export function finishPresentationStep(presentation: Presentation): Presentation | null {
+  if (presentation.phase === "activate") return { ...presentation, phase: "rotate" };
   if (presentation.phase === "rotate") {
     return { ...presentation, phase: "resolve" };
   }
@@ -43,7 +44,7 @@ export function finishPresentationStep(presentation: Presentation): Presentation
     ...presentation,
     index: nextIndex,
     phase: presentation.steps[nextIndex].events.some((event) => event.type === "transfer")
-      ? "rotate"
+      ? (presentation.steps.slice(0, nextIndex).some((step) => step.events.some((event) => event.type === "transfer")) ? "rotate" : "activate")
       : "resolve",
   };
 }

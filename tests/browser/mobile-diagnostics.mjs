@@ -190,7 +190,14 @@ try {
         assert.equal(await page.evaluate(() => document.getAnimations().length), 0, label);
       }
       await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
-      if (variant.motion) await page.locator(".board--animating").waitFor({ state: "visible" });
+      if (variant.motion) {
+        await page.locator(".board--animating").waitFor({ state: "visible" });
+        await page.locator(".activation-wave").waitFor({ state: "visible" });
+        assert.equal(await page.locator(".activation-wave__ring[data-distance=\"0\"][data-slot=\"b0\"][data-flavor=\"mint\"]").count(), 1, label + ": activation origin");
+        assert.equal(await page.locator(".activation-wave__ring[data-distance=\"1\"][data-slot=\"b1\"][data-flavor=\"mint\"]").count(), 1, label + ": connected neighbor");
+        assert.equal(await page.locator(".activation-wave__ring").count(), 2, label + ": only matching component");
+        await page.locator(".activation-wave").waitFor({ state: "detached" });
+      }
       if (variant.split) await page.locator('.board-split-art[data-kind="flight"]').first().waitFor({ state: "visible" });
       if (variant.pixi && variant.motion) {
         const reward = page.locator(".board-pixi-reward");

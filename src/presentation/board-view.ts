@@ -261,6 +261,15 @@ export function buildBoardView(state: Pick<GameState, "slots">, presentation: Pr
     };
   }
 
+  if (presentation.phase === "activate") {
+    return {
+      ...buildBoardView(getPresentationFrame(presentation), null),
+      isAnimating: true,
+      stepIndex: presentation.index,
+      placedSlotId: presentation.placedSlotId,
+    };
+  }
+
   const step = getPresentationStep(presentation);
   const incoming = presentation.phase === "settle" || step === undefined
     ? new Map<SlotId, IncomingWedge>()

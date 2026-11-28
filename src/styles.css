@@ -585,3 +585,30 @@ button:focus-visible {
   display: block;
   animation: board-scene-reward var(--clear-ms) ease-out both;
 }
+
+/* Shared HTML overlay: no additional SVG scene, blur or GPU filter. */
+.activation-wave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.activation-wave__ring {
+  position: absolute;
+  border: 3px solid var(--activation-color);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation-name: activation-ring;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+@keyframes activation-ring {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.86); }
+  25% { opacity: .9; }
+  65% { opacity: .65; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .activation-wave { display: none; }
+}
+:root[data-motion="off"] .activation-wave { display: none; }

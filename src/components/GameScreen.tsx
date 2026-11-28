@@ -71,7 +71,7 @@ export function GameScreen() {
           <div className="game-menu" aria-label="Game settings">
             <details>
               <summary>How to play</summary>
-              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices.</p>
+              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices. Placing a plate activates connected cakes of matching flavors, so nearby cakes can merge even when your new plate stays in place.</p>
             </details>
             <button
               type="button"

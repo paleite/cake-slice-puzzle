@@ -66,6 +66,7 @@ export function describeEvents(events: readonly GameEvent[]): string {
 }
 
 function describePresentation(presentation: Presentation, lastEvents: readonly GameEvent[]): string {
+  if (presentation.phase === "activate") return "Activating connected matching cakes…";
   if (presentation.phase === "rotate") return "Aligning slices…";
   if (presentation.phase === "settle") return describeEvents(lastEvents);
   const step = getPresentationStep(presentation);

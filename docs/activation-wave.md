@@ -1,0 +1,11 @@
+# Connected cake activation
+
+A placement can act as a catalyst: connected existing plates can transfer without the new plate donating or receiving slices. This is intentional under the existing resolution contract.
+
+A single 340 ms presentation beat precedes the first transfer. The board shows the exact pre-transfer state and the score does not advance. For each flavor that actually transfers in the certified plan, a breadth-first traversal of the matching orthogonal component traces activation from the incoming slot. Each hop receives a short colored ring, with delay capped to fit the beat. Disconnected plates and unused flavors do not pulse. Multiple flavors use concentric rings. Subsequent rotation, transfer, clear and settle beats are unchanged. Clear-only and no-transfer placements do not acquire a new beat. Reduced motion skips presentation as before.
+
+The same HTML/CSS overlay works above shared SVG, split SVG and Pixi. It adds no filters, SVG scene, canvas or idle animation loop. It is aria-hidden and cannot intercept hit targets. The screen-reader status describes activation. The resolver, worker cache, scores, persistence and undo contracts are unchanged.
+
+## Redmi feedback (Pixi experiment)
+
+Normal browsing: immediately black. Incognito: game can be visible and playable, but intermittent black frames and partially visible UI (e.g. only tray) persist. Combined with the no-board test, switching the board renderer alone has not resolved the problem. This does not establish whether site state, browser context, shared background/HUD/tray, compositor, viewport sync or another issue is responsible. Further component isolation and a static-page negative control are separate work, not part of the activation feature.

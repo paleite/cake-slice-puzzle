@@ -50,9 +50,10 @@ describe("presentation model", () => {
 
   it("rotates before a transfer, resolves it, then clears and settles", () => {
     const presentation = createPresentation(1, "b2", state(), steps())!;
-    expect(presentation).toMatchObject({ id: 1, placedSlotId: "b2", index: 0, phase: "rotate" });
+    expect(presentation).toMatchObject({ id: 1, placedSlotId: "b2", index: 0, phase: "activate" });
+    expect(finishPresentationStep(presentation)).toMatchObject({ index: 0, phase: "rotate" });
 
-    const transferBeat = finishPresentationStep(presentation)!;
+    const transferBeat = finishPresentationStep(finishPresentationStep(presentation)!)!;
     expect(transferBeat).toMatchObject({ index: 0, phase: "resolve" });
     expect(getPresentationStep(transferBeat)?.events).toEqual([transfer]);
 
@@ -76,7 +77,7 @@ describe("presentation model", () => {
     const presentation = createPresentation(1, "b2", state(), steps())!;
     expect(getPresentationFrame(presentation)).toBe(presentation.startState);
 
-    const transferBeat = finishPresentationStep(presentation)!;
+    const transferBeat = finishPresentationStep(finishPresentationStep(presentation)!)!;
     expect(getPresentationFrame(transferBeat)).toBe(presentation.startState);
 
     const clearBeat = finishPresentationStep(transferBeat)!;
@@ -91,7 +92,7 @@ describe("presentation model", () => {
     expect(getPresentationScore(presentation)).toBe(0);
     expect(getPresentationCakesCleared(presentation)).toBe(0);
 
-    const transferBeat = finishPresentationStep(presentation)!;
+    const transferBeat = finishPresentationStep(finishPresentationStep(presentation)!)!;
     expect(getPresentationScore(transferBeat)).toBe(0);
 
     const clearBeat = finishPresentationStep(transferBeat)!;
