@@ -74,7 +74,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const presentation = result.steps.length > 0 && !prefersReducedMotion()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
         : null;
-  
+
       const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
       saveGame(result.state);
       set({

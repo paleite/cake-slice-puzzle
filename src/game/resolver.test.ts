@@ -22,27 +22,27 @@ function cakeTypesAt(gameState: GameState, slotId: SlotId): CakeTypeId[] {
 describe("resolveBoard matching propagation", () => {
   it.each([
     {
-      name: "two adjacent groups consolidate into the larger matching group", originSlotId: "b1" as SlotId,
+      name: "two adjacent groups consolidate into the larger matching group", originSlotId: "b1",
       plates: { b1: plate("origin", ["strawberry"]), b2: plate("right", ["strawberry", "strawberry", "strawberry"]) },
       expected: { b1: [], b2: ["strawberry", "strawberry", "strawberry", "strawberry"] }, expectedCakeClears: 0,
     },
     {
-      name: "full larger group transfers into the only neighbor with capacity", originSlotId: "b2" as SlotId,
+      name: "full larger group transfers into the only neighbor with capacity", originSlotId: "b2",
       plates: { b1: plate("full", ["blueberry", "blueberry", "blueberry", "blueberry", "blueberry", "mint"]), b2: plate("origin", ["blueberry", "blueberry"]) },
       expected: { b1: ["blueberry", "mint"], b2: [] }, expectedCakeClears: 1,
     },
     {
-      name: "matching slices propagate through a three-plate chain", originSlotId: "b1" as SlotId,
+      name: "matching slices propagate through a three-plate chain", originSlotId: "b1",
       plates: { b0: plate("left", ["strawberry", "strawberry", "strawberry"]), b1: plate("origin", ["strawberry"]), b2: plate("right", ["strawberry"]) },
       expected: { b0: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], b1: [], b2: [] }, expectedCakeClears: 0,
     },
     {
-      name: "bridge placement consolidates both matching flavors and frees every possible slot", originSlotId: "c2" as SlotId,
+      name: "bridge placement consolidates both matching flavors and frees every possible slot", originSlotId: "c2",
       plates: { c1: plate("left-green", ["mint"]), c2: plate("origin", ["mint", "strawberry"]), c3: plate("right-red", ["strawberry", "strawberry"]), d2: plate("below-red", ["strawberry"]) },
       expected: { c1: [], c2: ["mint", "mint", "strawberry", "strawberry", "strawberry", "strawberry"], c3: [], d2: [] }, expectedCakeClears: 0,
     },
     {
-      name: "different cake types propagate independently through different neighbors", originSlotId: "b1" as SlotId,
+      name: "different cake types propagate independently through different neighbors", originSlotId: "b1",
       plates: { b0: plate("left", ["orange", "orange", "orange"]), b1: plate("origin", ["orange", "lemon"]), b2: plate("right", ["lemon", "lemon", "lemon"]) },
       expected: { b0: ["orange", "orange", "orange", "orange"], b1: [], b2: ["lemon", "lemon", "lemon", "lemon"] }, expectedCakeClears: 0,
     },

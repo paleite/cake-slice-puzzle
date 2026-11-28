@@ -23,7 +23,7 @@ function fixture(): ResolutionRequest {
   return { startState, targetSlotId };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("resolver worker client", () => {
   it("ignores cancelled and stale replies, only delivering the matching request ID", () => {

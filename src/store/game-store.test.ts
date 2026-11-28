@@ -150,15 +150,15 @@ describe("personal high score", () => {
   });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 it("previews a requested placement and commits only the owned worker reply", async () => {
   const commands: ResolverCommand[] = [];
-  let deliver: ((message: ResolverReply) => void) | undefined;
+  const transport: { deliver?: (message: ResolverReply) => void } = {};
   class FakeWorker extends EventTarget {
     constructor() {
       super();
-      deliver = (message) => this.dispatchEvent(new MessageEvent("message", { data: message }));
+      transport.deliver = (message) => this.dispatchEvent(new MessageEvent("message", { data: message }));
     }
     postMessage(command: ResolverCommand) { commands.push(command); }
     terminate() { /* test worker */ }
@@ -179,6 +179,7 @@ it("previews a requested placement and commits only the owned worker reply", asy
   expect(useGameStore.getState().game).toBe(game);
   useGameStore.getState().placeSelectedPlate("a2");
   const first = commands.find((command) => command.type === "resolve");
+  const deliver = transport.deliver;
   if (first === undefined || deliver === undefined) throw new Error("Expected worker request");
   expect(commands.filter((command) => command.type === "resolve")).toHaveLength(1);
   const candidates = planResolution(first.request.startState, first.request.targetSlotId).candidates;

@@ -41,7 +41,6 @@ export function preparePlacement(state: GameState, plateId: string, targetSlotId
     slots: state.slots.map((slot) => slot.id === targetSlotId ? { ...slot, plate } : slot),
     tray: state.tray.filter((candidate) => candidate.id !== plateId),
   };
-
 }
 
 export function finishPlacement(placedState: GameState, candidates: readonly MergeCandidate[]): PlacementResult {
