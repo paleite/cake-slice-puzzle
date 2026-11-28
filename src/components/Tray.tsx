@@ -1,3 +1,5 @@
+import trayDivider from "../assets/cake/tray-divider.svg";
+import traySurface from "../assets/cake/tray-surface.svg";
 import { buildTrayView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { Plate } from "./Plate";
@@ -11,7 +13,8 @@ export function Tray() {
 
   return (
     <section className="tray" aria-label="Next plates">
-      <div className="tray__label">Next plates</div>
+      <img className="tray__surface" src={traySurface} alt="" aria-hidden="true" draggable={false} />
+      <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
         {view.plates.map((plate) => (
           <button
@@ -26,9 +29,6 @@ export function Tray() {
           </button>
         ))}
       </div>
-      <p className="tray__hint">
-        {view.isResolving ? "Merging…" : "Select a plate, then tap an empty slot."}
-      </p>
     </section>
   );
 }
