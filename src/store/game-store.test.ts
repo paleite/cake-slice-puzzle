@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNewGame } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
 import type { GameState } from "../game/types";
+import { planResolution } from "../game/resolver";
+import type { ResolverCommand, ResolverReply } from "../worker/resolution-scheduler";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
 const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
@@ -146,4 +148,55 @@ describe("personal high score", () => {
     const reloaded = await import("./game-store");
     expect(reloaded.useGameStore.getState().highScore).toBe(100);
   });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("previews a requested placement and commits only the owned worker reply", async () => {
+  const commands: ResolverCommand[] = [];
+  let deliver: ((message: ResolverReply) => void) | undefined;
+  class FakeWorker extends EventTarget {
+    constructor() {
+      super();
+      deliver = (message) => this.dispatchEvent(new MessageEvent("message", { data: message }));
+    }
+    postMessage(command: ResolverCommand) { commands.push(command); }
+    terminate() { /* test worker */ }
+  }
+  vi.stubGlobal("Worker", FakeWorker);
+  const { useGameStore } = await import("./game-store");
+  const game: GameState = {
+    slots: createEmptySlots().map((slot) => slot.id === "a0" ? {
+      ...slot, plate: { id: "five", slices: Array.from({ length: 5 }, () => ({ cakeTypeId: "strawberry" as const })) },
+    } : slot),
+    tray: [{ id: "one", slices: [{ cakeTypeId: "strawberry" }] }, { id: "next", slices: [{ cakeTypeId: "mint" }] }],
+    score: 0, cakesCleared: 0, status: "playing", randomSeed: 42,
+  };
+  useGameStore.setState({ game, selectedPlateId: "one" });
+  useGameStore.getState().placeSelectedPlate("a1");
+  const pending = useGameStore.getState().pendingPlacement;
+  expect(pending?.startState.tray.map((plate) => plate.id)).toEqual(["next"]);
+  expect(useGameStore.getState().game).toBe(game);
+  useGameStore.getState().placeSelectedPlate("a2");
+  const first = commands.find((command) => command.type === "resolve");
+  if (first === undefined || deliver === undefined) throw new Error("Expected worker request");
+  expect(commands.filter((command) => command.type === "resolve")).toHaveLength(1);
+  const candidates = planResolution(first.request.startState, first.request.targetSlotId).candidates;
+  deliver({ type: "resolved", id: first.id, candidates });
+  expect(useGameStore.getState().game.score).toBe(100);
+  expect(useGameStore.getState().pendingPlacement).toBeNull();
+  expect(useGameStore.getState().history).toHaveLength(1);
+  const last = commands.at(-1);
+  expect(last).toMatchObject({ type: "schedule", game: useGameStore.getState().game, selectedPlateId: "next" });
+
+  useGameStore.setState({ game, selectedPlateId: "one", presentation: null });
+  useGameStore.getState().placeSelectedPlate("a1");
+  const second = commands.filter((command) => command.type === "resolve").at(-1);
+  if (second === undefined) throw new Error("Expected second request");
+  useGameStore.getState().restart();
+  const restarted = useGameStore.getState().game;
+  deliver({ type: "resolved", id: second.id, candidates });
+  expect(useGameStore.getState().game).toBe(restarted);
+  expect(useGameStore.getState().pendingPlacement).toBeNull();
+  expect(useGameStore.getState().history).toHaveLength(0);
 });
