@@ -112,6 +112,14 @@ button:focus-visible {
   line-height: 1.05;
   animation: value-pop 300ms cubic-bezier(.2,.9,.3,1.2);
 }
+.hud__record-label { margin-top: 3px; }
+.hud__record {
+  font-size: .95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
 .hud__title {
   display: inline-flex;
   align-items: center;
