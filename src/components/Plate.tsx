@@ -1,9 +1,10 @@
 import { GAME_CONFIG } from "../game/config";
 import type { Plate as PlateType } from "../game/types";
-import { CAKE_PLATE_ASSET } from "../presentation/cake-assets";
-import { CAKE_CENTER, CAKE_HEIGHT, visibleSectors } from "../presentation/cake-geometry";
+import { CAKE_HEIGHT, visibleSectors } from "../presentation/cake-geometry";
+import { CENTER_WORLD_POSITION, createObjectProjection, type ObjectProjection } from "../presentation/camera";
 import { sortSlicesByType } from "../presentation/plate-geometry";
 import { CakeBody } from "./CakeBody";
+import { PlateArt } from "./PlateArt";
 import { useCakeRotation } from "./use-cake-motion";
 
 function Face({ medallion = false }: { medallion?: boolean }) {
@@ -27,34 +28,42 @@ function Face({ medallion = false }: { medallion?: boolean }) {
   );
 }
 
-export function Plate({
-  plate,
-  compact = false,
-  rotationDegrees = 0,
-  animateRotation = false,
-  hiddenSliceIndexes,
-}: {
+type PlateSceneProps = Readonly<{
   plate: PlateType;
-  compact?: boolean;
+  projection: ObjectProjection;
   rotationDegrees?: number;
   animateRotation?: boolean;
   hiddenSliceIndexes?: ReadonlySet<number>;
-}) {
+}>;
+
+export function PlateScene({ plate, projection, rotationDegrees = 0, animateRotation = false, hiddenSliceIndexes }: PlateSceneProps) {
   const sectors = visibleSectors(sortSlicesByType(plate.slices), hiddenSliceIndexes);
   const visibleSliceCount = sectors.filter((flavor) => flavor !== null).length;
   const displayRotation = useCakeRotation(rotationDegrees, animateRotation);
   const isFullCake = visibleSliceCount === GAME_CONFIG.plateCapacity;
+  const facePoint = projection.project(0, 0, CAKE_HEIGHT);
 
   return (
+    <>
+      <PlateArt projection={projection}/>
+      <CakeBody sectors={sectors} rotation={displayRotation} projection={projection}/>
+      {isFullCake && (
+        <g aria-hidden="true" transform={`translate(${facePoint.x} ${facePoint.y}) scale(${.62 * facePoint.scale})`}>
+          <Face medallion/>
+        </g>
+      )}
+    </>
+  );
+}
+
+// Tray and game-over art use a standalone view centered on the same camera.
+const previewProjection = createObjectProjection(CENTER_WORLD_POSITION);
+
+export function Plate({ plate, compact = false }: { plate: PlateType; compact?: boolean }) {
+  return (
     <div className={compact ? "plate plate--compact" : "plate"}>
-      <svg viewBox="0 0 100 100" role="img" aria-label={`${visibleSliceCount} cake slices`}>
-        <image href={CAKE_PLATE_ASSET} x="0" y="0" width="100" height="100" className="plate__art"/>
-        <CakeBody sectors={sectors} rotation={displayRotation}/>
-        {isFullCake && (
-          <g aria-hidden="true" transform={`translate(${CAKE_CENTER.x} ${CAKE_CENTER.y - CAKE_HEIGHT}) scale(.62)`}>
-            <Face medallion/>
-          </g>
-        )}
+      <svg viewBox="0 0 100 100" role="img" aria-label={`${plate.slices.length} cake slices`}>
+        <PlateScene plate={plate} projection={previewProjection}/>
       </svg>
     </div>
   );

@@ -1,40 +1,44 @@
 import { useId } from "react";
 import type { CakeTypeId } from "../game/types";
 import {
-  arcPath, CAKE_HEIGHT, CAKE_RADIUS, creamWallPath, cutPath, groupCakeSegments,
-  projectCakePoint, seamPath, sectorBoundary, sectorPath, segmentInterval,
-  visibleCutFaces, visibleOuterArcs, wallPath, type CakeSector,
+  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, createCakeGeometry,
+  groupCakeSegments, sectorBoundary, segmentInterval, visibleCutFaces, visibleOuterArcs,
+  type CakeSector,
 } from "../presentation/cake-geometry";
+import type { ObjectProjection } from "../presentation/camera";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { CakeTopping } from "./CakeTopping";
 
 type CakeBodyProps = Readonly<{
   sectors: readonly CakeSector[];
   rotation: number;
+  projection: ObjectProjection;
   lift?: number;
 }>;
 
 /** A fixed-camera extruded cake; the same body is used on plates and in flight. */
-export function CakeBody({ sectors, rotation, lift = 0 }: CakeBodyProps) {
+export function CakeBody({ sectors, rotation, projection, lift = 0 }: CakeBodyProps) {
+  const { arcPath, creamWallPath, cutPath, projectCakePoint, seamPath, sectorPath, wallPath } = createCakeGeometry(projection, lift);
+  const groundGeometry = createCakeGeometry(projection);
   const uid = `cake-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const segments = groupCakeSegments(sectors);
   const flavors = [...new Set(segments.map((segment) => segment.flavor))];
   const intervals = segments.map((segment) => ({ ...segment, ...segmentInterval(segment, rotation) }));
   const fill = (flavor: CakeTypeId, material: string) => `url(#${uid}-${flavor}-${material})`;
   const crumbs = `url(#${uid}-crumbs)`;
-  const cutFaces = visibleCutFaces(sectors, rotation);
+  const cutFaces = visibleCutFaces(sectors, rotation, projection.cameraDirection);
   const toppings = sectors.flatMap((flavor, index) => {
     if (flavor === null) return [];
     const point = projectCakePoint(sectorBoundary(index, rotation) + 30, 26, CAKE_HEIGHT + 1);
     return [{ flavor, index, ...point }];
-  }).sort((left, right) => left.y - right.y);
+  }).sort((left, right) => right.depth - left.depth);
 
   if (segments.length === 0) return null;
 
   return (
     <g aria-hidden="true">
       <defs>
-        <filter id={`${uid}-contact`} x="-20%" y="-30%" width="140%" height="160%" colorInterpolationFilters="sRGB">
+        <filter id={`${uid}-contact`} filterUnits="userSpaceOnUse" x="-15" y="-15" width="130" height="140" colorInterpolationFilters="sRGB">
           <feGaussianBlur stdDeviation={1.5 + lift * .12}/>
         </filter>
         <radialGradient id={`${uid}-topping-shadow`}>
@@ -75,25 +79,25 @@ export function CakeBody({ sectors, rotation, lift = 0 }: CakeBodyProps) {
       </defs>
       {/* Shadows remain on the support plane when the cake rises. */}
       <g transform={`translate(1.2 ${1.5 + lift * .18})`} opacity={.24 / (1 + lift * .14)} filter={`url(#${uid}-contact)`}>
-        {intervals.map((interval) => <path key={interval.startIndex} d={sectorPath(interval, 0)} fill="#81523d"/>)}
+        {intervals.map((interval) => <path key={interval.startIndex} d={groundGeometry.sectorPath(interval, 0)} fill="#81523d"/>)}
       </g>
-      <g transform={`translate(0 ${-lift})`}>
+      <g>
         {cutFaces.map(({ angle, flavor }) => (
           <g key={angle}>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={fill(flavor, "sponge")}/>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill={crumbs}/>
-            <path d={cutPath(angle, 5, 9, rotation)} fill={fill(flavor, "cream")}/>
-            <path d={cutPath(angle, 11.5, CAKE_HEIGHT)} fill={CAKE_MATERIALS[flavor].shade}/>
+            <path d={cutPath(angle, CREAM_BOTTOM, CREAM_TOP, rotation)} fill={fill(flavor, "cream")}/>
+            <path d={cutPath(angle, FROSTING_BOTTOM, CAKE_HEIGHT)} fill={CAKE_MATERIALS[flavor].shade}/>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill="#8b553d" opacity={.06 + .05 * Math.sin(angle * Math.PI / 180)}/>
             <path d={cutPath(angle, 0, CAKE_HEIGHT)} fill="none" stroke="#96684f" strokeWidth=".65" strokeLinejoin="round"/>
           </g>
         ))}
-        {intervals.flatMap((interval) => visibleOuterArcs(interval).map((arc) => (
+        {intervals.flatMap((interval) => visibleOuterArcs(interval, projection.cameraDirection).map((arc) => (
           <g key={`${interval.startIndex}-${arc.start}`}>
             <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={fill(interval.flavor, "sponge")}/>
             <path d={wallPath(arc, 0, CAKE_HEIGHT)} fill={crumbs}/>
             <path d={creamWallPath(arc, rotation)} fill={fill(interval.flavor, "cream")}/>
-            <path d={wallPath(arc, 11.5, CAKE_HEIGHT)} fill={CAKE_MATERIALS[interval.flavor].shade}/>
+            <path d={wallPath(arc, FROSTING_BOTTOM, CAKE_HEIGHT)} fill={CAKE_MATERIALS[interval.flavor].shade}/>
             <path d={wallPath(arc, 0, 1.4)} fill="#895337" opacity=".17"/>
             <path d={arcPath(arc.start, arc.end, CAKE_RADIUS, 0)} fill="none" stroke="#9d6f51" strokeWidth=".65"/>
           </g>
@@ -121,8 +125,8 @@ export function CakeBody({ sectors, rotation, lift = 0 }: CakeBodyProps) {
             <path d={seamPath(index, rotation)} stroke={CAKE_MATERIALS[flavor].seam} strokeWidth=".65" opacity=".48"/>
           </g>
         ) : null)}
-        {toppings.map(({ flavor, index, x, y }) => (
-          <g key={index} transform={`translate(${x} ${y})`}><CakeTopping flavor={flavor} uid={uid}/></g>
+        {toppings.map(({ flavor, index, x, y, scale }) => (
+          <g key={index} transform={`translate(${x} ${y}) scale(${scale})`}><CakeTopping flavor={flavor} uid={uid}/></g>
         ))}
       </g>
     </g>

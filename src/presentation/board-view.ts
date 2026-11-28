@@ -1,4 +1,4 @@
-import { SLOT_LAYOUT } from "../game/geometry";
+import { getSlotWorldPosition, type WorldPosition } from "./camera";
 import type { BoardSlot, CakeTypeId, GameState, SlotId, TransferEvent } from "../game/types";
 import { getPresentationFrame, getPresentationStep, type Presentation } from "./model";
 import {
@@ -9,10 +9,7 @@ import {
   sortSlicesByType,
 } from "./plate-geometry";
 
-export type SlotCenter = {
-  x: number;
-  y: number;
-};
+export type SlotCenter = WorldPosition;
 
 export type SliceFlightView = {
   event: TransferEvent;
@@ -39,16 +36,8 @@ type IncomingWedge = {
   indexes: number[];
 };
 
-const slotPositions = new Map(SLOT_LAYOUT.map((slot) => [slot.id, slot]));
-
-export function getSlotCenter(slotId: SlotId): SlotCenter {
-  const slot = slotPositions.get(slotId);
-  if (slot === undefined) return { x: 50, y: 50 };
-  return {
-    x: (slot.column + 0.5) * 25,
-    y: (slot.row + 0.5) * 20,
-  };
-}
+/** World-space center, not screen percentages. */
+export const getSlotCenter = getSlotWorldPosition;
 
 function getIncomingWedges(presentation: Presentation, stepIndex: number): ReadonlyMap<SlotId, IncomingWedge> {
   const incoming = new Map<SlotId, IncomingWedge>();

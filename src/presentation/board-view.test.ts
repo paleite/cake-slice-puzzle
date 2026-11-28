@@ -214,8 +214,8 @@ describe("board view", () => {
     expect(view.clearingSlotIds.size).toBe(0);
   });
 
-  it("maps grid slots to percentage centers", () => {
-    expect(getSlotCenter("a0")).toEqual({ x: 12.5, y: 10 });
-    expect(getSlotCenter("e3")).toEqual({ x: 87.5, y: 90 });
+  it("maps grid slots to world centers", () => {
+    expect(getSlotCenter("a0")).toEqual({ x: -165, y: -212 });
+    expect(getSlotCenter("e3")).toEqual({ x: 165, y: 212 });
   });
 });
