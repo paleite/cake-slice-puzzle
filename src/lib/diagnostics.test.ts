@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDiagnostics } from "./diagnostics";
 
-const defaults = { graphics: "enhanced", noMotion: false, speculationEnabled: true, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
+const defaults = { graphics: "enhanced", noMotion: false, speculationEnabled: true, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
 
 describe("diagnostic URL flags", () => {
   it("uses filter capability detection only when no graphics override is provided", () => {
@@ -46,4 +46,11 @@ it("applies cycler presets without leaking options between modes", () => {
   expect(readDiagnostics("?diagnostic=9", true)).toEqual({ ...defaults, renderer: "pixi", pixelRatio: 1 });
   expect(readDiagnostics("?diagnostic=99", true)).toEqual(defaults);
   expect(readDiagnostics("?diagnostic=2&noBackground=0", true)).toEqual(defaults);
+});
+
+it("isolates countertop, fixed overlay and CSS shadows independently", () => {
+  expect(readDiagnostics("?noCountertop=1", true)).toEqual({ ...defaults, noCountertop: true });
+  expect(readDiagnostics("?noOverlay=1", true)).toEqual({ ...defaults, noOverlay: true });
+  expect(readDiagnostics("?noShadows=1", true)).toEqual({ ...defaults, noShadows: true });
+  expect(readDiagnostics("?diagnosticTest=1&renderer=pixi&noOverlay=1&pixelRatio=1", true)).toEqual({ ...defaults, renderer: "pixi", noOverlay: true, pixelRatio: 1 });
 });

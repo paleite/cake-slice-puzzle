@@ -295,6 +295,43 @@ try {
     assert.equal(await panel.count(), 0);
     assert.deepEqual(errors, []);
     console.log("Diagnostic cycler: all 12 modes, navigation and persisted state verified");
+    await page.goto(url + "?diagnostics=1");
+    await page.getByRole("heading", { name: "Rendering diagnostics", exact: true }).waitFor();
+    assert.equal(await page.locator(".game-shell, canvas, svg").count(), 0);
+    assert.equal(await page.evaluate(() => document.styleSheets.length), 0);
+    assert.equal(await page.evaluate(() => window.diagnosticWorkerStarts), 0);
+    await page.getByLabel("Result: 1. Plain HTML", { exact: true }).selectOption("Stable");
+    await page.getByRole("link", { name: "A. No countertop", exact: true }).click();
+    await page.locator(".game-shell").waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
+    assert.notEqual(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
+    await page.goBack();
+    await page.getByLabel("Result: A. No countertop", { exact: true }).selectOption("Black");
+    await page.getByLabel("Board renderer", { exact: false }).selectOption("pixi");
+    await page.getByLabel("Disable Fixed repeating SVG overlay only", { exact: true }).check();
+    await page.getByLabel("Disable Pixi framebuffer above 1x", { exact: true }).check();
+    await page.getByRole("link", { name: "Open custom test", exact: true }).click();
+    await page.locator(".board-pixi[data-state=ready] canvas").waitFor({ state: "visible" });
+    assert.equal(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
+    assert.equal(await page.locator("html").getAttribute("data-countertop"), "on");
+    assert.equal(await page.locator("html").getAttribute("data-overlay"), "off");
+    assert.equal(await page.locator("#diagnostic-cycler").getByRole("link", { name: "Matrix" }).count(), 1);
+    await page.goBack();
+    await page.getByLabel("Result: custom combination", { exact: true }).selectOption("Partial");
+    const report = await page.getByLabel("Diagnostic report", { exact: true }).inputValue();
+    assert.match(report, /1\. Plain HTML: Stable/);
+    assert.match(report, /A\. No countertop: Black/);
+    assert.match(report, /Custom .*renderer=pixi.*noOverlay=1.*pixelRatio=1: Partial/);
+    await page.reload();
+    await page.getByRole("heading", { name: "Rendering diagnostics", exact: true }).waitFor();
+    assert.equal(await page.getByLabel("Diagnostic report", { exact: true }).inputValue(), report);
+    assert.equal(await page.getByLabel("Disable Fixed repeating SVG overlay only", { exact: true }).isChecked(), true);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:high-score:v1"))), 22600);
+    assert.deepEqual(errors, []);
+    console.log("Diagnostic matrix: independent backgrounds, custom combination, report and persistence verified");
+
   } finally {
     await cycleContext.close();
   }

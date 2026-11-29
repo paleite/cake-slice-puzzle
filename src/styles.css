@@ -619,3 +619,13 @@ button:focus-visible {
 :root[data-viewport="css"] .game-shell { height: 100dvh; max-height: 100dvh; }
 .diagnostic-hud-placeholder { min-height: 64px; }
 .diagnostic-tray-placeholder { min-height: 100px; }
+
+/* Independently isolate the two background surfaces and CSS shadows. */
+:root[data-countertop="off"] body { background: #fce4dc; }
+:root[data-overlay="off"] .game-shell::before { content: none; background-image: none; }
+:root[data-shadows="off"] *,
+:root[data-shadows="off"] *::before,
+:root[data-shadows="off"] *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
