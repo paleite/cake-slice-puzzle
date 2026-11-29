@@ -1,17 +1,21 @@
 import { diagnostics } from "./lib/diagnostics";
 import { DIAGNOSTIC_MODES, getDiagnosticMode } from "./lib/diagnostic-modes";
+import { mountDiagnosticLauncher } from "./lib/diagnostic-launcher";
 
 // Deliberately outside the React root and its CSS. Navigation starts a fresh
 // document: diagnostics are read once, not hot-swapped into live resources.
 const mode = getDiagnosticMode(window.location.search);
-if (mode !== null) {
+const query = new URLSearchParams(window.location.search);
+const launcher = query.get("diagnostics") === "1";
+const custom = query.get("diagnosticTest") === "1";
+if (!launcher && (mode !== null || custom)) {
   const panel = document.createElement("nav");
   panel.id = "diagnostic-cycler";
   panel.setAttribute("aria-label", "Rendering diagnostics");
   panel.style.cssText = "position:absolute;top:0;left:0;right:0;z-index:2147483647;background:white;color:black;font:14px system-ui;padding:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
   const label = document.createElement("strong");
-  label.textContent = `${mode + 1}/${DIAGNOSTIC_MODES.length} · ${DIAGNOSTIC_MODES[mode].name}`;
-  label.title = DIAGNOSTIC_MODES[mode].description;
+  label.textContent = mode === null ? "Custom diagnostic" : `${mode + 1}/${DIAGNOSTIC_MODES.length} · ${DIAGNOSTIC_MODES[mode].name}`;
+  if (mode !== null) label.title = DIAGNOSTIC_MODES[mode].description;
   panel.append(label);
   const link = (text: string, index: number | null) => {
     const anchor = document.createElement("a");
@@ -23,10 +27,15 @@ if (mode !== null) {
     anchor.style.cssText = "color:#003a88;padding:6px;display:inline-block;";
     return anchor;
   };
-  panel.append(link("Previous", (mode + DIAGNOSTIC_MODES.length - 1) % DIAGNOSTIC_MODES.length), link("Next", (mode + 1) % DIAGNOSTIC_MODES.length), link("Exit", null));
+  if (mode !== null) panel.append(link("Previous", (mode + DIAGNOSTIC_MODES.length - 1) % DIAGNOSTIC_MODES.length), link("Next", (mode + 1) % DIAGNOSTIC_MODES.length));
+  const matrix = link("Matrix", null);
+  matrix.href = "?diagnostics=1";
+  panel.append(matrix, link("Exit", null));
   document.body.append(panel);
 }
-if (diagnostics.minimal) {
+if (launcher) {
+  mountDiagnosticLauncher();
+} else if (diagnostics.minimal) {
   document.body.style.cssText = "margin:0;background:#fff;color:#111;font:18px system-ui;";
   const root = document.getElementById("root");
   if (root !== null) {

@@ -10,6 +10,9 @@ document.documentElement.dataset.graphics = diagnostics.graphics;
 document.documentElement.dataset.motion = diagnostics.noMotion ? "off" : "system";
 document.documentElement.dataset.gradients = diagnostics.noGradients ? "off" : "on";
 document.documentElement.dataset.background = diagnostics.noBackground ? "off" : "on";
+document.documentElement.dataset.countertop = diagnostics.noBackground || diagnostics.noCountertop ? "off" : "on";
+document.documentElement.dataset.overlay = diagnostics.noBackground || diagnostics.noOverlay ? "off" : "on";
+document.documentElement.dataset.shadows = diagnostics.noShadows ? "off" : "on";
 document.documentElement.dataset.viewport = diagnostics.noViewportSync ? "css" : "sync";
 
 // prompt mode keeps updates from reloading the running game; Workbox skipWaiting

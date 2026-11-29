@@ -11,6 +11,9 @@ export type Diagnostics = Readonly<{
   renderer: "shared" | "split" | "pixi";
   noBoard: boolean;
   noBackground: boolean;
+  noCountertop: boolean;
+  noOverlay: boolean;
+  noShadows: boolean;
   noTray: boolean;
   noHud: boolean;
   noViewportSync: boolean;
@@ -36,6 +39,9 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
     renderer: requestedRenderer === "split" || requestedRenderer === "pixi" ? requestedRenderer : "shared",
     noBoard: parameters.get("noBoard") === "1",
     noBackground: parameters.get("noBackground") === "1",
+    noCountertop: parameters.get("noCountertop") === "1",
+    noOverlay: parameters.get("noOverlay") === "1",
+    noShadows: parameters.get("noShadows") === "1",
     noTray: parameters.get("noTray") === "1",
     noHud: parameters.get("noHud") === "1",
     noViewportSync: parameters.get("noViewportSync") === "1",
