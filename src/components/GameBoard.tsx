@@ -124,7 +124,7 @@ export function GameBoard() {
           {split && rewards}
         </>
       )}
-      {!diagnostics.noBoard && presentation?.phase === "activate" && <ActivationWave key={presentation.id} presentation={presentation}/>}
+      {!diagnostics.noBoard && presentation !== null && <ActivationWave key={presentation.id} presentation={presentation}/>}
       {!diagnostics.noBoard && sceneSlots.map(({ slot, position, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const label = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;

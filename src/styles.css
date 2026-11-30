@@ -604,8 +604,9 @@ button:focus-visible {
 }
 @keyframes activation-ring {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.86); }
-  25% { opacity: .9; }
-  65% { opacity: .65; }
+  12% { opacity: .9; }
+  20% { opacity: .9; }
+  65% { opacity: .28; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
 }
 @media (prefers-reduced-motion: reduce) {

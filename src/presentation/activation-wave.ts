@@ -9,7 +9,11 @@ export type ActivationMark = Readonly<{ slotId: SlotId; flavor: CakeTypeId; dist
  * actually transfer in the certified plan, tracing their initial connectivity
  * from the placement. No change to candidate eligibility or game state. */
 export function buildActivationWave(presentation: Presentation | null): readonly ActivationMark[] {
-  if (presentation?.phase !== "activate") return [];
+  if (presentation === null || (presentation.phase !== "activate" && presentation.phase !== "rotate")) return [];
+  // Keep the original wave alive through the first rotation so its CSS
+  // animations can finish. Later transfer beats must not replay activation.
+  if (!presentation.steps[presentation.index]?.events.some((event) => event.type === "transfer")) return [];
+  if (presentation.steps.slice(0, presentation.index).some((step) => step.events.some((event) => event.type === "transfer"))) return [];
   const slots = getPresentationFrame(presentation).slots;
   const byId = new Map(slots.map((slot) => [slot.id, slot.plate]));
   const activeFlavors = new Set(presentation.steps.slice(presentation.index).flatMap((step) =>
@@ -30,8 +34,10 @@ export function buildActivationWave(presentation: Presentation | null): readonly
       }
     }
   }
-  const durationMs = 150;
+  // Preserve the original onset schedule independently of the longer fade.
+  const durationMs = 280;
+  const staggerWindowMs = STEP_TIMING.activationMs - 150;
   const maxDistance = Math.max(1, ...marks.map((mark) => mark.distance));
-  const interval = Math.min(65, (STEP_TIMING.activationMs - durationMs) / maxDistance);
+  const interval = Math.min(65, staggerWindowMs / maxDistance);
   return marks.map((mark) => ({ ...mark, delayMs: mark.distance * interval, durationMs }));
 }
