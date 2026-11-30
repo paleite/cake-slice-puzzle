@@ -43,9 +43,10 @@ describe("activation wave", () => {
       { slotId: "a1", flavor: "strawberry", distance: 2 },
     ]);
     expect(marks[0].delayMs).toBe(0);
-    expect(marks[1].delayMs).toBeGreaterThan(0);
-    expect(marks[2].delayMs).toBeGreaterThan(marks[1].delayMs);
-    expect(marks.every((mark) => mark.delayMs + mark.durationMs <= STEP_TIMING.activationMs)).toBe(true);
+    expect(marks.map((mark) => mark.delayMs)).toEqual([0, 65, 130]);
+    expect(marks.every((mark) => mark.durationMs === 280)).toBe(true);
+    expect(marks.some((mark) => mark.delayMs + mark.durationMs > STEP_TIMING.activationMs)).toBe(true);
+    expect(marks.every((mark) => mark.delayMs + mark.durationMs <= STEP_TIMING.activationMs + STEP_TIMING.rotateMs)).toBe(true);
     const view = buildBoardView(result.state, presentation);
     expect(view.slots).toBe(initial.slots);
     expect(view.isAnimating).toBe(true);
@@ -55,7 +56,11 @@ describe("activation wave", () => {
     expect(getPresentationScore(presentation)).toBe(19500);
     const rotated = finishPresentationStep(presentation)!;
     expect(rotated.phase).toBe("rotate");
-    expect(buildActivationWave(rotated)).toEqual([]);
+    expect(buildActivationWave(rotated)).toEqual(marks);
+    const resolving = finishPresentationStep(rotated)!;
+    expect(buildActivationWave(resolving)).toEqual([]);
+    expect(buildActivationWave({ ...rotated, index: 1 })).toEqual([]);
+    expect(buildActivationWave(null)).toEqual([]);
     expect(result.state.slots.find((slot) => slot.id === "b2")?.plate).toEqual(initial.slots.find((slot) => slot.id === "b2")?.plate);
   });
 

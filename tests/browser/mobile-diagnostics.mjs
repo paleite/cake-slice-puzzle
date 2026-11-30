@@ -196,6 +196,42 @@ try {
         assert.equal(await page.locator(".activation-wave__ring[data-distance=\"0\"][data-slot=\"b0\"][data-flavor=\"mint\"]").count(), 1, label + ": activation origin");
         assert.equal(await page.locator(".activation-wave__ring[data-distance=\"1\"][data-slot=\"b1\"][data-flavor=\"mint\"]").count(), 1, label + ": connected neighbor");
         assert.equal(await page.locator(".activation-wave__ring").count(), 2, label + ": only matching component");
+        const fade = await page.locator(".activation-wave").evaluate(async (wave) => {
+          const ring = wave.querySelector('.activation-wave__ring[data-distance="1"]');
+          const animation = ring?.getAnimations()[0];
+          const effect = animation?.effect;
+          if (!ring || !animation || !effect) throw new Error("Missing activation animation");
+          const keyframes = effect.getKeyframes();
+          const duration = effect.getTiming().duration;
+          // Observe the phase boundary in the page, not through polling the
+          // short rotation beat from the Playwright process.
+          if (wave.dataset.phase === "activate") {
+            await new Promise((resolve, reject) => {
+              const observer = new MutationObserver(() => {
+                if (wave.dataset.phase !== "rotate") return;
+                observer.disconnect();
+                clearTimeout(timeout);
+                resolve();
+              });
+              const timeout = setTimeout(() => {
+                observer.disconnect();
+                reject(new Error("Activation overlay did not survive into rotation"));
+              }, 1500);
+              observer.observe(wave, { attributes: true, attributeFilter: ["data-phase"] });
+            });
+          }
+          return {
+            duration,
+            opacity: keyframes.map(frame => Number(frame.opacity)),
+            sameRing: wave.querySelector('.activation-wave__ring[data-distance="1"]') === ring,
+            sameAnimation: ring.getAnimations().includes(animation),
+            phase: wave.dataset.phase,
+          };
+        });
+        assert.equal(fade.duration, 280, label + ": longer ring fade");
+        assert.deepEqual(fade.opacity, [0, .9, .9, .28, 0], label + ": gradual opacity decay");
+        assert.equal(fade.phase, "rotate", label);
+        assert.ok(fade.sameRing && fade.sameAnimation, label + ": fade continues without remount or restart");
         await page.locator(".activation-wave").waitFor({ state: "detached" });
       }
       if (variant.split) await page.locator('.board-split-art[data-kind="flight"]').first().waitFor({ state: "visible" });

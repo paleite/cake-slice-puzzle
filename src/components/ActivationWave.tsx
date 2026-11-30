@@ -8,7 +8,7 @@ export function ActivationWave({ presentation }: { presentation: Presentation | 
   const marks = buildActivationWave(presentation);
   if (marks.length === 0) return null;
   return (
-    <div className="activation-wave" aria-hidden="true" data-phase="activate">
+    <div className="activation-wave" aria-hidden="true" data-phase={presentation?.phase}>
       {marks.map((mark, index) => {
         const position = getSlotWorldPosition(mark.slotId);
         const center = projectBoard({ ...position, z: 0 });
