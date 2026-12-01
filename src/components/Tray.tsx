@@ -1,3 +1,4 @@
+import { memo } from "react";
 import trayDivider from "../assets/cake/tray-divider.svg";
 import traySurface from "../assets/cake/tray-surface.svg";
 import compatibleTraySurface from "../assets/cake/tray-surface-compatible.svg";
@@ -14,7 +15,7 @@ const traySurfaceAsset = diagnostics.noGradients
   ? (enhancedGraphics ? flatTraySurface : flatCompatibleTraySurface)
   : (enhancedGraphics ? traySurface : compatibleTraySurface);
 
-export function Tray() {
+export const Tray = memo(function Tray() {
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
   const pending = useGameStore((state) => state.pendingPlacement !== null);
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
@@ -47,4 +48,4 @@ export function Tray() {
       </div>
     </section>
   );
-}
+});

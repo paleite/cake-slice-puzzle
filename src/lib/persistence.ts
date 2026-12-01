@@ -1,3 +1,4 @@
+import { debugCount } from "./performance-debug";
 import { z } from "zod";
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
@@ -39,7 +40,11 @@ export function loadGame(): GameState | null {
 
 export function saveGame(state: GameState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    if (localStorage.getItem(STORAGE_KEY) === serialized) return;
+    localStorage.setItem(STORAGE_KEY, serialized);
+    debugCount("storage.gameWrites");
+    debugCount("storage.gameCharacters", serialized.length);
   } catch {
     // Storage can be unavailable (private mode) or full; the game keeps running without persistence.
   }
@@ -64,6 +69,7 @@ export function recordHighScore(score: number): number {
   if (highScore > storedHighScore) {
     try {
       localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(highScore));
+      debugCount("storage.highScoreWrites");
     } catch {
       // Keep the in-memory record if storage is unavailable or full.
     }

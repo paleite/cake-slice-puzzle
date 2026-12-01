@@ -1,3 +1,4 @@
+import { debugCount } from "../lib/performance-debug";
 import { useId } from "react";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import type { CakeTypeId } from "../game/types";
@@ -23,6 +24,7 @@ type CakeBodyProps = Readonly<{
 
 /** A fixed-camera extruded cake; the same body is used on plates and in flight. */
 export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffsets }: CakeBodyProps) {
+  debugCount("svg.cakeBuilds");
   const { arcPath, creamWallPath, cutPath, projectCakePoint, seamPath, sectorPath, wallPath } = createCakeGeometry(projection, lift);
   const groundGeometry = createCakeGeometry(projection);
   const uid = `cake-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;

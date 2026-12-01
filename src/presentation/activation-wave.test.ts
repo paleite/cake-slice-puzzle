@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createEmptySlots } from "../game/geometry";
 import { resolveBoard } from "../game/resolver";
 import type { CakeTypeId, GameState, SlotId } from "../game/types";
-import { buildActivationWave } from "./activation-wave";
+import { buildActivationWave, buildPotentialActivationWave } from "./activation-wave";
 import { buildBoardView } from "./board-view";
 import { createPresentation, finishPresentationStep, getPresentationScore } from "./model";
 import { STEP_TIMING, getBeatDurationMs } from "./timing";
@@ -73,4 +73,13 @@ describe("activation wave", () => {
     expect(marks.filter((mark) => mark.flavor === "lemon").map((mark) => mark.slotId)).toEqual(["b1", "b0", "c0"]);
     expect(marks.some((mark) => mark.slotId === "c1")).toBe(false);
   });
+});
+
+it("previews only origin-connected flavors with neighbors before the exact result exists", () => {
+  const initial = state({ b1: ["mint", "lemon", "orange"], a1: ["mint"], a0: ["mint"], b0: ["lemon"], c1: ["strawberry"] });
+  const marks = buildPotentialActivationWave({ startState: initial, targetSlotId: "b1" });
+  expect(marks.filter(mark => mark.flavor === "mint").map(mark => mark.slotId)).toEqual(["b1", "a1", "a0"]);
+  expect(marks.filter(mark => mark.flavor === "lemon").map(mark => mark.slotId)).toEqual(["b1", "b0"]);
+  expect(marks.some(mark => mark.flavor === "orange" || mark.slotId === "c1")).toBe(false);
+  expect(buildPotentialActivationWave({ startState: state({ b1: ["orange"] }), targetSlotId: "b1" })).toEqual([]);
 });

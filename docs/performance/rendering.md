@@ -8,25 +8,25 @@
 
 Source: `src/components/PixiBoard.tsx`, `src/presentation/pixi-board-art.ts`, `pixi-cake-details.ts`, `board-view.ts`. Pixi autoStart and sharedTicker are false; application RAF is finite. Full scene reconstruction on active frames is confirmed, not an idle infinite loop. Water Sort provides a retained-resource comparison, not proof that Pixi solves the Redmi issue.
 
-- [ ] **PIX-01 · P1 · PLANNED — Static tabletop and fixed plate geometry.** Depends OBS-02 counters.
+- [ ] **PIX-01 · P1 · EXPERIMENTAL — Static tabletop and fixed plate geometry.** Depends OBS-02 counters.
   - [ ] Construct tabletop and fixed projection per slot once; split ceramic geometry from animated cake and flight geometry; rebuild only when geometry/style inputs genuinely change or context is restored.
   - [ ] Track geometry creation and rebuild counts; verify all 20 slots, projection, depth order, bounds, shadows/toppings/smiley and resize parity. No static rebuild per frame.
   - Trade-off: additional retained objects/memory and ownership boundaries; avoid caching unbounded variants.
   - Evidence: full tabletop/slot clear in drawPixiBoard source.
 
-- [ ] **PIX-02 · P1 · PLANNED — Dirty-slot retained rendering.** Depends PIX-01.
+- [ ] **PIX-02 · P1 · EXPERIMENTAL — Dirty-slot retained rendering.** Depends PIX-01.
   - [ ] Define stable render keys including slice counts/order, hidden slices, rotation/sector pose and visual policy; track changed slots explicitly, reuse Graphics/GraphicsContext or suitable cached resources, keep flight layer separate.
   - [ ] Preserve actual perspective, layering and clear effects; when clearing, animate scale/rotation/opacity of existing art if equivalent rather than retessellating; regenerate only geometry requiring changed projection.
   - [ ] Tests: static slots untouched during one/two/three plate rotations, flight and clear; no leftover graphics after emptying, restart, context restore. Screenshot/pixel tolerance and visual checks across resolutions.
   - Trade-off: invalidation correctness and retained GPU memory; do not assume transform-only rotation is equivalent to perspective projection.
 
-- [ ] **PIX-03 · P1 · PLANNED — Draw only when presentation changes Pixi content.** Depends PIX-02 or independent phase gating.
+- [ ] **PIX-03 · P1 · EXPERIMENTAL — Draw only when presentation changes Pixi content.** Depends PIX-02 or independent phase gating.
   - [ ] Activation wave and HUD effects use HTML/CSS; render initial placed board once, no Pixi RAF for activation-only phase. Skip unchanged pose/settle beats; draw at final pose once; no idle RAF or render calls.
   - [ ] Use actual dirty signals, not every React commit; coordinate resize and animation invalidations to avoid duplicate draws in a frame.
   - [ ] Browser tests count RAF/draws during activation, rotation, resolve, settle and idle; assert visual fade continuity (#27) and no missing final frame.
   - Trade-off: need exact invalidation for transitions/resize; no intended visual cost.
 
-- [ ] **PIX-04 · P1 · PLANNED — Explicit renderer ownership.** Depends LIFE-01.
+- [ ] **PIX-04 · P1 · EXPERIMENTAL — Explicit renderer ownership.** Depends LIFE-01.
   - [ ] One owner for init, resize observer, context events, frame jobs, resources; handle async init after unmount, partial init failure, context lost/restore, repeated navigation; stop draws before destroy and clear references.
   - [ ] Controlled context recovery or explicit fallback/retry (no repeated recreation loop); test context loss, same owner throughout state updates and no draws after disposal. Inspect Pixi-owned internal timers/tickers/listeners; do not equate app autoStart=false with proof of library quiescence.
   - Trade-off: lifecycle code and tests; better failure diagnostics.
@@ -52,7 +52,7 @@ Source: `src/components/PixiBoard.tsx`, `src/presentation/pixi-board-art.ts`, `p
 
 Source: `src/components/Plate.tsx`, `PlateArt.tsx`, `CakeBody.tsx`, `SliceFlight.tsx`, `src/presentation/cake-geometry.ts`, `src/styles.css`.
 
-- [ ] **SVG-01 · P1 · PLANNED — Stable projections, plate art and static geometry.**
+- [ ] **SVG-01 · P1 · EXPERIMENTAL — Stable projections, plate art and static geometry.**
   - [ ] Precompute fixed slot projections, hit polygons, plate paths and tabletop; memoize static art with stable inputs, share immutable geometry not DOM nodes with duplicate SVG IDs.
   - [ ] Avoid recalculating plate ceramic geometry on every CakeBody rotation/sector progress; cache bounded per-slot/composition/style data, handle resize/renderer flags correctly.
   - [ ] Measure geometry-build and React-commit counts; preserve all visual geometry, unique gradient/filter IDs and accessible hit targets.
@@ -87,12 +87,12 @@ Source: `src/components/Plate.tsx`, `PlateArt.tsx`, `CakeBody.tsx`, `SliceFlight
 
 ![Before: many independent frame callbacks and repeated subtree work; after: active-only clock and isolated state subscriptions](animation-clock.svg)
 
-- [ ] **UI-01 · P1 · PLANNED — Avoid inactive renderer construction.**
+- [ ] **UI-01 · P1 · EXPERIMENTAL — Avoid inactive renderer construction.**
   - [ ] Branch before creating SVG tabletop/plate/flight React elements in Pixi/noBoard mode; extract renderer-specific view while preserving shared hitboxes, rewards and accessibility.
   - [ ] Assert inactive renderer elements/geometry not constructed (not just absent in DOM); compare rendering counters.
   - Trade-off: small component extraction; no intended visual/behavior change.
 
-- [ ] **UI-02 · P1 · PLANNED — React render isolation.**
+- [ ] **UI-02 · P1 · EXPERIMENTAL — React render isolation.**
   - [ ] Measure commits first; selectors return stable references, avoid repeated selection of same plate, stable callbacks/projections and targeted memoization of board/tray/HUD. Keep presentation changes from recomputing unrelated art.
   - [ ] Profile board-view historical rotation scans, repeated HUD reductions and activation mark lane scans; cache/precompute only when measured. Avoid redundant state setters in effects and preserve exact pose.
   - [ ] Test idle zero commits after settle, no unrelated tray updates during board frames, settings/menu/restart and strict-mode cleanup.
@@ -103,7 +103,7 @@ Source: `src/components/Plate.tsx`, `PlateArt.tsx`, `CakeBody.tsx`, `SliceFlight
   - [ ] Explicit start/end/cancel/pause; zero scheduled callbacks once settled, no stale timer advances, shared timestamp where necessary; test high-refresh and reduced motion.
   - Trade-off: coordination complexity, visual timing risk; existing hooks already finite, don't replace working clocks merely for abstraction.
 
-- [ ] **UI-04 · P1 · PLANNED — Preserve effects without hidden computation.**
+- [ ] **UI-04 · P1 · EXPERIMENTAL — Preserve effects without hidden computation.**
   - [ ] Keep staggered 280 ms ring fade, plate drop/receive, score pop, clears and combos; avoid redraw under CSS-only effects, avoid remount-driven replay, remove expired invisible overlays if measured beneficial. No continuous spinner while waiting on worker.
   - [ ] Test activation continuity, combo completion, accessible status, reduced motion and settled counters; measure before changing duration.
   - Trade-off: shorten/disable effects only as explicit low-power option if no-cost optimizations insufficient.
@@ -116,3 +116,7 @@ Source: `src/components/Plate.tsx`, `PlateArt.tsx`, `CakeBody.tsx`, `SliceFlight
 ## Decision record
 
 All optimizations above are prospective. Record actual measured benefits, visual regressions, failed variants and reverts by stable ID. Pixi rendering is experimental and not a proven fix for the reported device blackout.
+
+## 2026-12-01 grouped implementation
+
+See [batch evidence](evidence/2026-12-01-demand-driven.md). PIX-01, PIX-02, PIX-03, PIX-04, SVG-01, UI-01, UI-02, UI-04 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.

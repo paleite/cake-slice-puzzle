@@ -1,6 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
+import { debugCount } from "./lib/performance-debug";
+import { isPageSuspended } from "./lib/page-lifecycle";
+import { useGameStore } from "./store/game-store";
 import { App } from "./App";
 import { diagnostics } from "./lib/diagnostics";
 import "./styles.css";
@@ -17,9 +20,15 @@ document.documentElement.dataset.viewport = diagnostics.noViewportSync ? "css" :
 
 // prompt mode keeps updates from reloading the running game; Workbox skipWaiting
 // activates the new service worker so a normal page refresh picks up the new build.
+let lastAppHeight: number | undefined;
 function syncAppHeight() {
-  const height = window.visualViewport?.height ?? window.innerHeight;
-  document.documentElement.style.setProperty("--app-height", `${Math.round(height)}px`);
+  debugCount("viewport.events");
+  if (isPageSuspended()) return;
+  const height = Math.round(window.visualViewport?.height ?? window.innerHeight);
+  if (height === lastAppHeight) return;
+  lastAppHeight = height;
+  document.documentElement.style.setProperty("--app-height", `${height}px`);
+  debugCount("viewport.writes");
 }
 if (!diagnostics.noViewportSync) {
   syncAppHeight();
@@ -27,6 +36,16 @@ if (!diagnostics.noViewportSync) {
   window.visualViewport?.addEventListener("scroll", syncAppHeight);
   window.addEventListener("orientationchange", syncAppHeight);
   window.addEventListener("resize", syncAppHeight);
+  document.addEventListener("visibilitychange", syncAppHeight);
+  window.addEventListener("pageshow", syncAppHeight);
+  import.meta.hot?.dispose(() => {
+    window.visualViewport?.removeEventListener("resize", syncAppHeight);
+    window.visualViewport?.removeEventListener("scroll", syncAppHeight);
+    window.removeEventListener("orientationchange", syncAppHeight);
+    window.removeEventListener("resize", syncAppHeight);
+    document.removeEventListener("visibilitychange", syncAppHeight);
+    window.removeEventListener("pageshow", syncAppHeight);
+  });
 }
 
 if (!diagnostics.noServiceWorker) {
@@ -36,12 +55,14 @@ navigator.serviceWorker?.addEventListener("controllerchange", () => {
     hadController = true;
     return;
   }
+  debugCount("serviceWorker.reloads");
   window.location.reload();
 });
 
 registerSW({
   immediate: true,
   onRegisteredSW(_swUrl, registration) {
+    debugCount("serviceWorker.updateAttempts");
     void registration?.update();
   },
 });
@@ -52,3 +73,13 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>,
 );
+
+if (diagnostics.debug) {
+  void import("./lib/performance-panel").then(({ mountPerformancePanel }) => {
+    const dispose = mountPerformancePanel(() => {
+      const state = useGameStore.getState();
+      return { idle: state.presentation === null && state.pendingPlacement === null && !isPageSuspended() && !diagnostics.speculationEnabled, board: state.game };
+    });
+    import.meta.hot?.dispose(dispose);
+  });
+}

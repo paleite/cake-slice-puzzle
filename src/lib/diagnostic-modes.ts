@@ -1,7 +1,7 @@
 /** Each mode starts from the normal configuration unless explicitly combined. */
 export const DIAGNOSTIC_MODES = [
   { name: "Plain HTML", flags: "minimal=1", description: "No React, game, SVG, WebGL, worker or app CSS." },
-  { name: "Original game", flags: "", description: "Unmodified SVG game; reference result." },
+  { name: "Original game", flags: "", description: "Default SVG game (actual-only resolution); reference result." },
   { name: "No background", flags: "noBackground=1", description: "Remove both fullscreen SVG backgrounds." },
   { name: "CSS viewport", flags: "noViewportSync=1", description: "Use CSS viewport sizing without JavaScript height updates." },
   { name: "No tray", flags: "noTray=1", description: "Omit cake selection artwork; observe only." },

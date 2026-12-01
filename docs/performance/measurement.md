@@ -15,7 +15,7 @@
   - Trade-off: profiling costs time; instrumentation itself changes timing. Separate debug-on diagnostic runs from debug-off representative performance runs.
   - Evidence: existing Node CI benchmark linked in roadmap; no mobile battery profile yet.
 
-- [ ] **OBS-02 · P0 · PLANNED — Low-overhead owned-work counters and spans.** Measure causes rather than sampling everything at 60 Hz.
+- [ ] **OBS-02 · P0 · EXPERIMENTAL — Low-overhead owned-work counters and spans.** Measure causes rather than sampling everything at 60 Hz.
   - [ ] Define typed event/counter schema and stable codes by subsystem, monotonic timestamp, request/presentation/renderer generation ID, build SHA, renderer and configuration. Define count/units/reset semantics.
   - [ ] Worker: urgent/speculative jobs started/completed/cancelled/paused, slices/iterations/visited/expanded states, elapsed execution time inside slices, wall latency, refill attempts/work, cache hits/misses/evictions/checkpoint retention, outstanding timers and pending jobs. Batch counters at phase boundaries or on explicit snapshot request; never post one message per state.
   - [ ] Main: placement-to-feedback, placement-to-plan-ready, plan-ready-to-rotation, placement-to-settled, worker startup/failure/fallback; React commits via opt-in Profiler-compatible diagnostic build or explicit component instrumentation (production React Profiler availability must be verified).
@@ -26,7 +26,7 @@
   - Trade-off: counters add overhead. Keep hot-path aggregation opt-in and bounded; no periodic timer required to collect a snapshot.
   - Evidence: planned, no browser measurements yet.
 
-- [ ] **OBS-03 · P0 · PLANNED — Debug-only on-device panel and invariant toasts.** Depends OBS-02 schema. Safari on iPhone makes console inspection cumbersome. Build on existing URL diagnostics and standalone launcher rather than a new dependency.
+- [ ] **OBS-03 · P0 · EXPERIMENTAL — Debug-only on-device panel and invariant toasts.** Depends OBS-02 schema. Safari on iPhone makes console inspection cumbersome. Build on existing URL diagnostics and standalone launcher rather than a new dependency.
   - [ ] Add independent boolean `debug=1` (default false) to typed diagnostics parser and custom launcher controls; preserve across generated links when selected. Keep `noSpeculation`, renderer and visual flags independent. Add tests for default off, explicit false/invalid values and combinations. Do not silently persist debug into normal game settings.
   - [ ] Lazy-load debug UI only when enabled; no debug panel/toasts, polling, worker instrumentation messages or report storage writes when off. Check flag before constructing costly payloads. Runtime safety checks necessary for correctness remain active regardless of debug.
   - [ ] Provide small DOM/CSS panel, available on phone without console: build/configuration, visibility, job counts, render counts, recent violations, on-demand snapshot, reset counters, collapse, dismiss, copy/export plain-text or JSON report (selectable text fallback if clipboard denied). Avoid SVG, filters and animations for panel itself; accessible labels, readable mobile layout, no game input interception outside panel.
@@ -38,7 +38,7 @@
   - Trade-off: debug UI can affect compositing and workload; test debug-off separately. It cannot replace Safari remote profiling or physical energy measurement.
   - Evidence: proposed, not implemented.
 
-- [ ] **OBS-04 · P0 · PLANNED — Executable resource invariants.** Depends OBS-02/03 for user-facing events; enforcement belongs to owning boundary.
+- [ ] **OBS-04 · P0 · EXPERIMENTAL — Executable resource invariants.** Depends OBS-02/03 for user-facing events; enforcement belongs to owning boundary.
   - [ ] `IDLE_WORK`: after presentation, worker idle and finite UI effects settle, no owned scheduled work/RAF/draws/rebuilds until real input/resize. Check counters at transitions and explicit snapshots; test with an external observation window, not a production watchdog.
   - [ ] `HIDDEN_WORK`: after pause acknowledgment, no worker iterations, owned animation callbacks or new jobs until visible; allow a documented bounded in-flight quantum or terminate if necessary.
   - [ ] `STALE_RESULT` / `DOUBLE_COMMIT`: only current request + board generation may commit once; stale responses may be expected after cancellation, count them but flag only if applied or unexpected.
@@ -51,14 +51,14 @@
   - Trade-off: assertions can be expensive; enforce by construction first, debug-only observations second, external regression checks third.
   - Evidence: no current comprehensive idle-work contract.
 
-- [ ] **OBS-05 · P0 · PLANNED — CI performance regression harness.**
+- [ ] **OBS-05 · P0 · EXPERIMENTAL — CI performance regression harness.**
   - [ ] Extend existing Playwright diagnostics with deterministic workload fixture, instrument before app bootstrap, capture worker/RAF/timers/resize/draw counts; wait for explicit settled/idle status, observe bounded window, verify counters unchanged.
   - [ ] Cover pending cancellation/restart/undo, hidden/resume, renderer context loss, same-size resize, mount/unmount, long-tail searches, no-motion and each renderer. Use injectable visibility/clock/worker doubles where browser automation cannot hide a page reliably; add real-device validation.
   - [ ] Test exact planner against independent oracle and current fixtures; compare old/new rank/path and replay, not just score. Run build, lint, unit, browser and offline regressions.
   - [ ] Prefer deterministic work-count gates over brittle absolute milliseconds; calibrated latency thresholds/relative comparisons in dedicated benchmark job. Record CI variance and benchmark distributions; do not turn noisy timing alone into merge blockers.
   - Trade-off: additional CI time; separate quick contract suite from optional heavier benchmark suite.
 
-- [ ] **OBS-06 · P1 · PLANNED — Controlled browser comparisons.**
+- [ ] **OBS-06 · P1 · EXPERIMENTAL — Controlled browser comparisons.**
   - [ ] Extend standalone matrix with `debug=1` and performance-oriented scenarios (baseline, no speculation, no motion, compatible graphics, Pixi DPR1, no board/HUD/tray/background). Keep exact same fixture, renderer and other flags when isolating a variable.
   - [ ] Report idle 60 s deltas and per-move deltas, time to feedback/plan/settle, job counts, draw/geometry counts and violations. Distinguish manually observed flicker/black/heat from numeric metrics.
   - [ ] Add report comparison instructions and optional local import/diff of exported reports only if justified; no external telemetry.
@@ -87,3 +87,7 @@ last move: feedback 12ms / plan 180ms / settled 1020ms (example, not measurement
 ```
 
 Record before/after using the same build configuration and observation protocol. Counters establish absence of owned work under a tested workload, not zero CPU/GPU usage for the browser.
+
+## 2026-12-01 grouped implementation
+
+See [batch evidence](evidence/2026-12-01-demand-driven.md). OBS-02, OBS-03, OBS-04, OBS-05, OBS-06 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.

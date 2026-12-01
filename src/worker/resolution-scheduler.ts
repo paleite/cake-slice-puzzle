@@ -10,6 +10,7 @@ export type ResolverCommand =
   | { type: "schedule"; game: GameState; selectedPlateId: string | null }
   | { type: "resolve"; id: number; request: ResolutionRequest }
   | { type: "cancel" };
+export type ResolverMetrics = { type: "metrics"; slices: number; executionMs: number };
 export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan; refill?: GeneratedTray };
 
 type Checkpoint = { search: Generator<number, ResolutionPlan, void>; visited: number };

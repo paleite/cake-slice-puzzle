@@ -9,3 +9,7 @@ The same HTML/CSS overlay works above shared SVG, split SVG and Pixi. It adds no
 ## Redmi feedback (Pixi experiment)
 
 Normal browsing: immediately black. Incognito: game can be visible and playable, but intermittent black frames and partially visible UI (e.g. only tray) persist. Combined with the no-board test, switching the board renderer alone has not resolved the problem. This does not establish whether site state, browser context, shared background/HUD/tray, compositor, viewport sync or another issue is responsible. Further component isolation and a static-page negative control are separate work, not part of the activation feature.
+
+## Demand-driven activation experiment
+
+For an actual matching placement, connectivity feedback now starts while the exact worker resolves the move. The preview marks potential origin-connected flavors with at least one matching neighbor; it is not a claim that every marked plate will transfer. The first rotation waits for the exact result and remaining activation window (340 ms from placement), with the original 280 ms ring fade continuing into rotation. Slow searches may outlast the highlight; the placed board remains visible while pending. Reduced motion skips feedback timing. No resolver or score rule is changed. See [performance batch](performance/evidence/2026-12-01-demand-driven.md).

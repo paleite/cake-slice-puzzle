@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { isPageSuspended } from "../lib/page-lifecycle";
+import { debugCount } from "../lib/performance-debug";
 import { getBeatDurationMs } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
 
@@ -11,9 +13,16 @@ export function usePresentationDriver(): void {
   const finishPresentationStep = useGameStore((state) => state.finishPresentationStep);
 
   useEffect(() => {
-    if (presentation === null) return;
+    if (presentation === null || isPageSuspended()) return;
     const duration = getBeatDurationMs(presentation);
-    const timer = window.setTimeout(finishPresentationStep, Math.max(1, duration));
+    const remaining = presentation.phase === "activate" && presentation.activationStartedAt !== undefined
+      ? duration - (performance.now() - presentation.activationStartedAt) : duration;
+    debugCount("presentation.timersStarted");
+    const timer = window.setTimeout(() => {
+      if (isPageSuspended() || useGameStore.getState().presentation !== presentation) return;
+      debugCount("presentation.timersFired");
+      finishPresentationStep();
+    }, Math.max(1, remaining));
     return () => window.clearTimeout(timer);
   }, [presentation, finishPresentationStep]);
 }

@@ -1,14 +1,15 @@
 import type { CSSProperties } from "react";
-import { buildActivationWave } from "../presentation/activation-wave";
+import { buildActivationWave, buildPotentialActivationWave } from "../presentation/activation-wave";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { BOARD_VIEWBOX, getSlotWorldPosition, projectBoard } from "../presentation/camera";
+import type { ResolutionRequest } from "../game/resolution-request";
 import type { Presentation } from "../presentation/model";
 
-export function ActivationWave({ presentation }: { presentation: Presentation | null }) {
-  const marks = buildActivationWave(presentation);
+export function ActivationWave({ presentation, pending }: { presentation: Presentation | null; pending?: ResolutionRequest }) {
+  const marks = pending === undefined ? buildActivationWave(presentation) : buildPotentialActivationWave(pending);
   if (marks.length === 0) return null;
   return (
-    <div className="activation-wave" aria-hidden="true" data-phase={presentation?.phase}>
+    <div className="activation-wave" aria-hidden="true" data-phase={presentation?.phase ?? "pending"}>
       {marks.map((mark, index) => {
         const position = getSlotWorldPosition(mark.slotId);
         const center = projectBoard({ ...position, z: 0 });

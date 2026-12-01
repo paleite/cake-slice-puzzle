@@ -189,8 +189,7 @@ it("previews a requested placement and commits only the owned worker reply", asy
   expect(useGameStore.getState().game.score).toBe(100);
   expect(useGameStore.getState().pendingPlacement).toBeNull();
   expect(useGameStore.getState().history).toHaveLength(1);
-  const last = commands.at(-1);
-  expect(last).toMatchObject({ type: "schedule", game: useGameStore.getState().game, selectedPlateId: "next" });
+  expect(commands.map(command => command.type)).toEqual(["resolve"]);
 
   useGameStore.setState({ game, selectedPlateId: "one", presentation: null });
   useGameStore.getState().placeSelectedPlate("a1");
@@ -228,8 +227,11 @@ it("commits a congested last-plate refill atomically and reproduces it after und
     score: 0, cakesCleared: 0, status: "playing", randomSeed: 42,
   };
   useGameStore.setState({ game, selectedPlateId: "last" });
-  const deliver = transport.deliver;
-  if (deliver === undefined) throw new Error("Expected worker");
+  expect(transport.deliver).toBeUndefined();
+  function deliver(message: ResolverReply) {
+    if (transport.deliver === undefined) throw new Error("Expected worker");
+    transport.deliver(message);
+  }
   function place() {
     useGameStore.getState().placeSelectedPlate("a0");
     expect(useGameStore.getState().game).toBe(game);

@@ -4,7 +4,7 @@
 
 ![Before: background work has no explicit visibility gate; after: suspend owned resources and resume the pending action](lifecycle.svg)
 
-- [ ] **LIFE-01 · P0 · PLANNED — Visibility-aware lifecycle contract.** Source: game-store, resolver client/worker, presentation driver, motion hooks, PixiBoard, bootstrap. Current browser throttling is not application-level cancellation.
+- [ ] **LIFE-01 · P0 · EXPERIMENTAL — Visibility-aware lifecycle contract.** Source: game-store, resolver client/worker, presentation driver, motion hooks, PixiBoard, bootstrap. Current browser throttling is not application-level cancellation.
   - [ ] Model visible idle, resolving, presenting, hidden/suspended and disposed states; visibility is an orthogonal lifecycle dimension, not a replacement for logical game status. One owner per job/timer/renderer, explicit transitions and cancellation semantics.
   - [ ] Handle initial hidden state, visibilitychange, pagehide/pageshow (including BFCache), screen lock insofar as signaled by browser, and unmount/HMR. Do not rely on unload delivery. Gate starts while hidden.
   - [ ] Stop speculative work immediately; pause urgent worker after bounded current quantum with acknowledgment or terminate/restart same immutable pending request. No work after acknowledged suspension. Preserve committed game, request identity and exactly-once resume.
@@ -13,7 +13,7 @@
   - Trade-off: possible lost unfinished computation when terminating, memory when pausing, skipped presentation on resume. No lost committed move.
   - Evidence: no current explicit visibility policy.
 
-- [ ] **LIFE-02 · P1 · PLANNED — Resource teardown and ownership audit.**
+- [ ] **LIFE-02 · P1 · EXPERIMENTAL — Resource teardown and ownership audit.**
   - [ ] Inventory worker, timer, observer, listener, canvas, Graphics/cache, subscriptions, pending promises; document owner, acquire/start, cancel/stop, release and failure path.
   - [ ] Ensure idempotent disposal, HMR cleanup, no callbacks after disposal, no duplicate observers/listeners on rerender; test repeated mount/unmount and partial initialization. Keep page-lifetime listeners only where intentional.
   - Trade-off: small lifecycle complexity; avoid global resource manager if local ownership sufficient.
@@ -32,13 +32,13 @@
 
 ![Before: repeated viewport events and cache transitions; after: deduplicated dimensions and controlled cache activation](browser-infrastructure.svg)
 
-- [ ] **WEB-01 · P1 · PLANNED — CSS-first viewport and deduplicated fallback.** Source: bootstrap writes rounded app height on visualViewport resize/scroll, window resize/orientationchange.
+- [ ] **WEB-01 · P1 · EXPERIMENTAL — CSS-first viewport and deduplicated fallback.** Source: bootstrap writes rounded app height on visualViewport resize/scroll, window resize/orientationchange.
   - [ ] Compare existing noViewportSync flag and CSS 100dvh under portrait/landscape, address bar, keyboard, standalone and safe areas. Prefer CSS where parity exists; fallback writes only on changed rounded height.
   - [ ] Coalesce bursts at most once per needed frame; cancel scheduled update and remove owned listeners on disposal/hidden where appropriate. No continuous viewport polling.
   - [ ] Assert event count vs actual writes; test identical dimensions produce zero writes and layout still matches expected board/tray sizing.
   - Trade-off: CSS browser compatibility, viewport semantics; do not remove fallback without device evidence.
 
-- [ ] **WEB-02 · P1 · PLANNED — Deduplicated Pixi framebuffer resize.** Source: PixiBoard ResizeObserver invokes resize and draw unconditionally.
+- [ ] **WEB-02 · P1 · EXPERIMENTAL — Deduplicated Pixi framebuffer resize.** Source: PixiBoard ResizeObserver invokes resize and draw unconditionally.
   - [ ] Track logical width/height and resolution/physical framebuffer dimensions; resize only when renderer contract requires change, update stage transform if logical dimensions changed, coalesce draw with render invalidation.
   - [ ] Test identical observer entries, DPR/orientation change, hidden zero-size host, initial layout and context restoration; no resize feedback loop or unnecessary buffer allocation.
   - Trade-off: bookkeeping; no intended visual cost.
@@ -75,7 +75,7 @@
   - [ ] Test long undo chains, persistence and exact seeded outcomes.
   - Trade-off: compression complexity vs memory; reducing depth costs UX.
 
-- [ ] **MEM-03 · P2 · BACKLOG — Persistence write boundaries.**
+- [ ] **MEM-03 · P2 · EXPERIMENTAL — Persistence write boundaries.**
   - [ ] Count localStorage operations and bytes, avoid writes for identical state, preserve actual committed move and highscore boundaries. Consider asynchronous storage only if measured blocking; do not debounce away durable progress.
   - [ ] Test storage denied/quota, hide/reload after commit, restart/undo, offline, version compatibility and crash/recovery semantics.
   - Trade-off: consistency and durability vs main-thread cost; current writes are finite, not proven continuous drain.
@@ -83,3 +83,7 @@
 ## Decision record
 
 All items above are planned/backlog/deferred. Append measured results and failed/reverted experiments rather than removing them. No production lifecycle or persistence change in the roadmap PR.
+
+## 2026-12-01 grouped implementation
+
+See [batch evidence](evidence/2026-12-01-demand-driven.md). LIFE-01, LIFE-02, WEB-01, WEB-02, MEM-03 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.
