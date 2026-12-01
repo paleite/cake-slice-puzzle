@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import { debugCount } from "../lib/performance-debug";
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
 import { isCompletePlate } from "../game/completion";
@@ -105,8 +106,19 @@ export function createPixiBoardArt() {
   const tabletop = new Graphics();
   const slots = Array.from({ length: SLOT_LAYOUT.length }, () => new Graphics());
   const flights = new Graphics();
+  path(tabletop, boardPath, { color: "#fff2e5" }, { color: "#e6c6af", width: 5 });
+  path(tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
+  debugCount("pixi.tabletopBuilds");
   root.addChild(tabletop, ...slots, flights);
-  return { root, tabletop, slots, flights };
+  const ordered = SLOT_LAYOUT.map(slot => ({
+    id: slot.id,
+    projection: boardProjection(createObjectProjection(getBoardPosition(slot.row, slot.column))),
+  })).sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth);
+  return { root, tabletop, slots, flights, ordered,
+    geometryKeys: new Map<SlotId, string>(),
+    poseKeys: new Map<SlotId, string>(),
+    flightKey: "",
+  };
 }
 
 /** Diagnostic renderer: solid vector primitives, bounded reusable graphics,
@@ -119,54 +131,76 @@ export function drawPixiBoard(
   durationMs: number,
   previousRotations: ReadonlyMap<SlotId, number>,
   reducedMotion: boolean,
-): void {
-  art.tabletop.clear();
-  path(art.tabletop, boardPath, { color: "#fff2e5" }, { color: "#e6c6af", width: 5 });
-  path(art.tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
+): boolean {
+  let dirty = false;
   const progress = ease(Math.min(1, elapsedMs / Math.max(1, durationMs)));
-  const ordered = view.slots.map((slot) => ({ slot, projection: createObjectProjection(getBoardPosition(slot.row, slot.column)) }))
-    .sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth);
-  for (const [index, { slot, projection: localProjection }] of ordered.entries()) {
+  const byId = new Map(view.slots.map(slot => [slot.id, slot]));
+  for (const [index, { id, projection }] of art.ordered.entries()) {
+    const slot = byId.get(id);
+    if (slot === undefined) continue;
     const graphics = art.slots[index];
-    graphics.clear();
-    graphics.alpha = 1;
-    graphics.scale.set(1);
-    graphics.rotation = 0;
-    graphics.pivot.set(0);
-    graphics.position.set(0);
-    const projection = boardProjection(localProjection);
-    plate(graphics, projection, slot.plate === null);
-    if (slot.plate === null) continue;
-    const target = view.plateRotations.get(slot.id) ?? 0;
-    const previous = previousRotations.get(slot.id) ?? 0;
+    const target = view.plateRotations.get(id) ?? 0;
+    const previous = previousRotations.get(id) ?? 0;
     const rotation = presentation?.phase === "rotate" || presentation?.phase === "settle"
       ? previous + getRotationDelta(previous, target) * progress : target;
-    const motion = view.sectorMotions.get(slot.id);
+    const motion = view.sectorMotions.get(id);
     const offsets = motion === undefined ? undefined : interpolateSectorOffsets(motion, progress);
-    const sectors = visibleSectors(sortSlicesByType(slot.plate.slices), view.hiddenSliceIndexes.get(slot.id));
-    cake(graphics, projection, sectors, rotation, offsets);
-    if (sectors.filter((flavor) => flavor !== null).length === GAME_CONFIG.plateCapacity && isCompletePlate(slot.plate)) {
-      const face = projection.project(0, 0, CAKE_HEIGHT);
-      drawArtShapes(graphics, COMPLETION_FACE_SHAPES, face.x, face.y, .62 * face.scale);
+    const sectors = slot.plate === null ? null : visibleSectors(sortSlicesByType(slot.plate.slices), view.hiddenSliceIndexes.get(id));
+    const geometryKey = sectors === null ? "empty" : JSON.stringify([sectors, rotation, offsets ?? null]);
+    const geometryChanged = art.geometryKeys.get(id) !== geometryKey;
+    if (geometryChanged) {
+      art.geometryKeys.set(id, geometryKey);
+      graphics.clear();
+      plate(graphics, projection, slot.plate === null);
+      if (slot.plate !== null && sectors !== null) {
+        cake(graphics, projection, sectors, rotation, offsets);
+        if (sectors.filter(flavor => flavor !== null).length === GAME_CONFIG.plateCapacity && isCompletePlate(slot.plate)) {
+          const face = projection.project(0, 0, CAKE_HEIGHT);
+          drawArtShapes(graphics, COMPLETION_FACE_SHAPES, face.x, face.y, .62 * face.scale);
+        }
+      }
+      debugCount("pixi.slotGeometryBuilds");
+      dirty = true;
     }
-    if (view.clearingSlotIds.has(slot.id)) {
-      const pose = sampleClearPose(elapsedMs / Math.max(1, durationMs), reducedMotion);
-      const bounds = graphics.getLocalBounds();
-      const centerX = bounds.x + bounds.width / 2;
-      const centerY = bounds.y + bounds.height / 2;
-      graphics.pivot.set(centerX, centerY);
-      graphics.position.set(centerX, centerY);
-      graphics.scale.set(pose.scale);
-      graphics.rotation = pose.rotationDegrees * Math.PI / 180;
-      graphics.alpha = pose.alpha;
+
+    // Clear animation is an object transform, not a geometry invalidation.
+    const pose = view.clearingSlotIds.has(id) && slot.plate !== null
+      ? sampleClearPose(elapsedMs / Math.max(1, durationMs), reducedMotion) : null;
+    const poseKey = pose === null ? "static" : JSON.stringify(pose);
+    if (geometryChanged || art.poseKeys.get(id) !== poseKey) {
+      art.poseKeys.set(id, poseKey);
+      graphics.alpha = 1;
+      graphics.scale.set(1);
+      graphics.rotation = 0;
+      graphics.pivot.set(0);
+      graphics.position.set(0);
+      if (pose !== null) {
+        const bounds = graphics.getLocalBounds();
+        const centerX = bounds.x + bounds.width / 2;
+        const centerY = bounds.y + bounds.height / 2;
+        graphics.pivot.set(centerX, centerY);
+        graphics.position.set(centerX, centerY);
+        graphics.scale.set(pose.scale);
+        graphics.rotation = pose.rotationDegrees * Math.PI / 180;
+        graphics.alpha = pose.alpha;
+      }
+      dirty = true;
     }
   }
-  art.flights.clear();
-  for (const flight of view.flights) {
-    const flightProgress = Math.min(1, elapsedMs / STEP_TIMING.transferMs);
-    const flightEase = ease(flightProgress);
-    const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
-    cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
-      flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase, undefined, 12 * Math.sin(flightProgress * Math.PI));
+
+  const flightProgress = Math.min(1, elapsedMs / STEP_TIMING.transferMs);
+  const flightKey = view.flights.length === 0 ? "" : JSON.stringify([view.flights, flightProgress]);
+  if (flightKey !== art.flightKey) {
+    art.flightKey = flightKey;
+    art.flights.clear();
+    for (const flight of view.flights) {
+      const flightEase = ease(flightProgress);
+      const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
+      cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
+        flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase, undefined, 12 * Math.sin(flightProgress * Math.PI));
+    }
+    debugCount("pixi.flightGeometryBuilds");
+    dirty = true;
   }
+  return dirty;
 }

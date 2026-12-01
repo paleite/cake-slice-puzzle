@@ -8,7 +8,7 @@
 
 Source: `src/store/game-store.ts`, `src/worker/resolution-client.ts`, `src/worker/resolution-scheduler.ts`, `src/worker/resolution.worker.ts`, `src/game/resolution-request.ts`, `src/game/resolver.ts`. Current speculation hides latency but can consume a core while the player is idle. The preferred solution is to eliminate the work, not just make it cheaper. See [exact rules](../resolution-contract.md).
 
-- [ ] **RES-01 · P0 · PLANNED — Actual-only resolution by default.** Depends OBS-01 baseline and LIFE-01 ownership design. Current store schedules on load, selection, commit, undo/restart; worker enumerates all eligible tray placements.
+- [ ] **RES-01 · P0 · EXPERIMENTAL — Actual-only resolution by default.** Depends OBS-01 baseline and LIFE-01 ownership design. Current store schedules on load, selection, commit, undo/restart; worker enumerates all eligible tray placements.
   - [ ] Preserve exact planner, replay, trivial-placement fast path, deterministic scoring, current tray policy and undo. Stop default schedule commands; no speculative jobs on load/selection/commit/undo/restart/game over.
   - [ ] Lazily create one worker for actual demand (optionally measure bounded startup-only warmup separately). Keep `noSpeculation=1` backward compatible; experimental speculation explicit opt-in, not silent default.
   - [ ] Keep completed plan reuse only if bounded and proven valid; compare actual-only with/without cache (RES-06). No hidden hypothetical work. No polling/heartbeat when queue empty.
@@ -16,14 +16,14 @@ Source: `src/store/game-store.ts`, `src/worker/resolution-client.ts`, `src/worke
   - Trade-off: cold/uncommon actual move latency may increase; eliminate all hypothetical searches by default. Do not truncate actual exact search.
   - Evidence: source-confirmed speculative trigger paths, CI heavy-tail timings; device measurement pending.
 
-- [ ] **RES-02 · P0 · PLANNED — Separate actual request ownership and cancellation.** Depends LIFE-01. Current pending request is guarded at commit; cancel message can be delayed by a running slice; no explicit visibility policy.
+- [ ] **RES-02 · P0 · EXPERIMENTAL — Separate actual request ownership and cancellation.** Depends LIFE-01. Current pending request is guarded at commit; cancel message can be delayed by a running slice; no explicit visibility policy.
   - [ ] Model pending request with generation/request ID, immutable placed board, result state, cancellation and ownership; allow exactly one commit, no stale result can affect a new board.
   - [ ] Make scheduler idle/urgent/suspended/disposed states explicit; single outstanding timer; cancel/clear obsolete timer immediately where possible, cooperative checkpoint or worker termination on hide/restart/dispose; no duplicate command retries.
   - [ ] Test restart during pending resolution, rapid input, late result, error/messageerror, worker replacement, resume and HMR. Count obsolete result delivery separately from invalid commits.
   - [ ] Preserve pending user move during hide, but document reload semantics and persistence boundary; no half-committed game. If suspend by termination, restart exactly same request on resume.
   - Trade-off: termination can lose unfinished work; pause retains memory. Prefer simplest enforceable lifecycle, measure cost.
 
-- [ ] **RES-03 · P0 · PLANNED — Mask actual search latency with immediate placement/activation.** Depends RES-01/02 and lifecycle; current wave is certified-plan-driven and starts only after result.
+- [ ] **RES-03 · P0 · EXPERIMENTAL — Mask actual search latency with immediate placement/activation.** Depends RES-01/02 and lifecycle; current wave is certified-plan-driven and starts only after result.
   - [ ] On valid placement immediately show incoming plate and compute cheap per-flavor orthogonal BFS (breadth-first traversal of matching connectivity), not exhaustive moves. Highlight potentially activated components; do not imply every marked plate transfers. Explain semantic change in help/accessibility.
   - [ ] Dispatch exact worker request at placement, not after animation. Keep original stagger/fade timing and meaningful visual feedback; trivial no-transfer cases should not acquire unnecessary fixed delay. Pre-search BFS cannot guarantee actual transferable colors; use neutral/eligible wording and actual plan for subsequent movement.
   - [ ] Gate first rotation on both exact result and relevant activation completion; preserve first rotation/transfer/clear/settle, scores and tray state. Do not replay activation when result arrives. Fast results wait only for required visual phase; slow ones show static pending feedback, not infinite spinner. Reduced motion skips visual minimum but not result gate.
@@ -57,7 +57,7 @@ Source: `src/store/game-store.ts`, `src/worker/resolution-client.ts`, `src/worke
   - [ ] Preserve key equality and ownership of immutable retained states; compare memory and performance across engines. Avoid speculative data structures until measured.
   - Trade-off: complexity, memory pooling retention, possible engine-specific regression.
 
-- [ ] **RES-09 · P1 · PLANNED — Recover worker failure without blocking main thread.** Current fallback synchronously drains exact search and potentially refill.
+- [ ] **RES-09 · P1 · EXPERIMENTAL — Recover worker failure without blocking main thread.** Current fallback synchronously drains exact search and potentially refill.
   - [ ] Bounded worker restart on startup/error, distinguish request cancellation from failure; cooperative main-thread fallback with cancellable yielding only when unavailable; feature-detect scheduling APIs with portable timer fallback. Maintain exact outcome and visible feedback, no retry loop.
   - [ ] Tests for worker construction/postMessage/error/messageerror failure, pending result ownership, fallback yielding, pause and restart. Main-thread work counters and long-task checks.
   - Trade-off: fallback wall latency increases, but avoids multi-second UI freeze. Do not silently abandon player actions.
@@ -73,7 +73,7 @@ Source: `src/store/game-store.ts`, `src/worker/resolution-client.ts`, `src/worke
 
 Source: `src/game/generator.ts`, `survivable-generator.ts`, `tray-survival.ts`, `resolution-request.ts`. Current policy checks up to 8 candidate trays with 30,000 charged iterations each; a fallback is already possible, so it is not an unconditional mathematical guarantee. Existing comparison found 5 vs 1 unavoidable losses on 30 paired seeds; preserve this evidence, not the implementation at any cost.
 
-- [ ] **TRAY-01 · P0 · PLANNED — Stop speculative refill certification.** Depends RES-01. Only actual exhausted-tray state may generate replacement tray by default.
+- [ ] **TRAY-01 · P0 · EXPERIMENTAL — Stop speculative refill certification.** Depends RES-01. Only actual exhausted-tray state may generate replacement tray by default.
   - [ ] Remove hypothetical refill search from default execution path; keep current policy for actual refill until candidate policies evaluated. Compare number of refill searches per actual tray, cache hits, latency and logical results.
   - Trade-off: possible visible refill latency; overlap via RES-04 if justified, no rule change.
 
@@ -108,3 +108,7 @@ Source: `src/game/generator.ts`, `survivable-generator.ts`, `tray-survival.ts`, 
 ## Decision record
 
 All above are proposed/backlog/deferred; no runtime optimization is implemented in the roadmap PR. The actual-only and weighted policies are independent experiments. Append dated baseline/candidate results and PR/rollback links here or in `evidence/`; never overwrite prior decisions.
+
+## 2026-12-01 grouped implementation
+
+See [batch evidence](evidence/2026-12-01-demand-driven.md). RES-01, RES-02, RES-03, RES-09, TRAY-01 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.

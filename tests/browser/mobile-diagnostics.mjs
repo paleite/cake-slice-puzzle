@@ -3,20 +3,22 @@ import { chromium } from "playwright";
 
 const url = process.env.GAME_URL ?? "http://127.0.0.1:4173/cake-slice-puzzle/";
 const variants = [
-  { query: "", graphics: "enhanced", motion: true, speculation: true },
-  { query: "?graphics=enhanced", graphics: "enhanced", motion: true, speculation: true },
-  { query: "?graphics=compatible", graphics: "compatible", motion: true, speculation: true },
+  { query: "", graphics: "enhanced", motion: true, speculation: false },
+  { query: "?graphics=enhanced&speculation=1", graphics: "enhanced", motion: true, speculation: true },
+  { query: "?debug=1", graphics: "enhanced", motion: true, speculation: false, debug: true },
+  { query: "?renderer=pixi&debug=1", graphics: "enhanced", motion: true, speculation: false, pixi: true, debug: true },
+  { query: "?graphics=compatible", graphics: "compatible", motion: true, speculation: false },
   { query: "?noSpeculation=1", graphics: "enhanced", motion: true, speculation: false },
-  { query: "?noMotion=1", graphics: "enhanced", motion: false, speculation: true },
+  { query: "?noMotion=1", graphics: "enhanced", motion: false, speculation: false },
   { query: "?graphics=compatible&noSpeculation=1&noMotion=1", graphics: "compatible", motion: false, speculation: false },
-  { query: "", graphics: "compatible", motion: true, speculation: true, unsupported: true },
-  { query: "?noPatterns=1", graphics: "enhanced", motion: true, speculation: true, noPatterns: true },
-  { query: "?noGradients=1", graphics: "enhanced", motion: true, speculation: true, noGradients: true },
-  { query: "?renderer=split", graphics: "enhanced", motion: true, speculation: true, split: true },
-  { query: "?renderer=split&graphics=compatible", graphics: "compatible", motion: true, speculation: true, split: true },
-  { query: "?noBoard=1", graphics: "enhanced", motion: true, speculation: true, noBoard: true },
-  { query: "?noGradients=1&graphics=compatible", graphics: "compatible", motion: true, speculation: true, noGradients: true },
-  { query: "?renderer=pixi", graphics: "enhanced", motion: true, speculation: true, pixi: true },
+  { query: "", graphics: "compatible", motion: true, speculation: false, unsupported: true },
+  { query: "?noPatterns=1", graphics: "enhanced", motion: true, speculation: false, noPatterns: true },
+  { query: "?noGradients=1", graphics: "enhanced", motion: true, speculation: false, noGradients: true },
+  { query: "?renderer=split", graphics: "enhanced", motion: true, speculation: false, split: true },
+  { query: "?renderer=split&graphics=compatible", graphics: "compatible", motion: true, speculation: false, split: true },
+  { query: "?noBoard=1", graphics: "enhanced", motion: true, speculation: false, noBoard: true },
+  { query: "?noGradients=1&graphics=compatible", graphics: "compatible", motion: true, speculation: false, noGradients: true },
+  { query: "?renderer=pixi", graphics: "enhanced", motion: true, speculation: false, pixi: true },
   { query: "?renderer=pixi&graphics=compatible&noMotion=1&noSpeculation=1", graphics: "compatible", motion: false, speculation: false, pixi: true },
 ];
 
@@ -87,15 +89,19 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-graphics"), variant.graphics, label);
       assert.equal(await page.locator("html").getAttribute("data-motion"), variant.motion ? "system" : "off", label);
 
+      if (!variant.debug) {
+        assert.equal(await page.locator("#performance-debug").count(), 0, label);
+        assert.equal(await page.evaluate(() => sessionStorage.getItem("cake-performance-report:v1")), null, label);
+      }
       if (variant.noBoard) {
         assert.equal(await page.locator(".board svg, .board .board-slot").count(), 0, label);
         assert.equal(await page.locator(".board-diagnostic-placeholder").count(), 1, label);
         assert.equal(await page.locator(".tray-plate").count(), 3, label);
         assert.equal(await page.locator(".hud__value").innerText(), "0", label);
-        assert.ok(await page.evaluate(() => window.diagnosticWorkerCommands.includes("schedule")), label);
+        assert.deepEqual(await page.evaluate(() => window.diagnosticWorkerCommands), [], label);
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
         assert.deepEqual(errors, [], label + ": page errors");
-        console.log(label + ": no board artwork or input, HUD/tray and startup speculation retained");
+        console.log(label + ": no board artwork or input, HUD/tray retained; no startup speculation");
         continue;
       }
       if (variant.pixi) {
@@ -259,12 +265,75 @@ try {
         assert.equal(await page.locator(".board-pixi").getAttribute("data-state"), "ready", label);
         assert.equal(await page.locator(".board svg").count(), 0, label);
       }
+      if (variant.debug) {
+        const panel = page.locator("#performance-debug");
+        await panel.waitFor({ state: "visible" });
+        await panel.locator("summary").click();
+        await panel.getByRole("button", { name: "Snapshot", exact: true }).click();
+        const firstReport = JSON.parse(await panel.getByLabel("Performance report").inputValue());
+        assert.equal(firstReport.pendingOwnedFrames, 0, label);
+        assert.equal(firstReport.counters["speculation.scheduled"] ?? 0, 0, label);
+        assert.equal(firstReport.counters["resolve.requested"], 1, label);
+        assert.equal(firstReport.counters["resolve.completed"], 1, label);
+        await page.waitForTimeout(350);
+        await panel.getByRole("button", { name: "Snapshot", exact: true }).click();
+        const secondReport = JSON.parse(await panel.getByLabel("Performance report").inputValue());
+        for (const key of ["raf.requested", "raf.executed", "pixi.draws", "pixi.tabletopBuilds", "pixi.slotGeometryBuilds", "svg.plateBuilds", "svg.cakeBuilds", "worker.slices"]) {
+          assert.equal(secondReport.counters[key] ?? 0, firstReport.counters[key] ?? 0, label + ": idle " + key);
+        }
+        if (variant.pixi) assert.equal(secondReport.counters["pixi.tabletopBuilds"], 1, label);
+        assert.equal(secondReport.events.length, 0, label);
+      }
       assert.deepEqual(errors, [], label + ": page errors");
       console.log(label + ": graphics, motion, worker and persistence verified");
     } finally {
       await context.close();
     }
   }
+
+  // Controlled transport: immediate activation precedes a delayed exact reply;
+  // hiding terminates the worker and resuming recreates the same request.
+  const lifecycleContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  try {
+    const page = await lifecycleContext.newPage();
+    await page.addInitScript(game => {
+      localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game));
+      window.testWorkers = [];
+      let hidden = false;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" });
+      window.setTestHidden = value => { hidden = value; document.dispatchEvent(new Event("visibilitychange")); };
+      window.Worker = class extends EventTarget {
+        constructor() { super(); this.commands = []; this.terminated = false; window.testWorkers.push(this); }
+        postMessage(command) { this.commands.push(command); }
+        terminate() { this.terminated = true; }
+        reply(message) { this.dispatchEvent(new MessageEvent("message", { data: message })); }
+      };
+    }, fixture);
+    await page.goto(url + "?debug=1");
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.equal(await page.evaluate(() => window.testWorkers.length), 0);
+    await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
+    await page.locator('.activation-wave[data-phase="pending"]').waitFor();
+    assert.equal(await page.locator('.activation-wave__ring').count(), 2);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).score), 0);
+    await page.evaluate(() => window.setTestHidden(true));
+    await page.locator(".activation-wave").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => window.testWorkers[0].terminated), true);
+    const reply = { type: "resolved", id: 1, candidates: [{ cakeTypeId: "mint", targetSlotId: "b1", completesCake: true, targetExistingCount: 5, targetFreeCapacity: 1, transfers: [{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "mint", sliceCount: 1 }] }] };
+    await page.evaluate(message => window.testWorkers[0].reply(message), reply);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).score), 0);
+    await page.evaluate(() => window.setTestHidden(false));
+    assert.equal(await page.evaluate(() => window.testWorkers.length), 2);
+    assert.deepEqual(await page.evaluate(() => window.testWorkers[0].commands[0]), await page.evaluate(() => window.testWorkers[1].commands[0]));
+    await page.evaluate(message => { window.testWorkers[0].reply(message); window.testWorkers[1].reply(message); window.testWorkers[1].reply(message); }, reply);
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).score), 100);
+    await page.getByRole("button", { name: "Undo last move" }).click();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).score), 0);
+    assert.equal(await page.getByRole("button", { name: "Undo last move" }).isDisabled(), true);
+    console.log("Lifecycle: immediate pending activation, hidden termination and exactly-once resume verified");
+  } finally { await lifecycleContext.close(); }
 
   // Use the same browser context and actual Next links: every mode is a full
   // document navigation, with the same saved game and high score.

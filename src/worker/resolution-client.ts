@@ -1,10 +1,11 @@
 import { diagnostics } from "../lib/diagnostics";
+import { debugCount, debugIssue } from "../lib/performance-debug";
 import { resolvePlacement } from "../game/placement";
 import { generateSurvivableTray, type GeneratedTray } from "../game/survivable-generator";
 import { planResolution } from "../game/resolver";
 import type { ResolutionRequest } from "../game/resolution-request";
 import type { GameState } from "../game/types";
-import type { CachedPlan, ResolverCommand, ResolverReply } from "./resolution-scheduler";
+import { ResolutionScheduler, type CachedPlan, type ResolverCommand, type ResolverReply, type ResolverMetrics } from "./resolution-scheduler";
 
 type Pending = {
   id: number;
@@ -16,11 +17,13 @@ export type ResolverClient = {
   schedule: (game: GameState, selectedPlateId: string | null) => void;
   resolve: (request: ResolutionRequest, complete: Pending["complete"]) => void;
   cancel: () => void;
+  suspend: () => void;
+  resume: () => void;
   dispose: () => void;
 };
 
-/** One browser-owned worker. The synchronous fallback preserves exact
- * gameplay if workers are unavailable or fail to start (also used in Node). */
+/** One demand-owned worker, with generation guards for queued replies. Hidden
+ * pages terminate the worker and keep only the immutable pending actual move. */
 export function createResolverClient(
   createWorker: () => Worker = () => new Worker(new URL("./resolution.worker.ts", import.meta.url), { type: "module" }),
   speculationEnabled = diagnostics.speculationEnabled,
@@ -28,73 +31,144 @@ export function createResolverClient(
   let worker: Worker | null = null;
   let pending: Pending | null = null;
   let nextId = 0;
+  let generation = 0;
   let unavailable = false;
+  let suspended = false;
+  let disposed = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let fallbackScheduler: ResolutionScheduler | null = null;
+
+  function stopTransport(): void {
+    generation++;
+    if (worker !== null) {
+      worker.terminate();
+      worker = null;
+      debugCount("worker.terminated");
+    }
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    fallbackTimer = null;
+    fallbackScheduler = null;
+  }
+
+  function deliver(reply: ResolverReply): void {
+    const current = pending;
+    if (suspended || disposed || current === null || reply.id !== current.id) {
+      debugCount("worker.staleRepliesIgnored");
+      return;
+    }
+    pending = null;
+    debugCount("resolve.completed");
+    if (reply.refill === undefined) current.complete(reply.candidates);
+    else current.complete(reply.candidates, reply.refill);
+  }
 
   function fallback(): void {
     const current = pending;
-    pending = null;
-    if (current !== null) {
+    if (current === null || suspended || disposed || fallbackScheduler !== null) return;
+    debugCount("resolve.fallback");
+    // Pure Node callers retain synchronous semantics. In a browser the same
+    // scheduler yields between quanta, and can be cancelled or suspended.
+    if (typeof document === "undefined") {
       const { startState, targetSlotId } = current.request;
       const candidates = planResolution(startState, targetSlotId).candidates;
-      if (startState.tray.length === 0) {
-        const { state } = resolvePlacement(startState, targetSlotId, candidates);
-        if (state.status === "playing") {
-          current.complete(candidates, generateSurvivableTray(state).generated);
-          return;
-        }
-      }
-      current.complete(candidates);
+      const state = startState.tray.length === 0 ? resolvePlacement(startState, targetSlotId, candidates).state : null;
+      const refill = state?.status === "playing" ? generateSurvivableTray(state).generated : undefined;
+      deliver({ type: "resolved", id: current.id, candidates, ...(refill === undefined ? {} : { refill }) });
+      return;
     }
+    const owner = generation;
+    const scheduler = new ResolutionScheduler(deliver);
+    fallbackScheduler = scheduler;
+    scheduler.dispatch({ type: "resolve", id: current.id, request: current.request });
+    const run = () => {
+      fallbackTimer = null;
+      if (suspended || disposed || owner !== generation || fallbackScheduler !== scheduler) return;
+      const started = performance.now();
+      const more = scheduler.runSlice(256, () => performance.now() >= started + 4);
+      debugCount("fallback.slices");
+      debugCount("fallback.executionMs", performance.now() - started);
+      if (owner !== generation || fallbackScheduler !== scheduler) return;
+      if (more) fallbackTimer = setTimeout(run, 0);
+      else fallbackScheduler = null;
+    };
+    fallbackTimer = setTimeout(run, 0);
   }
 
-  function fail(): void {
+  function fail(owner: number): void {
+    if (owner !== generation || disposed || suspended) return;
     unavailable = true;
-    worker?.terminate();
-    worker = null;
+    debugIssue("WORKER_FAILURE", "Resolution worker failed; using exact cooperative fallback.");
+    stopTransport();
     fallback();
   }
 
   function send(command: ResolverCommand): boolean {
-    if (unavailable) return false;
+    if (unavailable || suspended || disposed || typeof Worker === "undefined") return false;
     try {
       if (worker === null) {
+        const owner = ++generation;
         worker = createWorker();
-        worker.addEventListener("message", (event: MessageEvent<ResolverReply>) => {
-          const current = pending;
-          if (current === null || event.data.type !== "resolved" || event.data.id !== current.id) return;
-          pending = null;
-          if (event.data.refill === undefined) current.complete(event.data.candidates);
-          else current.complete(event.data.candidates, event.data.refill);
+        debugCount("worker.started");
+        worker.addEventListener("message", (event: MessageEvent<ResolverReply | ResolverMetrics>) => {
+          if (owner !== generation || suspended || disposed) return;
+          if (event.data.type === "metrics") {
+            debugCount("worker.slices", event.data.slices);
+            debugCount("worker.executionMs", event.data.executionMs);
+            return;
+          }
+          if (event.data.type === "resolved") deliver(event.data);
         });
-        worker.addEventListener("error", fail);
-        worker.addEventListener("messageerror", fail);
+        worker.addEventListener("error", () => fail(owner));
+        worker.addEventListener("messageerror", () => fail(owner));
       }
-      worker.postMessage(command);
+      worker.postMessage(diagnostics.debug ? { ...command, debug: true } : command);
+      debugCount(command.type === "schedule" ? "speculation.scheduled" : "worker.commands");
       return true;
     } catch {
-      fail();
+      fail(generation);
       return false;
     }
   }
 
+  function startPending(): void {
+    if (pending === null || suspended || disposed) return;
+    if (!send({ type: "resolve", id: pending.id, request: pending.request })) fallback();
+  }
+
   return {
     schedule(game, selectedPlateId) {
-      if (!speculationEnabled || typeof Worker === "undefined") return;
+      if (!speculationEnabled || suspended || disposed) return;
       send({ type: "schedule", game, selectedPlateId });
     },
     resolve(request, complete) {
+      if (disposed) return;
+      if (pending !== null) stopTransport();
       pending = { id: ++nextId, request, complete };
-      if (typeof Worker === "undefined" || !send({ type: "resolve", id: nextId, request })) fallback();
+      debugCount("resolve.requested");
+      startPending();
     },
     cancel() {
+      if (pending !== null) debugCount("resolve.cancelled");
       pending = null;
-      if (worker !== null) send({ type: "cancel" });
+      stopTransport();
+    },
+    suspend() {
+      if (suspended || disposed) return;
+      suspended = true;
+      debugCount("lifecycle.suspended");
+      stopTransport();
+    },
+    resume() {
+      if (!suspended || disposed) return;
+      suspended = false;
+      debugCount("lifecycle.resumed");
+      startPending();
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       pending = null;
-      unavailable = true;
-      worker?.terminate();
-      worker = null;
+      stopTransport();
     },
   };
 }

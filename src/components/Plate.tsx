@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { GAME_CONFIG } from "../game/config";
 import { isCompletePlate } from "../game/completion";
 import type { Plate as PlateType } from "../game/types";
@@ -47,7 +48,7 @@ export function PlateScene({ plate, projection, rotationDegrees = 0, animateRota
 // Tray and game-over art use a standalone view centered on the same camera.
 const previewProjection = createObjectProjection(CENTER_WORLD_POSITION);
 
-export function Plate({ plate, compact = false }: { plate: PlateType; compact?: boolean }) {
+export const Plate = memo(function Plate({ plate, compact = false }: { plate: PlateType; compact?: boolean }) {
   return (
     <div className={compact ? "plate plate--compact" : "plate"}>
       <svg viewBox="0 0 100 100" role="img" aria-label={`${plate.slices.length} cake slices`}>
@@ -55,4 +56,4 @@ export function Plate({ plate, compact = false }: { plate: PlateType; compact?: 
       </svg>
     </div>
   );
-}
+});

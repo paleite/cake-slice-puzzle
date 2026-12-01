@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDiagnostics } from "./diagnostics";
 
-const defaults = { graphics: "enhanced", noMotion: false, speculationEnabled: true, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
+const defaults = { graphics: "enhanced", noMotion: false, debug: false, speculationEnabled: false, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
 
 describe("diagnostic URL flags", () => {
   it("uses filter capability detection only when no graphics override is provided", () => {
@@ -53,4 +53,11 @@ it("isolates countertop, fixed overlay and CSS shadows independently", () => {
   expect(readDiagnostics("?noOverlay=1", true)).toEqual({ ...defaults, noOverlay: true });
   expect(readDiagnostics("?noShadows=1", true)).toEqual({ ...defaults, noShadows: true });
   expect(readDiagnostics("?diagnosticTest=1&renderer=pixi&noOverlay=1&pixelRatio=1", true)).toEqual({ ...defaults, renderer: "pixi", noOverlay: true, pixelRatio: 1 });
+});
+
+it("defaults to actual-only work and keeps debug and legacy speculation independent", () => {
+  expect(readDiagnostics("?debug=1", true)).toEqual({ ...defaults, debug: true });
+  expect(readDiagnostics("?debug=0&speculation=invalid", true)).toEqual(defaults);
+  expect(readDiagnostics("?speculation=1", true)).toEqual({ ...defaults, speculationEnabled: true });
+  expect(readDiagnostics("?speculation=1&noSpeculation=1&debug=1", true)).toEqual({ ...defaults, debug: true });
 });

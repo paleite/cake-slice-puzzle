@@ -1,10 +1,11 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, memo, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { buildBoardView } from "../presentation/board-view";
 import {
   ART_ORIGIN, BOARD_VIEWBOX, createObjectProjection,
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
+import { SLOT_LAYOUT } from "../game/geometry";
 import { boardPath } from "../presentation/board-tabletop";
 import { getPresentationStep } from "../presentation/model";
 import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
@@ -20,9 +21,17 @@ const PixiBoard = lazy(() => import("./PixiBoard").catch(() => ({
 })));
 
 
-export function GameBoard() {
+const staticSlots = new Map(SLOT_LAYOUT.map(slot => {
+  const position = getBoardPosition(slot.row, slot.column);
+  return [slot.id, { position, projection: createObjectProjection(position), target: getCellTarget(position) }] as const;
+}));
+
+export const GameBoard = memo(function GameBoard() {
   const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
-  const pending = useGameStore((state) => state.pendingPlacement !== null);
+  const pendingPlacement = useGameStore((state) => state.pendingPlacement);
+  const pendingActivation = useGameStore((state) => state.pendingActivationStartedAt !== null);
+  const nextPresentationId = useGameStore((state) => state.nextPresentationId);
+  const pending = pendingPlacement !== null;
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
   const placeSelectedPlate = useGameStore((state) => state.placeSelectedPlate);
   const presentation = useGameStore((state) => state.presentation);
@@ -31,8 +40,7 @@ export function GameBoard() {
   const [pixiReady, setPixiReady] = useState(false);
   const clearEvents = presentation?.phase === "resolve" ? getPresentationStep(presentation)?.events ?? [] : [];
   const sceneSlots = view.slots.map((slot) => {
-    const position = getBoardPosition(slot.row, slot.column);
-    const projection = createObjectProjection(position);
+    const { position, projection, target } = staticSlots.get(slot.id)!;
     const hidden = view.hiddenSliceIndexes.get(slot.id);
     const available = (!pixi || pixiReady) && !pending && !view.isAnimating && slot.plate === null && selectedPlateId !== null;
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
@@ -40,11 +48,12 @@ export function GameBoard() {
     if (view.clearingSlotIds.has(slot.id)) classNames.push("board-scene__plate--clearing");
     else if (view.arrivedSlotIds.has(slot.id)) classNames.push("board-scene__plate--arrived");
     else if (view.placedSlotId === slot.id) classNames.push("board-scene__plate--placed");
-    return { slot, position, projection, hidden, available, visibleCount, className: classNames.join(" ") };
+    return { slot, position, projection, target, hidden, available, visibleCount, className: classNames.join(" ") };
   });
 
   const split = diagnostics.renderer === "split";
-  const tabletop = (
+  const svgEnabled = !pixi && !diagnostics.noBoard;
+  const tabletop = svgEnabled ? (
     <>
       <defs>
         {!diagnostics.noGradients && <linearGradient id="board-tabletop" x1="0" y1="0" x2=".25" y2="1">
@@ -56,8 +65,8 @@ export function GameBoard() {
       <path d={boardPath} fill={diagnostics.noGradients ? "#fff2e5" : "url(#board-tabletop)"} stroke="#e6c6af" strokeWidth="5" strokeLinejoin="round"/>
       <path d={boardPath} fill="none" stroke="#fffdf6" strokeWidth="2" strokeLinejoin="round"/>
     </>
-  );
-  const plates = sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => {
+  ) : null;
+  const plates = svgEnabled ? sceneSlots.slice().sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth).map(({ slot, projection, hidden, className }) => {
     const art = slot.plate === null ? <PlateArt projection={projection} empty/> : (
       <g className={className}>
         <PlateScene
@@ -67,19 +76,19 @@ export function GameBoard() {
           animateRotation={presentation?.phase === "rotate" || presentation?.phase === "settle"}
           hiddenSliceIndexes={hidden}
           sectorMotion={view.sectorMotions.get(slot.id)}
-          motionBeatKey={presentation === null ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
-          motionDurationMs={presentation === null ? undefined : getBeatDurationMs(presentation)}
+          motionBeatKey={presentation === null || !view.sectorMotions.has(slot.id) ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
+          motionDurationMs={presentation === null || !view.sectorMotions.has(slot.id) ? undefined : getBeatDurationMs(presentation)}
         />
       </g>
     );
     return split
       ? <SplitArt key={slot.id} anchor={projection.anchor} kind="plate">{art}</SplitArt>
       : <g key={slot.id} transform={objectTransform(projection)}>{art}</g>;
-  });
-  const flights = view.flights.map((flight) => (
+  }) : [];
+  const flights = svgEnabled ? view.flights.map((flight) => (
     <SliceFlight key={`flight:${presentation?.id ?? 0}:${view.stepIndex}:${flight.event.targetSlotId}:${flight.targetSectorIndex}`} flight={flight} split={split}/>
-  ));
-  const rewards = clearEvents.map((event) => {
+  )) : [];
+  const rewards = diagnostics.noBoard ? [] : clearEvents.map((event) => {
     if (event.type !== "clear") return null;
     const sceneSlot = sceneSlots.find(({ slot }) => slot.id === event.slotId);
     if (sceneSlot === undefined) return null;
@@ -124,8 +133,8 @@ export function GameBoard() {
           {split && rewards}
         </>
       )}
-      {!diagnostics.noBoard && presentation !== null && <ActivationWave key={presentation.id} presentation={presentation}/>}
-      {!diagnostics.noBoard && sceneSlots.map(({ slot, position, available, visibleCount }) => {
+      {!diagnostics.noBoard && (presentation !== null || (pendingActivation && pendingPlacement !== null)) && <ActivationWave key={presentation?.id ?? nextPresentationId} presentation={presentation} pending={pendingActivation ? pendingPlacement ?? undefined : undefined}/>}
+      {!diagnostics.noBoard && sceneSlots.map(({ slot, target, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const label = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;
         return (
@@ -133,7 +142,7 @@ export function GameBoard() {
             key={slot.id}
             type="button"
             className="board-slot"
-            style={getCellTarget(position)}
+            style={target}
             disabled={!available}
             onClick={() => placeSelectedPlate(slot.id)}
             aria-label={label}
@@ -142,4 +151,4 @@ export function GameBoard() {
       })}
     </section>
   );
-}
+});

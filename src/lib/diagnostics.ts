@@ -5,6 +5,7 @@ export type GraphicsMode = "enhanced" | "compatible";
 export type Diagnostics = Readonly<{
   graphics: GraphicsMode;
   noMotion: boolean;
+  debug: boolean;
   speculationEnabled: boolean;
   noPatterns: boolean;
   noGradients: boolean;
@@ -33,7 +34,9 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
   return {
     graphics,
     noMotion: parameters.get("noMotion") === "1",
-    speculationEnabled: parameters.get("noSpeculation") !== "1",
+    debug: parameters.get("debug") === "1",
+    // Legacy speculation is available only as an explicit comparison mode.
+    speculationEnabled: parameters.get("speculation") === "1" && parameters.get("noSpeculation") !== "1",
     noPatterns: parameters.get("noPatterns") === "1",
     noGradients: parameters.get("noGradients") === "1",
     renderer: requestedRenderer === "split" || requestedRenderer === "pixi" ? requestedRenderer : "shared",

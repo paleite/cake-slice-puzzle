@@ -81,3 +81,7 @@ Append entries here or link to a dated evidence file in `performance/evidence/`.
 | 2026-12-01 | OBS-03 | Proposed opt-in `debug=1` browser feedback, bounded invariant reports and export; no debug runtime implemented by this documentation change. |
 
 Prior completed work is not retroactively called a performance win: [diagnostic matrix](diagnostic-matrix.md) exists (PR #26), [activation wave](activation-wave.md) exists (PR #24/#27), and [Pixi experiment](experimental-pixi-renderer.md) exists (PR #21–23). Their effects on battery remain unmeasured. Switching the board to Pixi did not resolve the reported Redmi blackout, including in combination with other diagnostics; keep this negative result rather than repeatedly assuming SVG board rendering is the sole cause.
+
+### 2026-12-01 grouped implementation
+
+[Demand-driven and idle-work batch](performance/evidence/2026-12-01-demand-driven.md) tracks implemented subscopes, tests, remaining acceptance work and rollback. Parent items stay EXPERIMENTAL until full criteria and verification are satisfied. Independent optimizations share one reviewable PR; weighted tray policy, exact search algorithm changes and graphics quality changes remain separate hypotheses.

@@ -71,7 +71,7 @@ export function GameScreen() {
           <div className="game-menu" aria-label="Game settings">
             <details>
               <summary>How to play</summary>
-              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices. Placing a plate activates connected cakes of matching flavors, so nearby cakes can merge even when your new plate stays in place.</p>
+              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
             </details>
             <button
               type="button"
@@ -88,7 +88,7 @@ export function GameScreen() {
         )}
       </header>}
 
-      <div className="visually-hidden" role="status">{pending ? "Resolving placement…" : hud.message}</div>
+      <div className="visually-hidden" role="status">{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
         {!diagnostics.noBoard && !pending && !diagnostics.noMotion && hud.combo !== null && (

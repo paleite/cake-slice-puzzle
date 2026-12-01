@@ -1,6 +1,7 @@
 import { getAdjacentSlotIds } from "../game/geometry";
-import { CAKE_TYPES, type CakeTypeId, type SlotId } from "../game/types";
+import { CAKE_TYPES, type CakeTypeId, type SlotId, type BoardSlot } from "../game/types";
 import { getPresentationFrame, type Presentation } from "./model";
+import type { ResolutionRequest } from "../game/resolution-request";
 import { STEP_TIMING } from "./timing";
 
 export type ActivationMark = Readonly<{ slotId: SlotId; flavor: CakeTypeId; distance: number; delayMs: number; durationMs: number }>;
@@ -14,17 +15,28 @@ export function buildActivationWave(presentation: Presentation | null): readonly
   // animations can finish. Later transfer beats must not replay activation.
   if (!presentation.steps[presentation.index]?.events.some((event) => event.type === "transfer")) return [];
   if (presentation.steps.slice(0, presentation.index).some((step) => step.events.some((event) => event.type === "transfer"))) return [];
+  if (presentation.activationStartedAt !== undefined) return buildPotentialActivationWave({ startState: presentation.startState, targetSlotId: presentation.placedSlotId });
   const slots = getPresentationFrame(presentation).slots;
-  const byId = new Map(slots.map((slot) => [slot.id, slot.plate]));
   const activeFlavors = new Set(presentation.steps.slice(presentation.index).flatMap((step) =>
     step.events.flatMap((event) => event.type === "transfer" ? [event.cakeTypeId] : [])));
+  return componentMarks(slots, presentation.placedSlotId, activeFlavors, false);
+}
+
+/** Cheap connectivity preview: potential activation, not a certified transfer. */
+export function buildPotentialActivationWave(request: ResolutionRequest): readonly ActivationMark[] {
+  return componentMarks(request.startState.slots, request.targetSlotId, new Set(CAKE_TYPES), true);
+}
+
+function componentMarks(slots: readonly BoardSlot[], origin: SlotId, activeFlavors: ReadonlySet<CakeTypeId>, requireNeighbor: boolean): readonly ActivationMark[] {
+  const byId = new Map(slots.map((slot) => [slot.id, slot.plate]));
   const marks: Omit<ActivationMark, "delayMs" | "durationMs">[] = [];
   for (const flavor of CAKE_TYPES) {
     if (!activeFlavors.has(flavor)) continue;
     const matches = (slotId: SlotId) => byId.get(slotId)?.slices.some((slice) => slice.cakeTypeId === flavor) === true;
-    if (!matches(presentation.placedSlotId)) continue;
-    const queue = [{ slotId: presentation.placedSlotId, distance: 0 }];
-    const seen = new Set<SlotId>([presentation.placedSlotId]);
+    if (!matches(origin)) continue;
+    if (requireNeighbor && !getAdjacentSlotIds(origin).some(matches)) continue;
+    const queue = [{ slotId: origin, distance: 0 }];
+    const seen = new Set<SlotId>([origin]);
     for (const { slotId, distance } of queue) {
       marks.push({ slotId, flavor, distance });
       for (const neighbor of getAdjacentSlotIds(slotId)) {

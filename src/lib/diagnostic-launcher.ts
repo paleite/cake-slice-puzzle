@@ -25,7 +25,7 @@ const extraTests = [
   ["C", "No CSS shadows", "noShadows=1"],
   ["D", "No graphics filters", "graphics=compatible"],
   ["E", "No motion", "noMotion=1"],
-  ["F", "No speculation", "noSpeculation=1"],
+  ["F", "Legacy speculation (comparison)", "speculation=1"],
   ["G", "No SVG gradients", "noGradients=1"],
   ["H", "No SVG patterns", "noPatterns=1"],
   ["I", "Split SVG board", "renderer=split"],
@@ -154,6 +154,16 @@ export function mountDiagnosticLauncher(): void {
     label.append(checkbox, document.createTextNode("Disable " + title));
     form.append(label);
   }
+  for (const [name, title] of [["debug", "Enable performance debug"], ["speculation", "Enable legacy speculation (comparison only)"]]) {
+    const label = element("label");
+    label.style.cssText = "display:flex;align-items:center;gap:8px;min-height:44px;";
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.name = name;
+    checkbox.value = "1";
+    label.append(checkbox, document.createTextNode(title));
+    form.append(label);
+  }
   try {
     const saved = new URLSearchParams(sessionStorage.getItem(storageKey + ":custom") ?? "");
     renderer.value = saved.get("renderer") ?? "svg";
@@ -180,6 +190,22 @@ export function mountDiagnosticLauncher(): void {
   form.addEventListener("submit", event => { event.preventDefault(); window.location.assign(customLink.href); });
   updateCustom();
   root.append(form, customLink, customResult.select);
+  const debugLink = element("a", "Open game with performance debug");
+  debugLink.href = testUrl("debug=1");
+  root.append(debugLink);
+  const previousPerformanceReport = element("textarea");
+  previousPerformanceReport.readOnly = true;
+  previousPerformanceReport.rows = 7;
+  previousPerformanceReport.style.cssText = "display:block;width:100%;box-sizing:border-box;font:12px monospace;";
+  previousPerformanceReport.setAttribute("aria-label", "Last performance report");
+  const restorePerformanceReport = () => {
+    try { previousPerformanceReport.value = sessionStorage.getItem("cake-performance-report:v1") ?? ""; } catch { /* Optional report. */ }
+    previousPerformanceReport.hidden = previousPerformanceReport.value === "";
+    previousPerformanceReport.style.display = previousPerformanceReport.hidden ? "none" : "block";
+  };
+  root.append(previousPerformanceReport);
+  restorePerformanceReport();
+  window.addEventListener("pageshow", restorePerformanceReport);
   root.append(element("h2", "Report"), element("p", "Copy the results below and send them back. Results are stored in this browser tab only."), report);
   const selectReport = element("button", "Select report");
   selectReport.type = "button";

@@ -97,3 +97,73 @@ it("disables speculative work without disabling actual worker resolution", () =>
   expect(worker.commands).toEqual([{ type: "resolve", id: 1, request }]);
   client.dispose();
 });
+
+it("terminates on suspension and resumes the same actual request exactly once", () => {
+  vi.stubGlobal("Worker", FakeWorker);
+  const workers: FakeWorker[] = [];
+  const client = createResolverClient(() => {
+    const worker = new FakeWorker();
+    workers.push(worker);
+    return worker as unknown as Worker;
+  }, false);
+  const request = fixture();
+  const complete = vi.fn();
+  client.resolve(request, complete);
+  expect(workers[0].commands).toEqual([{ type: "resolve", id: 1, request }]);
+  client.suspend();
+  client.suspend();
+  expect(workers[0].terminated).toBe(true);
+  workers[0].reply({ type: "resolved", id: 1, candidates: [] });
+  expect(complete).not.toHaveBeenCalled();
+  client.schedule(createNewGame(1), null);
+  expect(workers).toHaveLength(1);
+  client.resume();
+  client.resume();
+  expect(workers).toHaveLength(2);
+  expect(workers[1].commands).toEqual([{ type: "resolve", id: 1, request }]);
+  workers[0].reply({ type: "resolved", id: 1, candidates: [] });
+  expect(complete).not.toHaveBeenCalled();
+  workers[1].reply({ type: "resolved", id: 1, candidates: [] });
+  workers[1].reply({ type: "resolved", id: 1, candidates: [] });
+  expect(complete).toHaveBeenCalledExactlyOnceWith([]);
+  client.dispose();
+  client.resume();
+  expect(workers[1].terminated).toBe(true);
+  expect(workers).toHaveLength(2);
+});
+
+it("does not construct a worker for a request queued while suspended", () => {
+  vi.stubGlobal("Worker", FakeWorker);
+  const worker = new FakeWorker();
+  const createWorker = vi.fn(() => worker as unknown as Worker);
+  const client = createResolverClient(createWorker, false);
+  client.suspend();
+  client.resolve(fixture(), vi.fn());
+  expect(createWorker).not.toHaveBeenCalled();
+  client.cancel();
+  client.resume();
+  expect(createWorker).not.toHaveBeenCalled();
+  client.dispose();
+});
+
+it("cooperatively yields browser fallback and cancels it while hidden", () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("Worker", FakeWorker);
+    const worker = new FakeWorker();
+    const client = createResolverClient(() => worker as unknown as Worker, false);
+    const request = fixture();
+    const complete = vi.fn();
+    client.resolve(request, complete);
+    worker.dispatchEvent(new Event("error"));
+    expect(complete).not.toHaveBeenCalled();
+    client.suspend();
+    vi.runAllTimers();
+    expect(complete).not.toHaveBeenCalled();
+    client.resume();
+    vi.runAllTimers();
+    expect(complete).toHaveBeenCalledExactlyOnceWith(planResolution(request.startState, request.targetSlotId).candidates);
+    client.dispose();
+  } finally { vi.useRealTimers(); }
+});
