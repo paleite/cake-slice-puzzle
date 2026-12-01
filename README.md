@@ -28,3 +28,7 @@ npm run build
 ```
 
 Built with React, TypeScript, Zustand, Vite and SVG. Hosted on GitHub Pages.
+
+## Performance engineering
+
+See the [living performance roadmap](docs/performance-roadmap.md) for prioritized optimization checklists, illustrated designs, measurement and debug-mode plans, experiment history and the mandatory pull request protocol. The existing [rendering diagnostic matrix](docs/diagnostic-matrix.md) is available in the game's settings. The roadmap describes prospective work; inclusion is not a commitment or evidence of implementation.
