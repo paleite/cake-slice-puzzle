@@ -82,7 +82,7 @@ export function GameScreen() {
             >
               Restart game
             </button>
-            <a href="?diagnostics=1">Rendering options</a>
+            <a href={diagnostics.debug ? "?diagnostics=1&debug=1" : "?diagnostics=1"}>Rendering options</a>
             <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
           </div>
         )}

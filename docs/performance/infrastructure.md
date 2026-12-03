@@ -43,7 +43,7 @@
   - [ ] Test identical observer entries, DPR/orientation change, hidden zero-size host, initial layout and context restoration; no resize feedback loop or unnecessary buffer allocation.
   - Trade-off: bookkeeping; no intended visual cost.
 
-- [ ] **WEB-03 · P1 · DEFERRED — Version-consistent service worker lifecycle.** Source: vite.config Workbox skipWaiting/clientsClaim/NetworkFirst, bootstrap immediate registration update and controllerchange reload. Not proven battery cause; repeated deployments and stale cache can confound diagnostics.
+- [ ] **WEB-03 · P1 · EXPERIMENTAL — Version-consistent service worker lifecycle.** Source: vite.config Workbox skipWaiting/clientsClaim/NetworkFirst, bootstrap immediate registration update and controllerchange reload. Not proven battery cause; repeated deployments and stale cache can confound diagnostics.
   - [ ] Compare Water Sort versioned shell/asset strategy; audit precache manifest, navigation strategy, scope, cache names, update frequency, failed install and offline worker script loading. Avoid forced reload during pending or committed presentation; defer activation safely to explicit update/next session, retain version-consistent resources.
   - [ ] Preserve offline functionality and saved games; scope cache cleanup to this app, never clear unrelated origin caches/localStorage. Test upgrades from old versions, offline launch, interrupted update, multi-tab, worker script and no reload loop.
   - [ ] Measure registration/update/reload counts and network activity; distinguish service worker from computation worker. Document noServiceWorker does not bypass existing controller; use dedicated out-of-scope test origin/path or explicitly scoped unregister/cache test if necessary and safe.
@@ -90,4 +90,8 @@ See [batch evidence](evidence/2026-12-01-demand-driven.md). LIFE-01, LIFE-02, WE
 
 ### Android direction
 
-WEB-03: maintainer's desktop CPU profiles were healthy; close service-worker CPU investigation as a primary suspect. Cache/version consistency remains independent, deferred and unchanged. WEB-05 is superseded by AND-01–03 in [the Android plan](../android-rendering-and-queue.md). Preserve earlier negative results; validate the coherent playable profile on the reported device, not another feature matrix.
+WEB-03: maintainer's desktop CPU profiles were healthy; close service-worker CPU investigation as a primary suspect. Cache/version consistency is independent of CPU. Reopened after maintainer confirmed the reload symptom disappears with noServiceWorker; see [service worker session lifecycle](../service-worker-session-lifecycle.md). WEB-05 is superseded by AND-01–03 in [the Android plan](../android-rendering-and-queue.md). Preserve earlier negative results; validate the coherent playable profile on the reported device, not another feature matrix.
+
+### WEB-03 session-lifecycle fix
+
+The maintainer's successful noServiceWorker comparison motivates the documented [Workbox waiting / cached-shell implementation](../service-worker-session-lifecycle.md). Keep this item experimental until desktop two-release and offline acceptance passes. No evidence that this resolves the separate Redmi blackout or proves a battery reduction.

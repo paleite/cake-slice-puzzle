@@ -2,6 +2,15 @@ import { diagnostics } from "./lib/diagnostics";
 import { mountDiagnosticLauncher } from "./lib/diagnostic-launcher";
 
 const query = new URLSearchParams(window.location.search);
+if (diagnostics.debug) {
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  console.log("[cake:sw] document", {
+    url: location.href,
+    navigationType: navigation?.type ?? "unknown",
+    timeOrigin: performance.timeOrigin,
+    registrationDisabled: diagnostics.noServiceWorker,
+  });
+}
 if (query.get("diagnostics") === "1") {
   mountDiagnosticLauncher();
 } else if (diagnostics.minimal) {

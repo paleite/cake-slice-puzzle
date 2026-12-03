@@ -18,6 +18,7 @@ export function mountDiagnosticLauncher(): void {
     const link = document.createElement("a");
     const destination = new URL(window.location.href);
     destination.search = search;
+    if (new URLSearchParams(window.location.search).get("debug") === "1") destination.searchParams.set("debug", "1");
     destination.hash = "";
     link.href = destination.href;
     link.textContent = label;

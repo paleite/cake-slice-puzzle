@@ -44,6 +44,9 @@ jobs:
       - name: Type-check and build production assets
         run: npm run build
 
+      - name: Verify generated service worker policy
+        run: node scripts/verify-service-worker.mjs
+
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/configure-pages@v5

@@ -13,6 +13,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "prompt",
+      // Native registration owns installation; do not inject another registrar.
+      injectRegister: false,
       manifest: {
         name: "Cake Slice Puzzle",
         short_name: "Cake Puzzle",
@@ -33,20 +35,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2}"],
-        clientsClaim: true,
-        skipWaiting: true,
+        // Existing clients keep the old worker until the browser releases it.
+        clientsClaim: false,
+        skipWaiting: false,
         cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            urlPattern: ({ request }) => request.mode === "navigate",
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "cake-pages",
-              networkTimeoutSeconds: 3,
-              expiration: { maxEntries: 4, maxAgeSeconds: 7 * 24 * 60 * 60 },
-            },
-          },
-        ],
+        // Match HTML to the active precache, including diagnostic query URLs.
+        navigateFallback: "index.html",
+        navigateFallbackAllowlist: [/^\/cake-slice-puzzle\/(?:index\.html)?(?:\?.*)?$/],
       }
     })
   ]
