@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createNewGame } from "../game/game";
+import { createNewGame, placePlate } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
 import type { GameState } from "../game/types";
 import { generateSurvivableTray } from "../game/survivable-generator";
@@ -179,7 +179,8 @@ it("previews a requested placement and commits only the owned worker reply", asy
   const pending = useGameStore.getState().pendingPlacement;
   expect(pending?.startState.tray.map((plate) => plate.id)).toEqual(["next"]);
   expect(useGameStore.getState().game).toBe(game);
-  useGameStore.getState().placeSelectedPlate("a2");
+  useGameStore.getState().selectPlate("one"); // Consumed by the active preview: cannot select it again.
+  expect(useGameStore.getState().selectedPlateId).toBe("next");
   const first = commands.find((command) => command.type === "resolve");
   const deliver = transport.deliver;
   if (first === undefined || deliver === undefined) throw new Error("Expected worker request");
@@ -265,4 +266,125 @@ it("commits a congested last-plate refill atomically and reproduces it after und
   deliver(third);
   expect(useGameStore.getState().game).toBe(restarted);
   expect(useGameStore.getState().pendingPlacement).toBeNull();
+});
+
+
+function queueFixture(): GameState {
+  return {
+    slots: createEmptySlots().map(slot => slot.id === "b1" ? {
+      ...slot, plate: { id: "five-mint", slices: Array.from({ length: 5 }, () => ({ cakeTypeId: "mint" as const })) },
+    } : slot.id === "e3" ? {
+      ...slot, plate: { id: "occupied", slices: [{ cakeTypeId: "blueberry" as const }] },
+    } : slot),
+    tray: [
+      { id: "mint", slices: [{ cakeTypeId: "mint" }] },
+      { id: "lemon", slices: [{ cakeTypeId: "lemon" }] },
+      { id: "red", slices: [{ cakeTypeId: "strawberry" }] },
+    ],
+    score: 0, cakesCleared: 0, status: "playing", randomSeed: 42,
+  };
+}
+
+function controlledWorker() {
+  const commands: ResolverCommand[] = [];
+  const workers: FakeWorker[] = [];
+  class FakeWorker extends EventTarget {
+    terminated = false;
+    constructor() { super(); workers.push(this); }
+    postMessage(command: ResolverCommand) { commands.push(command); }
+    terminate() { this.terminated = true; }
+    reply(message: ResolverReply) { this.dispatchEvent(new MessageEvent("message", { data: message })); }
+  }
+  vi.stubGlobal("Worker", FakeWorker);
+  function reply() {
+    const command = commands.filter(item => item.type === "resolve").at(-1);
+    if (command === undefined) throw new Error("Missing actual command");
+    const candidates = planResolution(command.request.startState, command.request.targetSlotId).candidates;
+    workers.at(-1)?.reply({ type: "resolved", id: command.id, candidates });
+  }
+  return { commands, workers, reply };
+}
+
+it("accepts an occupied future destination before exact resolution and drains in FIFO order", async () => {
+  const transport = controlledWorker();
+  const { useGameStore } = await import("./game-store");
+  const game = queueFixture();
+  useGameStore.setState({ game, selectedPlateId: "mint" });
+  useGameStore.getState().placeSelectedPlate("b0");
+  expect(useGameStore.getState().game).toBe(game);
+  expect(useGameStore.getState().selectedPlateId).toBe("lemon");
+  expect(useGameStore.getState().pendingPlacement?.startState.slots.find(slot => slot.id === "b1")?.plate?.id).toBe("five-mint");
+  useGameStore.getState().placeSelectedPlate("b1"); // Occupied in both current logical board and preview.
+  useGameStore.getState().selectPlate("lemon"); // Reserved, must not select again.
+  expect(useGameStore.getState().selectedPlateId).toBe("red");
+  useGameStore.getState().placeSelectedPlate("a3");
+  expect(useGameStore.getState().placementQueue.map(({ plateId, targetSlotId }) => [plateId, targetSlotId])).toEqual([["lemon", "b1"], ["red", "a3"]]);
+  expect(useGameStore.getState().selectedPlateId).toBeNull();
+  expect(transport.commands.map(command => command.type)).toEqual(["resolve"]);
+  expect(stored.has(STORAGE_KEY)).toBe(false);
+  transport.reply();
+  expect(useGameStore.getState().game.score).toBe(100);
+  expect(useGameStore.getState().placementQueue).toHaveLength(2);
+  expect(useGameStore.getState().history).toHaveLength(1);
+  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  let expected = placePlate(game, "mint", "b0").state;
+  expected = placePlate(expected, "lemon", "b1").state;
+  expected = placePlate(expected, "red", "a3").state;
+  expect(useGameStore.getState().game).toEqual(expected);
+  expect(useGameStore.getState().placementQueue).toEqual([]);
+  expect(useGameStore.getState().placementRejections).toEqual([]);
+  expect(useGameStore.getState().history).toHaveLength(3);
+  expect(JSON.parse(stored.get(STORAGE_KEY) ?? "null")).toEqual(expected);
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().selectedPlateId).toBe("red");
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().selectedPlateId).toBe("lemon");
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().game).toEqual(game);
+});
+
+it("releases an invalid head and continues the following valid command without changing RNG/history for the rejected move", async () => {
+  const transport = controlledWorker();
+  const { useGameStore } = await import("./game-store");
+  const game = queueFixture();
+  useGameStore.setState({ game, selectedPlateId: "mint" });
+  useGameStore.getState().placeSelectedPlate("b0");
+  useGameStore.getState().placeSelectedPlate("e3"); // Remains occupied.
+  useGameStore.getState().placeSelectedPlate("a3");
+  transport.reply();
+  useGameStore.getState().undo(); // While presenting/queued: ignored.
+  expect(useGameStore.getState().history).toHaveLength(1);
+  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  const expected = placePlate(placePlate(game, "mint", "b0").state, "red", "a3").state;
+  expect(useGameStore.getState().game).toEqual(expected);
+  expect(useGameStore.getState().placementQueue).toEqual([]);
+  expect(useGameStore.getState().placementRejections).toMatchObject([{ command: { plateId: "lemon", targetSlotId: "e3" }, reason: "occupied" }]);
+  expect(useGameStore.getState().selectedPlateId).toBe("lemon");
+  expect(useGameStore.getState().history).toHaveLength(2);
+});
+
+it("allows repeated destinations in the queue, validates them independently, and clears reservations on restart", async () => {
+  const transport = controlledWorker();
+  const { useGameStore } = await import("./game-store");
+  const game = queueFixture();
+  useGameStore.setState({ game, selectedPlateId: "mint" });
+  useGameStore.getState().placeSelectedPlate("b0");
+  useGameStore.getState().placeSelectedPlate("b1");
+  useGameStore.getState().placeSelectedPlate("b1");
+  expect(useGameStore.getState().placementQueue.map(command => command.targetSlotId)).toEqual(["b1", "b1"]);
+  transport.reply();
+  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  expect(useGameStore.getState().game).toEqual(placePlate(placePlate(game, "mint", "b0").state, "lemon", "b1").state);
+  expect(useGameStore.getState().placementRejections[0]?.command.plateId).toBe("red");
+  expect(useGameStore.getState().selectedPlateId).toBe("red");
+  useGameStore.setState({ game, selectedPlateId: "mint", presentation: null, placementRejections: [] });
+  useGameStore.getState().placeSelectedPlate("b0");
+  useGameStore.getState().placeSelectedPlate("b1");
+  useGameStore.getState().restart();
+  const restarted = useGameStore.getState().game;
+  transport.reply();
+  expect(useGameStore.getState().game).toBe(restarted);
+  expect(useGameStore.getState().placementQueue).toEqual([]);
+  expect(useGameStore.getState().pendingPlacement).toBeNull();
+  expect(useGameStore.getState().placementRejections).toEqual([]);
 });

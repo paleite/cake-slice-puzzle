@@ -2,7 +2,7 @@ name: Mobile diagnostics
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/android-rendering-baseline']
   push:
     branches: [main]
 

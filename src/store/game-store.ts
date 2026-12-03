@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { debugCount } from "../lib/performance-debug";
 import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
 import { GAME_CONFIG } from "../game/config";
+import { SLOT_LAYOUT } from "../game/geometry";
 import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
 import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
 import { createResolverClient } from "../worker/resolution-client";
@@ -15,6 +16,10 @@ import {
   type Presentation,
 } from "../presentation/model";
 import { loadGame, recordHighScore, saveGame } from "../lib/persistence";
+import {
+  canSelectPlate, nextAvailablePlate, rejectionReason,
+  type PlacementCommand, type PlacementRejection,
+} from "./placement-queue";
 
 type HistoryEntry = {
   game: GameState;
@@ -31,10 +36,14 @@ type GameStore = {
   pendingPlacement: ResolutionRequest | null;
   pendingActivationStartedAt: number | null;
   nextPresentationId: number;
+  placementQueue: readonly PlacementCommand[];
+  placementRejections: readonly PlacementRejection[];
+  nextCommandId: number;
   history: HistoryEntry[];
   selectPlate: (plateId: string) => void;
   placeSelectedPlate: (slotId: SlotId) => void;
   finishPresentationStep: () => void;
+  drainQueue: () => void;
   undo: () => void;
   restart: () => void;
 };
@@ -42,45 +51,62 @@ type GameStore = {
 const HISTORY_LIMIT = 200;
 const resolverClient = createResolverClient();
 const initialGame = loadGame() ?? createNewGame(Date.now() >>> 0);
-
 const initialHighScore = recordHighScore(initialGame.score);
 
-export const useGameStore = create<GameStore>((set, get) => ({
-  game: initialGame,
-  highScore: initialHighScore,
-  highScoreBeforePlacement: initialHighScore,
-  selectedPlateId: initialGame.tray[0]?.id ?? null,
-  lastEvents: [],
-  presentation: null,
-  pendingPlacement: null,
-  pendingActivationStartedAt: null,
-  nextPresentationId: 1,
-  history: [],
+export const useGameStore = create<GameStore>((set, get) => {
+  // One owner of FIFO progress. Synchronous trivial moves and worker fallback
+  // can finish within drainQueue; they must never recursively start a second pump.
+  let draining = false;
 
-  selectPlate: (plateId) => {
-    const current = get();
-    if (current.pendingPlacement !== null || current.selectedPlateId === plateId || !current.game.tray.some((plate) => plate.id === plateId)) return;
-    set({ selectedPlateId: plateId });
-  },
+  function drainQueue(): void {
+    if (draining || isPageSuspended()) return;
+    draining = true;
+    try {
+      while (!isPageSuspended()) {
+        const current = get();
+        if (current.pendingPlacement !== null || current.presentation !== null) return;
+        const [command, ...remaining] = current.placementQueue;
+        if (command === undefined) return;
+        const reason = rejectionReason(current.game, command);
+        const startState = reason === null ? preparePlacement(current.game, command.plateId, command.targetSlotId) : null;
+        if (startState === null) {
+          const rejection: PlacementRejection = { command, reason: reason ?? "invalid-destination" };
+          debugCount("queue.rejected");
+          set({
+            placementQueue: remaining,
+            placementRejections: [...current.placementRejections, rejection].slice(-GAME_CONFIG.traySize),
+            selectedPlateId: nextAvailablePlate({ ...current, placementQueue: remaining }, current.selectedPlateId),
+          });
+          continue;
+        }
+        executePlacement(current, command, remaining, startState);
+      }
+    } finally { draining = false; }
+  }
 
-  placeSelectedPlate: (slotId) => {
-    const currentStore = get();
-    if (isPageSuspended() || currentStore.presentation !== null || currentStore.pendingPlacement !== null || currentStore.selectedPlateId === null) return;
-    const startState = preparePlacement(currentStore.game, currentStore.selectedPlateId, slotId);
-    if (startState === null) return;
+  function executePlacement(currentStore: GameStore, command: PlacementCommand, remaining: readonly PlacementCommand[], startState: GameState): void {
+    const slotId = command.targetSlotId;
     const request: ResolutionRequest = { startState, targetSlotId: slotId };
     const matching = hasMatchingNeighbor(request);
     const activationStartedAt = matching && typeof document !== "undefined" && !prefersReducedMotion() ? performance.now() : null;
-    set({ pendingPlacement: request, pendingActivationStartedAt: activationStartedAt });
+    set({
+      placementQueue: remaining,
+      pendingPlacement: request,
+      pendingActivationStartedAt: activationStartedAt,
+      selectedPlateId: nextAvailablePlate({ ...currentStore, placementQueue: remaining, pendingPlacement: request }, currentStore.selectedPlateId),
+    });
+    debugCount("queue.executed");
     debugCount("placement.started");
 
     const commit = (candidates: CachedPlan, refill?: GeneratedTray) => {
-      // A restart or replacement of the game invalidates ownership, even if
-      // a reply for the previous board was already queued for delivery.
-      if (get().pendingPlacement !== request || get().game !== currentStore.game) { debugCount("placement.staleIgnored"); return; }
+      // Only this request owns the authoritative board revision.
+      const current = get();
+      if (current.pendingPlacement !== request || current.game !== currentStore.game) {
+        debugCount("placement.staleIgnored");
+        return;
+      }
       const result = finishPlacement(startState, slotId, candidates, refill);
-
-      const pendingStart = get().pendingActivationStartedAt;
+      const pendingStart = current.pendingActivationStartedAt;
       const presentation = result.steps.length > 0 && !prefersReducedMotion() && !isPageSuspended()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
         : null;
@@ -90,95 +116,150 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
       saveGame(result.state);
+      const selection = nextAvailablePlate({ ...current, game: result.state, presentation, pendingPlacement: null }, current.selectedPlateId);
       set({
         game: result.state,
         highScore,
         highScoreBeforePlacement: currentStore.highScore,
-        selectedPlateId: result.state.tray[0]?.id ?? null,
+        selectedPlateId: selection,
         lastEvents: result.events,
         presentation,
         pendingPlacement: null,
         pendingActivationStartedAt: null,
-        nextPresentationId: presentation === null
-          ? currentStore.nextPresentationId
-          : currentStore.nextPresentationId + 1,
+        nextPresentationId: presentation === null ? currentStore.nextPresentationId : currentStore.nextPresentationId + 1,
         history: [
           ...currentStore.history,
-          { game: currentStore.game, selectedPlateId: currentStore.selectedPlateId },
+          { game: currentStore.game, selectedPlateId: command.plateId },
         ].slice(-HISTORY_LIMIT),
       });
+      if (presentation === null) drainQueue();
     };
 
     const needsRefillSearch = startState.tray.length === 0
-      && startState.slots.filter((slot) => slot.plate === null).length <= GAME_CONFIG.traySize;
+      && startState.slots.filter(slot => slot.plate === null).length <= GAME_CONFIG.traySize;
     if (needsRefillSearch || matching) resolverClient.resolve(request, commit);
     else commit([]);
-  },
+  }
 
-  finishPresentationStep: () => {
-    if (isPageSuspended() || get().presentation === null) return;
-    set((state) => ({ presentation: state.presentation === null ? null : advanceStep(state.presentation) }));
-  },
+  return {
+    game: initialGame,
+    highScore: initialHighScore,
+    highScoreBeforePlacement: initialHighScore,
+    selectedPlateId: initialGame.tray[0]?.id ?? null,
+    lastEvents: [],
+    presentation: null,
+    pendingPlacement: null,
+    pendingActivationStartedAt: null,
+    nextPresentationId: 1,
+    placementQueue: [],
+    placementRejections: [],
+    nextCommandId: 1,
+    history: [],
 
-  undo: () => {
-    const currentStore = get();
-    if (currentStore.presentation !== null || currentStore.pendingPlacement !== null) return;
-    const previous = currentStore.history[currentStore.history.length - 1];
-    if (previous === undefined) return;
+    selectPlate(plateId) {
+      const current = get();
+      if (isPageSuspended() || current.selectedPlateId === plateId || !canSelectPlate(current, plateId)) return;
+      set({ selectedPlateId: plateId, placementRejections: [] });
+    },
 
-    const selectedPlateId = previous.selectedPlateId !== null
-      && previous.game.tray.some((plate) => plate.id === previous.selectedPlateId)
-      ? previous.selectedPlateId
-      : previous.game.tray[0]?.id ?? null;
+    placeSelectedPlate(slotId) {
+      const current = get();
+      const plateId = current.selectedPlateId;
+      if (isPageSuspended() || plateId === null || !canSelectPlate(current, plateId)) return;
+      if (!SLOT_LAYOUT.some(slot => slot.id === slotId)) return;
+      // Do not inspect slot occupancy here. Even an occupied destination may
+      // become empty by the time the predecessor's exact result is presented.
+      const command: PlacementCommand = { id: current.nextCommandId, plateId, targetSlotId: slotId };
+      const placementQueue = [...current.placementQueue, command];
+      const waitsForPredecessor = current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length > 0;
+      set({
+        placementQueue,
+        nextCommandId: command.id + 1,
+        selectedPlateId: waitsForPredecessor ? nextAvailablePlate({ ...current, placementQueue }, null) : plateId,
+        placementRejections: [],
+      });
+      debugCount("queue.accepted");
+      drainQueue();
+    },
 
-    saveGame(previous.game);
-    set({
-      game: previous.game,
-      selectedPlateId,
-      lastEvents: [],
-      presentation: null,
-      history: currentStore.history.slice(0, -1),
-    });
-  },
+    finishPresentationStep() {
+      const current = get();
+      if (isPageSuspended() || current.presentation === null) return;
+      const presentation = advanceStep(current.presentation);
+      set({
+        presentation,
+        selectedPlateId: nextAvailablePlate({ ...current, presentation }, current.selectedPlateId),
+      });
+      if (presentation === null) drainQueue();
+    },
 
-  restart: () => {
-    resolverClient.cancel();
-    const game = createNewGame(Date.now() >>> 0);
-    saveGame(game);
-    set({
-      game,
-      selectedPlateId: game.tray[0]?.id ?? null,
-      lastEvents: [],
-      presentation: null,
-      pendingPlacement: null,
-      pendingActivationStartedAt: null,
-      nextPresentationId: 1,
-      history: [],
-    });
-  },
-}));
+    drainQueue,
+
+    undo() {
+      const currentStore = get();
+      if (currentStore.presentation !== null || currentStore.pendingPlacement !== null || currentStore.placementQueue.length !== 0) return;
+      const previous = currentStore.history.at(-1);
+      if (previous === undefined) return;
+      const selectedPlateId = previous.selectedPlateId !== null
+        && previous.game.tray.some(plate => plate.id === previous.selectedPlateId)
+        ? previous.selectedPlateId : previous.game.tray[0]?.id ?? null;
+      saveGame(previous.game);
+      set({
+        game: previous.game,
+        selectedPlateId,
+        lastEvents: [],
+        presentation: null,
+        placementRejections: [],
+        history: currentStore.history.slice(0, -1),
+      });
+    },
+
+    restart() {
+      resolverClient.cancel();
+      const game = createNewGame(Date.now() >>> 0);
+      saveGame(game);
+      set({
+        game,
+        selectedPlateId: game.tray[0]?.id ?? null,
+        lastEvents: [],
+        presentation: null,
+        pendingPlacement: null,
+        pendingActivationStartedAt: null,
+        nextPresentationId: 1,
+        placementQueue: [],
+        placementRejections: [],
+        history: [],
+      });
+    },
+  };
+});
 
 // Explicit legacy comparison mode only; the default schedules no speculation.
 const unsubscribeResolution = useGameStore.subscribe((current, previous) => {
-  if (current.game !== previous.game || current.selectedPlateId !== previous.selectedPlateId) {
+  if (current.pendingPlacement === null && current.placementQueue.length === 0 &&
+    (current.game !== previous.game || current.selectedPlateId !== previous.selectedPlateId)) {
     resolverClient.schedule(current.game, current.selectedPlateId);
   }
 });
 function suspendPage() {
   setPageHidden(true);
   resolverClient.suspend();
-  // The committed logical board is already final; discard only presentation.
   const current = useGameStore.getState();
   if (current.presentation !== null || current.pendingActivationStartedAt !== null) {
-    useGameStore.setState({ presentation: null, pendingActivationStartedAt: null });
+    useGameStore.setState({
+      presentation: null,
+      pendingActivationStartedAt: null,
+      selectedPlateId: nextAvailablePlate({ ...current, presentation: null }, current.selectedPlateId),
+    });
   }
 }
 function resumePage() {
   if (document.hidden) return;
   setPageHidden(false);
   resolverClient.resume();
+  useGameStore.getState().drainQueue();
   const current = useGameStore.getState();
-  if (current.pendingPlacement === null) resolverClient.schedule(current.game, current.selectedPlateId);
+  if (current.pendingPlacement === null && current.placementQueue.length === 0) resolverClient.schedule(current.game, current.selectedPlateId);
 }
 function visibilityChanged() {
   if (document.hidden) suspendPage();

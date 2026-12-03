@@ -2,6 +2,7 @@ import { useState } from "react";
 import { diagnostics } from "../lib/diagnostics";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { buildHudView } from "../presentation/hud-view";
+import { rejectionMessage } from "../store/placement-queue";
 import { useGameStore } from "../store/game-store";
 import { GameBoard } from "./GameBoard";
 import { HudScores } from "./HudScores";
@@ -25,10 +26,12 @@ export function GameScreen() {
   const lastEvents = useGameStore((state) => state.lastEvents);
   const presentation = useGameStore((state) => state.presentation);
   const pending = useGameStore((state) => state.pendingPlacement !== null);
+  const placementQueue = useGameStore((state) => state.placementQueue);
+  const placementRejections = useGameStore((state) => state.placementRejections);
   const historyLength = useGameStore((state) => state.history.length);
   const undo = useGameStore((state) => state.undo);
   const restart = useGameStore((state) => state.restart);
-  const canUndo = historyLength > 0 && presentation === null && !pending;
+  const canUndo = historyLength > 0 && presentation === null && !pending && placementQueue.length === 0;
 
   const hud = buildHudView({ score, cakesCleared, status }, presentation, lastEvents);
 
@@ -71,7 +74,7 @@ export function GameScreen() {
           <div className="game-menu" aria-label="Game settings">
             <details>
               <summary>How to play</summary>
-              <p>Select a plate, then tap an empty slot. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
+              <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
             </details>
             <button
               type="button"
@@ -88,9 +91,12 @@ export function GameScreen() {
         )}
       </header>}
 
-      <div className="visually-hidden" role="status">{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
+      <div className="visually-hidden" role="status">{placementQueue.length > 0 ? `${placementQueue.length} queued placement${placementQueue.length === 1 ? "" : "s"}. ` : ""}{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
       <div className="board-frame">
         <GameBoard />
+        {placementRejections.length > 0 && <div className="placement-rejections" role="status">
+          {placementRejections.map(rejection => <span className="placement-rejection" key={rejection.command.id}>{rejectionMessage(rejection)}</span>)}
+        </div>}
         {!diagnostics.noBoard && !pending && !diagnostics.noMotion && hud.combo !== null && (
           <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
             <div className="combo-celebration__burst" />
@@ -104,7 +110,7 @@ export function GameScreen() {
       </div>
       {diagnostics.noTray ? <div className="diagnostic-tray-placeholder" aria-hidden="true"/> : <Tray />}
 
-      {!diagnostics.noHud && !diagnostics.noTray && hud.phase === "complete" && (
+      {!diagnostics.noHud && !diagnostics.noTray && hud.phase === "complete" && !pending && placementQueue.length === 0 && (
         <div className="game-over" role="dialog" aria-modal="true" aria-label="Game over">
           <div className="game-over__card">
             <div className="game-over__cake" aria-hidden="true"><Plate plate={HERO_PLATE} /></div>

@@ -335,6 +335,84 @@ try {
     console.log("Lifecycle: immediate pending activation, hidden termination and exactly-once resume verified");
   } finally { await lifecycleContext.close(); }
 
+  // Deferred occupancy validation, rapid input and real renderer interaction.
+  const queueContext = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, serviceWorkers: "block",
+  });
+  try {
+    const page = await queueContext.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(game => {
+      localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game));
+      window.testQueueWorkers = [];
+      let hidden = false;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" });
+      window.setQueueHidden = value => { hidden = value; document.dispatchEvent(new Event("visibilitychange")); };
+      window.Worker = class extends EventTarget {
+        constructor() { super(); this.commands = []; this.terminated = false; window.testQueueWorkers.push(this); }
+        postMessage(command) { this.commands.push(command); }
+        terminate() { this.terminated = true; }
+        reply(message) { this.dispatchEvent(new MessageEvent("message", { data: message })); }
+      };
+    }, fixture);
+    await page.goto(url);
+    await page.locator(".board[aria-busy=false]").waitFor();
+    await page.locator('[data-slot-id="b0"]').click();
+    await page.locator('.activation-wave[data-phase="pending"]').waitFor();
+    assert.equal(await page.locator('[data-slot-id="b1"]').isEnabled(), true, "currently occupied slot must accept a queued command");
+    await page.locator('[data-slot-id="b1"]').click();
+    assert.equal(await page.locator('[data-plate-id="lemon-two"]').isDisabled(), true);
+    assert.equal(await page.locator('[data-slot-id="b1"] .board-slot__queue').innerText(), "1");
+    await page.locator('[data-slot-id="a3"]').click();
+    assert.equal(await page.locator('[data-slot-id="a3"] .board-slot__queue').innerText(), "2");
+    assert.equal(await page.evaluate(() => window.testQueueWorkers[0].commands.length), 1);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).score), 0);
+    await page.evaluate(() => window.setQueueHidden(true));
+    assert.equal(await page.evaluate(() => window.testQueueWorkers[0].terminated), true);
+    await page.evaluate(() => window.setQueueHidden(false));
+    assert.equal(await page.evaluate(() => window.testQueueWorkers.length), 2);
+    const reply = { type: "resolved", id: 1, candidates: [{ cakeTypeId: "mint", targetSlotId: "b1", completesCake: true, targetExistingCount: 5, targetFreeCapacity: 1, transfers: [{ type: "transfer", sourceSlotId: "b0", targetSlotId: "b1", cakeTypeId: "mint", sliceCount: 1 }] }] };
+    await page.evaluate(message => { window.testQueueWorkers[0].reply(message); window.testQueueWorkers[1].reply(message); }, reply);
+    await page.locator(".board[aria-busy=false]").waitFor();
+    const game = await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")));
+    assert.equal(game.score, 100);
+    assert.equal(game.slots.find(slot => slot.id === "b1").plate.id, "lemon-two");
+    assert.equal(game.slots.find(slot => slot.id === "a3").plate.id, "red-two");
+    assert.equal(game.tray.length, 3, "refill only after actual third placement");
+    assert.equal(await page.locator(".board-slot__queue, .tray-plate__queue").count(), 0);
+    assert.equal(await page.locator(".placement-rejections").count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("Queued placement: occupied target accepted before result, hidden pause/resume, FIFO and refill verified");
+  } finally { await queueContext.close(); }
+
+  // Repeated destination: the first queued plate takes it, the second is
+  // rejected only at execution and its reservation is released.
+  const rejectionContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  try {
+    const page = await rejectionContext.newPage();
+    await page.addInitScript(game => localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game)), fixture);
+    await page.goto(url);
+    await page.locator(".board[aria-busy=false]").waitFor();
+    await page.locator('[data-slot-id="b0"]').click();
+    await page.locator(".board[aria-busy=true]").waitFor();
+    await page.locator('[data-slot-id="b1"]').click();
+    await page.locator('[data-slot-id="b1"]').click();
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.equal(await page.locator(".placement-rejections").innerText(), "Could not place at row 2, column 2: still occupied. Plate released.");
+    assert.equal(await page.locator('[data-plate-id="red-two"]').isEnabled(), true);
+    assert.equal(await page.locator('[data-plate-id="red-two"]').getAttribute("aria-pressed"), "true");
+    const game = await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")));
+    assert.equal(game.slots.find(slot => slot.id === "b1").plate.id, "lemon-two");
+    assert.deepEqual(game.tray.map(plate => plate.id), ["red-two"]);
+    await page.locator('[data-slot-id="a3"]').click();
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1")).slots.find(slot => slot.id === "a3").plate.id), "red-two");
+    console.log("Queued placement: repeated target rejected at execution, plate reusable");
+  } finally { await rejectionContext.close(); }
+
   // Complete playable profiles only. The stable profile is the actual default.
   const profileContext = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,

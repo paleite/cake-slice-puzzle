@@ -93,3 +93,7 @@ See [Android rendering and queued gameplay](android-rendering-and-queue.md) for 
 ### Service-worker reload investigation
 
 WEB-03 reopened for unexpected document reloads, not CPU use. Maintainer confirmed normal gameplay with registration/reload handling disabled. See [the implementation plan and manual acceptance](service-worker-session-lifecycle.md). Adoption of native registration and Workbox waiting/app-shell behavior is independent of renderer and queue changes. Device validation remains outstanding.
+
+### Queued gameplay
+
+The second stacked PR implements QUE-01–03 in [the Android and queue plan](android-rendering-and-queue.md) with deferred validation, sequential exact execution and independent input. Queue work is not speculative computation. See QUE-04 for acceptance. Concurrent visual execution is deliberately not included in this batch.

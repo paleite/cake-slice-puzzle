@@ -2,7 +2,7 @@ name: ESLint (advisory)
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/android-rendering-baseline']
 
 permissions:
   contents: read

@@ -33,6 +33,7 @@ export const GameBoard = memo(function GameBoard() {
   const nextPresentationId = useGameStore((state) => state.nextPresentationId);
   const pending = pendingPlacement !== null;
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
+  const placementQueue = useGameStore((state) => state.placementQueue);
   const placeSelectedPlate = useGameStore((state) => state.placeSelectedPlate);
   const presentation = useGameStore((state) => state.presentation);
   const view = useMemo(() => buildBoardView({ slots }, presentation), [slots, presentation]);
@@ -42,7 +43,9 @@ export const GameBoard = memo(function GameBoard() {
   const sceneSlots = view.slots.map((slot) => {
     const { position, projection, target } = staticSlots.get(slot.id)!;
     const hidden = view.hiddenSliceIndexes.get(slot.id);
-    const available = (!pixi || pixiReady) && !pending && !view.isAnimating && slot.plate === null && selectedPlateId !== null;
+    // While a predecessor is active, occupancy is not an input-time fact.
+    const available = (!pixi || pixiReady) && selectedPlateId !== null
+      && (pending || view.isAnimating || placementQueue.length > 0 || slot.plate === null);
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
     const classNames = ["board-scene__plate"];
     if (view.clearingSlotIds.has(slot.id)) classNames.push("board-scene__plate--clearing");
@@ -104,7 +107,7 @@ export const GameBoard = memo(function GameBoard() {
     <section
       className={view.isAnimating ? "board board--animating" : "board"}
       aria-label="Cake board"
-      aria-busy={pending || view.isAnimating || (pixi && !pixiReady)}
+      aria-busy={pending || view.isAnimating || placementQueue.length > 0 || (pixi && !pixiReady)}
       data-renderer={diagnostics.noBoard ? "none" : diagnostics.renderer}
       style={{
         "--clear-ms": `${STEP_TIMING.clearMs}ms`,
@@ -136,7 +139,9 @@ export const GameBoard = memo(function GameBoard() {
       {!diagnostics.noBoard && (presentation !== null || (pendingActivation && pendingPlacement !== null)) && <ActivationWave key={presentation?.id ?? nextPresentationId} presentation={presentation} pending={pendingActivation ? pendingPlacement ?? undefined : undefined}/>}
       {!diagnostics.noBoard && sceneSlots.map(({ slot, target, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
-        const label = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;
+        const queuedPositions = placementQueue.flatMap((command, index) => command.targetSlotId === slot.id ? [index + 1] : []);
+        const slotLabel = slot.plate === null ? `Empty slot, ${slotName}` : `Slot, ${slotName}: ${visibleCount} cake slices`;
+        const label = queuedPositions.length === 0 ? slotLabel : `${slotLabel}; queued ${queuedPositions.join(", ")}`;
         return (
           <button
             key={slot.id}
@@ -146,7 +151,11 @@ export const GameBoard = memo(function GameBoard() {
             disabled={!available}
             onClick={() => placeSelectedPlate(slot.id)}
             aria-label={label}
-          />
+            data-slot-id={slot.id}
+            data-queued={queuedPositions.length || undefined}
+          >
+            {queuedPositions.length > 0 && <span className="board-slot__queue" aria-hidden="true">{queuedPositions.join(" · ")}</span>}
+          </button>
         );
       })}
     </section>
