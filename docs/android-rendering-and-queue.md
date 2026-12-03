@@ -51,7 +51,7 @@ Water Sort [interaction](https://github.com/paleite/water-sort-puzzle/blob/f9112
   - [x] Keep tray refill and board presentation coherent; do not expose future tray until previous presentation ends. Existing animation/score order remains exact. Reduced motion drains without fixed visual delay.
 - [ ] QUE-04 Verification
   - [ ] Test occupied target clears before head executes, occupied target stays occupied (reject then continue), duplicate plate attempts, same target twice, FIFO, exact outcome vs sequential input, pending worker/hidden/resume/restart/stale reply, undo, refill, game over and no-motion.
-  - [ ] Browser test rapid real clicks while prior animation runs, visible queue markers, queued occupied slots not disabled, rejection releases plate, exact final state. One rendering PR then one stacked queue PR; queue PR targets rendering branch until first merge, then retarget main if GitHub does not automatically do so.
+  - [ ] Manual browser test rapid real clicks while prior animation runs, visible queue markers, queued occupied slots not disabled, rejection releases plate, exact final state. One rendering PR then one stacked queue PR; queue PR targets rendering branch until first merge, then retarget main if GitHub does not automatically do so.
 
 Trade-off: queue eliminates input throttling, not the underlying animation duration. Sequential presentation is deliberately conservative; overlapping disjoint moves or animation handoffs are future work requiring explicit affected-slot dependencies. Do not infer safety from disjoint placement destinations alone.
 
@@ -59,6 +59,6 @@ Trade-off: queue eliminates input throttling, not the underlying animation durat
 
 The store owns a synchronous reentrancy-guarded pump, not the renderer. The pending placement owns the worker request; queued commands carry no future board state. Intake checks visible plate identity, reservation and slot identity only. While active, every existing board hit target is enabled when an unreserved plate is selected. An invalid queued destination releases its plate and yields a bounded visible/accessible message. The queue is transient (like presentation): reload restores committed state only. Hide retains queue and pending request; resume executes exactly once. Undo is disabled until queue and presentation drain; restart clears them. The visible tray deliberately stays on the current set until presentation ends, preventing queuing a not-yet-revealed refill.
 
-CI workflows now also run on the specific stacked rendering base branch; deployment still requires main. Once PR #30 is merged, retarget PR B to main if GitHub has not done so automatically.
+PR #30 has merged and PR #31 targets main. The Playwright workflow and test files are retired by maintainer request; historical passing runs remain evidence for their original revisions. One CI workflow installs dependencies once, runs strict ESLint, Vitest and the production build, and deploys only on main. Real-browser input and rendering acceptance remains manual.
 
 Remaining: real Android compatibility and visual feel, full manual verification. No concurrent disjoint animations, queue cancellation UI, or automatic retargeting of rejected commands in this initial scope.

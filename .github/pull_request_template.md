@@ -34,14 +34,14 @@ Distinguish expected benefits from measured improvements; explain why the select
 ## Verification checklist
 
 - [ ] Automated checks
-  - [ ] Lint, unit tests and production build
-  - [ ] Browser, lifecycle, offline and exact-outcome regressions as applicable
+  - [ ] Strict ESLint (zero warnings), unit tests and production build
+  - [ ] Lifecycle and exact-outcome unit/contract regressions as applicable
   - [ ] Performance invariants and debug-on/off behavior as applicable
 - [ ] Comparison
   - [ ] Matched before/after workload, configuration, build SHA and sample size
   - [ ] Relevant metrics, distributions and observed regressions
 - [ ] Manual/device verification
-  - [ ] Relevant screenshots/animations and affected-browser checks
+  - [ ] Relevant screenshots/animations, affected-browser and offline checks (manual; no Playwright CI)
   - [ ] State pending or unsupported checks explicitly
 
 | Metric / scenario | Before | After | Evidence / environment |

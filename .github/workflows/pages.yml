@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build
+    name: Lint, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -37,6 +37,9 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Lint (zero warnings)
+        run: npm run lint
 
       - name: Run tests
         run: npm test
