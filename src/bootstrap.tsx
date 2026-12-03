@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
+import { registerGameOffline } from "./lib/offline-registration";
 import { debugCount } from "./lib/performance-debug";
 import { isPageSuspended } from "./lib/page-lifecycle";
 import { useGameStore } from "./store/game-store";
@@ -19,8 +19,6 @@ document.documentElement.dataset.overlay = diagnostics.noBackground || diagnosti
 document.documentElement.dataset.shadows = diagnostics.noShadows ? "off" : "on";
 document.documentElement.dataset.viewport = diagnostics.noViewportSync ? "css" : "sync";
 
-// prompt mode keeps updates from reloading the running game; Workbox skipWaiting
-// activates the new service worker so a normal page refresh picks up the new build.
 let lastAppHeight: number | undefined;
 function syncAppHeight() {
   debugCount("viewport.events");
@@ -49,25 +47,8 @@ if (!diagnostics.noViewportSync) {
   });
 }
 
-if (!diagnostics.noServiceWorker) {
-let hadController = navigator.serviceWorker?.controller != null;
-navigator.serviceWorker?.addEventListener("controllerchange", () => {
-  if (!hadController) {
-    hadController = true;
-    return;
-  }
-  debugCount("serviceWorker.reloads");
-  window.location.reload();
-});
-
-registerSW({
-  immediate: true,
-  onRegisteredSW(_swUrl, registration) {
-    debugCount("serviceWorker.updateAttempts");
-    void registration?.update();
-  },
-});
-}
+const disposeOfflineRegistration = registerGameOffline(!diagnostics.noServiceWorker, diagnostics.debug);
+import.meta.hot?.dispose(disposeOfflineRegistration);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

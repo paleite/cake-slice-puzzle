@@ -89,3 +89,7 @@ Prior completed work is not retroactively called a performance win: [diagnostic 
 ### Android compatibility direction
 
 See [Android rendering and queued gameplay](android-rendering-and-queue.md) for the ranked evidence and two stacked PRs. Desktop Chrome Performance and React Profiler were reported healthy by the maintainer; service-worker CPU and React render-loop investigations are closed as primary hypotheses (not a proof of absence on every device). WEB-03 remains an independent deferred offline/version-consistency concern. Focus on the Water Sort-inspired fixed shell, native background composition and retained renderer, with two playable profiles rather than a player-facing matrix. Actual Android compatibility remains unverified.
+
+### Service-worker reload investigation
+
+WEB-03 reopened for unexpected document reloads, not CPU use. Maintainer confirmed normal gameplay with registration/reload handling disabled. See [the implementation plan and manual acceptance](service-worker-session-lifecycle.md). Adoption of native registration and Workbox waiting/app-shell behavior is independent of renderer and queue changes. Device validation remains outstanding.
