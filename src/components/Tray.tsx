@@ -25,7 +25,7 @@ export const Tray = memo(function Tray() {
 
   return (
     <section className="tray" aria-label="Next plates">
-      <img className="tray__surface" src={traySurfaceAsset} alt="" aria-hidden="true" draggable={false} />
+      {diagnostics.profile === "legacy" && <img className="tray__surface" src={traySurfaceAsset} alt="" aria-hidden="true" draggable={false} />}
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
         {view.slots.map(({ id, plate }) => (

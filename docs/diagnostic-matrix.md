@@ -1,3 +1,5 @@
+> **Archived investigation:** the player-facing matrix and cycler are retired. Use the complete new rendering profile (default), previous profile (`?profile=legacy`), or optional `?debug=1`. Historical direct URL flags and automated regressions remain available. See [the Android plan](android-rendering-and-queue.md).
+
 # Diagnostic matrix
 
 Open `?diagnostics=1` (or Settings → Rendering diagnostics). This page uses only DOM controls, not the game bootstrap, React, game CSS or the resolver. The existing numbered cycler URLs are unchanged.

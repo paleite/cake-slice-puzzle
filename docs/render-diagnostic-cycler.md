@@ -1,3 +1,5 @@
+> **Archived:** the numbered navigation UI is retired; direct historical preset URLs still parse for engineering use. See [the Android plan](android-rendering-and-queue.md).
+
 # Rendering diagnostic cycler
 
 Open `?diagnostic=0` or Settings → Rendering diagnostics. The plain native navigation bar shows the mode number/name and Previous, Next and Exit links. Each link performs a full document navigation, rather than replacing live renderer resources. Use the same saved game; no storage is cleared, settings are not persisted, and ordinary URLs keep their previous behavior. The control sits outside the React root and is created before importing game code. If even that control is black, navigate directly via the address bar (for example `?diagnostic=2` for no background). A browser/GPU-wide failure can obscure the control too.

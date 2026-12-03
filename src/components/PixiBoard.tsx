@@ -68,12 +68,13 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
 
         const art = createPixiBoardArt();
         application.stage.addChild(art.root);
-        host.appendChild(application.canvas);
+        // Publish exactly one canvas, after the application and retained art exist.
+        host.replaceChildren(application.canvas);
         contextLost = (event) => {
           event.preventDefault();
           contextAvailable = false;
           debugIssue("WEBGL_CONTEXT_LOST", "Pixi WebGL context lost; reload to retry.");
-          setError("WebGL context lost. Reload to retry the Pixi experiment.");
+          setError("WebGL context lost. Reload to retry.");
           setRenderer(null);
           onReadyChange(false);
           observer?.disconnect();
@@ -181,7 +182,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     <>
       <div ref={hostRef} className="board-pixi" data-state={error !== null ? "failed" : renderer === null ? "loading" : "ready"} aria-hidden="true"/>
       {error !== null ? (
-        <div className="board-diagnostic-placeholder" role="alert">PixiJS could not render: {error}</div>
+        <div className="board-diagnostic-placeholder" role="alert"><span>Could not render the game: {error}</span><a href="?profile=legacy">Try previous rendering</a></div>
       ) : renderer === null ? (
         <div className="board-diagnostic-placeholder" role="status">Initializing WebGL…</div>
       ) : null}

@@ -85,3 +85,7 @@ Prior completed work is not retroactively called a performance win: [diagnostic 
 ### 2026-12-01 grouped implementation
 
 [Demand-driven and idle-work batch](performance/evidence/2026-12-01-demand-driven.md) tracks implemented subscopes, tests, remaining acceptance work and rollback. Parent items stay EXPERIMENTAL until full criteria and verification are satisfied. Independent optimizations share one reviewable PR; weighted tray policy, exact search algorithm changes and graphics quality changes remain separate hypotheses.
+
+### Android compatibility direction
+
+See [Android rendering and queued gameplay](android-rendering-and-queue.md) for the ranked evidence and two stacked PRs. Desktop Chrome Performance and React Profiler were reported healthy by the maintainer; service-worker CPU and React render-loop investigations are closed as primary hypotheses (not a proof of absence on every device). WEB-03 remains an independent deferred offline/version-consistency concern. Focus on the Water Sort-inspired fixed shell, native background composition and retained renderer, with two playable profiles rather than a player-facing matrix. Actual Android compatibility remains unverified.

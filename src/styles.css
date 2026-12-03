@@ -630,3 +630,53 @@ button:focus-visible {
   box-shadow: none !important;
   text-shadow: none !important;
 }
+
+
+/* Water Sort-inspired stable composition: one fixed viewport shell, native
+ * background layers, and a single isolated board surface. The original
+ * composition is retained as a complete playable reference, not a matrix. */
+:root[data-render-profile="stable"] body {
+  min-width: 0;
+  overscroll-behavior: none;
+  background:
+    radial-gradient(ellipse at 24% 12%, #fffaf3 0%, transparent 58%),
+    radial-gradient(ellipse at 85% 91%, #fff4e7 0%, transparent 43%),
+    linear-gradient(165deg, #fff7ed 0%, #fce4dc 52%, #ffd4c2 100%);
+}
+:root[data-render-profile="stable"] .game-shell {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin-inline: auto;
+  overscroll-behavior: none;
+}
+:root[data-render-profile="stable"] .game-shell::before {
+  content: none;
+  background-image: none;
+}
+:root[data-render-profile="stable"] .board {
+  isolation: isolate;
+  overflow: hidden;
+}
+:root[data-render-profile="stable"] .board-pixi { z-index: 0; }
+:root[data-render-profile="stable"] .board-slot { z-index: 2; }
+:root[data-render-profile="stable"] .activation-wave,
+:root[data-render-profile="stable"] .board-pixi-reward { z-index: 1; }
+:root[data-render-profile="stable"] .tray {
+  border-radius: 38px;
+  background: radial-gradient(ellipse at 36% 8%, #fff 0%, transparent 72%),
+    linear-gradient(165deg, #fffdf9, #fff4e8 42%, #ffeddf 82%, #f7d7c4);
+  box-shadow: 0 3px 6px #a35b3b20, 0 10px 16px #a35b3b22, inset 0 2px 3px #fff;
+}
+:root[data-render-profile="stable"] .tray__surface { display: none; }
+:root[data-render-profile="stable"] .plate > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+:root[data-render-profile="stable"][data-background="off"] body,
+:root[data-render-profile="stable"][data-countertop="off"] body { background: #fce4dc; }
+:root[data-render-profile="stable"][data-gradients="off"] body { background: #fce4dc; }
