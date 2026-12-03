@@ -27,8 +27,8 @@ npm test
 npm run build
 ```
 
-Built with React, TypeScript, Zustand, Vite and SVG. Hosted on GitHub Pages.
+Built with React, TypeScript, Zustand, Vite and PixiJS, with a legacy SVG rendering profile. Hosted on GitHub Pages.
 
 ## Performance engineering
 
-See the [living performance roadmap](docs/performance-roadmap.md) for prioritized optimization checklists, illustrated designs, measurement and debug-mode plans, experiment history and the mandatory pull request protocol. The existing [rendering diagnostic matrix](docs/diagnostic-matrix.md) is available in the game's settings. The roadmap describes prospective work; inclusion is not a commitment or evidence of implementation.
+See the [living performance roadmap](docs/performance-roadmap.md) for prioritized optimization checklists, illustrated designs, measurement and debug-mode plans, experiment history and the mandatory pull request protocol. The [Android rendering and queued gameplay plan](docs/android-rendering-and-queue.md) documents the two playable rendering profiles and queued input design. The old diagnostic matrix is archived. The roadmap describes prospective work; inclusion is not a commitment or evidence of implementation.

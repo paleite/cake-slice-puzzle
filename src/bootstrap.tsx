@@ -9,6 +9,7 @@ import { diagnostics } from "./lib/diagnostics";
 import "./styles.css";
 
 // Set the CSS flags before the first React render.
+document.documentElement.dataset.renderProfile = diagnostics.profile;
 document.documentElement.dataset.graphics = diagnostics.graphics;
 document.documentElement.dataset.motion = diagnostics.noMotion ? "off" : "system";
 document.documentElement.dataset.gradients = diagnostics.noGradients ? "off" : "on";

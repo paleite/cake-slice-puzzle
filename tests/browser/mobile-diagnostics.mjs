@@ -83,7 +83,7 @@ try {
         }
       }, { game: fixture, unsupported: variant.unsupported ?? false, pixi: variant.pixi ?? false });
       const label = variant.unsupported ? "automatic fallback" : variant.query || "automatic";
-      await page.goto(url + variant.query);
+      await page.goto(url + (variant.query ? variant.query + "&profile=legacy" : "?profile=legacy"));
       await page.locator(".board").waitFor({ state: "visible" });
       if (!variant.noBoard) await page.locator(".board-slot").first().waitFor({ state: "visible" });
       assert.equal(await page.locator("html").getAttribute("data-graphics"), variant.graphics, label);
@@ -310,7 +310,7 @@ try {
         reply(message) { this.dispatchEvent(new MessageEvent("message", { data: message })); }
       };
     }, fixture);
-    await page.goto(url + "?debug=1");
+    await page.goto(url + "?profile=legacy&debug=1");
     await page.locator(".board[aria-busy=false]").waitFor();
     assert.equal(await page.evaluate(() => window.testWorkers.length), 0);
     await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
@@ -335,111 +335,63 @@ try {
     console.log("Lifecycle: immediate pending activation, hidden termination and exactly-once resume verified");
   } finally { await lifecycleContext.close(); }
 
-  // Use the same browser context and actual Next links: every mode is a full
-  // document navigation, with the same saved game and high score.
-  const cycleContext = await browser.newContext({
+  // Complete playable profiles only. The stable profile is the actual default.
+  const profileContext = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
-    isMobile: true, hasTouch: true, serviceWorkers: "block", reducedMotion: "no-preference",
+    isMobile: true, hasTouch: true, serviceWorkers: "block",
   });
   try {
-    const page = await cycleContext.newPage();
+    const page = await profileContext.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(game => {
-      if (!sessionStorage.getItem("cycler-seeded")) {
+      if (!sessionStorage.getItem("profile-seeded")) {
         localStorage.setItem("cake-slice-puzzle:v1", JSON.stringify(game));
         localStorage.setItem("cake-slice-puzzle:high-score:v1", "22600");
-        sessionStorage.setItem("cycler-seeded", "1");
+        sessionStorage.setItem("profile-seeded", "1");
       }
-      const NativeWorker = window.Worker;
-      window.diagnosticWorkerStarts = 0;
-      window.Worker = class extends NativeWorker {
-        constructor(...args) { super(...args); window.diagnosticWorkerStarts++; }
-      };
     }, fixture);
-    await page.goto(url + "?diagnostic=0");
-    const panel = page.locator("#diagnostic-cycler");
-    for (let mode = 0; mode < 12; mode++) {
-      await panel.waitFor({ state: "visible" });
-      assert.match(await panel.innerText(), new RegExp("^" + (mode + 1) + "/12"));
-      assert.equal(await page.locator("#root #diagnostic-cycler").count(), 0);
-      if (mode === 0) {
-        await page.getByText("Plain HTML test.", { exact: false }).waitFor();
-        assert.equal(await page.locator(".game-shell, svg, canvas, .tray").count(), 0);
-        assert.equal(await page.evaluate(() => window.diagnosticWorkerStarts), 0);
-        assert.equal(await page.evaluate(() => document.styleSheets.length), 0);
-      } else {
-        await page.locator(".game-shell").waitFor({ state: "visible" });
-        assert.equal(await page.locator(".tray").count(), [4, 11].includes(mode) ? 0 : 1);
-        assert.equal(await page.locator(".hud").count(), [5, 11].includes(mode) ? 0 : 1);
-        assert.equal(await page.locator(".board-slot").count(), [6, 11].includes(mode) ? 0 : 20);
-        if ([2, 10, 11].includes(mode)) {
-          assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
-          assert.equal(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
-        }
-        if ([3, 10, 11].includes(mode)) {
-          assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-height")), "");
-        }
-        if ([8, 9, 10].includes(mode)) {
-          await page.locator(".board-pixi[data-state=ready] canvas").waitFor({ state: "visible" });
-          await page.locator(".board[aria-busy=false]").waitFor({ state: "visible" });
-          const ratio = await page.locator(".board canvas").evaluate(canvas => canvas.width / canvas.getBoundingClientRect().width);
-          assert.ok(Math.abs(ratio - (mode === 8 ? 2 : 1)) < .02);
-        }
-        if (mode === 11) assert.equal(await page.locator("svg, canvas").count(), 0);
-      }
-      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:high-score:v1"))), 22600);
-      await panel.getByRole("link", { name: "Next", exact: true }).click();
-      await page.waitForURL("**/?diagnostic=" + ((mode + 1) % 12));
-    }
-    await panel.getByRole("link", { name: "Previous", exact: true }).click();
-    await page.waitForURL("**/?diagnostic=11");
-    await panel.getByRole("link", { name: "Exit", exact: true }).click();
-    await page.locator(".game-shell").waitFor();
-    assert.equal(await panel.count(), 0);
-    assert.deepEqual(errors, []);
-    console.log("Diagnostic cycler: all 12 modes, navigation and persisted state verified");
     await page.goto(url + "?diagnostics=1");
-    await page.getByRole("heading", { name: "Rendering diagnostics", exact: true }).waitFor();
-    assert.equal(await page.locator(".game-shell, canvas, svg").count(), 0);
-    assert.equal(await page.evaluate(() => document.styleSheets.length), 0);
-    assert.equal(await page.evaluate(() => window.diagnosticWorkerStarts), 0);
-    await page.getByLabel("Result: 1. Plain HTML", { exact: true }).selectOption("Stable");
-    await page.getByRole("link", { name: "A. No countertop", exact: true }).click();
-    await page.locator(".game-shell").waitFor();
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
-    assert.notEqual(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
-    await page.goBack();
-    await page.getByLabel("Result: A. No countertop", { exact: true }).selectOption("Black");
-    await page.getByLabel("Board renderer", { exact: false }).selectOption("pixi");
-    await page.getByLabel("Disable Fixed repeating SVG overlay only", { exact: true }).check();
-    await page.getByLabel("Disable Pixi framebuffer above 1x", { exact: true }).check();
-    await page.getByRole("link", { name: "Open custom test", exact: true }).click();
-    await page.locator(".board-pixi[data-state=ready] canvas").waitFor({ state: "visible" });
+    await page.getByRole("heading", { name: "Rendering options" }).waitFor();
+    assert.equal(await page.locator(".game-shell, canvas, svg, form, input, select").count(), 0);
+    assert.equal(await page.getByRole("link").count(), 3);
+    await page.getByRole("link", { name: "Play — new rendering" }).click();
+    await page.locator(".board-pixi[data-state=ready] canvas").waitFor();
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-render-profile"), "stable");
+    assert.equal(await page.locator(".game-shell").evaluate(node => getComputedStyle(node).position), "fixed");
     assert.equal(await page.locator(".game-shell").evaluate(node => getComputedStyle(node, "::before").content), "none");
-    assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
-    assert.equal(await page.locator("html").getAttribute("data-countertop"), "on");
-    assert.equal(await page.locator("html").getAttribute("data-overlay"), "off");
-    assert.equal(await page.locator("#diagnostic-cycler").getByRole("link", { name: "Matrix" }).count(), 1);
-    await page.goBack();
-    await page.getByLabel("Result: custom combination", { exact: true }).selectOption("Partial");
-    const report = await page.getByLabel("Diagnostic report", { exact: true }).inputValue();
-    assert.match(report, /1\. Plain HTML: Stable/);
-    assert.match(report, /A\. No countertop: Black/);
-    assert.match(report, /Custom .*renderer=pixi.*noOverlay=1.*pixelRatio=1: Partial/);
-    await page.reload();
-    await page.getByRole("heading", { name: "Rendering diagnostics", exact: true }).waitFor();
-    assert.equal(await page.getByLabel("Diagnostic report", { exact: true }).inputValue(), report);
-    assert.equal(await page.getByLabel("Disable Fixed repeating SVG overlay only", { exact: true }).isChecked(), true);
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), fixture);
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--app-height")), "");
+    assert.match(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), /gradient/);
+    assert.equal(await page.locator(".board canvas").count(), 1);
+    assert.equal(await page.locator(".board svg, .tray svg, .tray__surface, #diagnostic-cycler").count(), 0);
+    assert.equal(await page.locator(".tray-plate .plate img").count(), 3);
+    await page.waitForFunction(() => [...document.querySelectorAll(".tray-plate .plate img")].every(img => img.complete && img.naturalWidth > 0));
+    // The full composition remains playable, including normal animation, score and persistence.
+    await page.getByRole("button", { name: "Empty slot, row 2, column 1", exact: true }).click();
+    await page.locator(".board[aria-busy=false]").waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), expectedState);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(() => {
+        const board = document.querySelector(".board");
+        const canvas = board.querySelector("canvas");
+        return Math.abs(canvas.width / 2 - board.clientWidth) <= 1 && Math.abs(canvas.height / 2 - board.clientHeight) <= 1;
+      });
+      const bounds = await page.locator(".game-shell").boundingBox();
+      assert.ok(bounds.width <= viewport.width + 1 && bounds.height <= viewport.height + 1);
+    }
+    await page.goto(url + "?diagnostics=1");
+    await page.getByRole("link", { name: "Play — previous rendering" }).click();
+    await page.locator(".board-scene").waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-render-profile"), "legacy");
+    assert.equal(await page.locator(".board canvas").count(), 0);
+    assert.equal(await page.locator(".tray-plate svg").count(), expectedState.tray.length);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:v1"))), expectedState);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("cake-slice-puzzle:high-score:v1"))), 22600);
     assert.deepEqual(errors, []);
-    console.log("Diagnostic matrix: independent backgrounds, custom combination, report and persistence verified");
-
-  } finally {
-    await cycleContext.close();
-  }
+    console.log("Playable profiles: stable composition, image previews, resize, exact result and legacy save compatibility verified");
+  } finally { await profileContext.close(); }
 } finally {
   await browser.close();
 }

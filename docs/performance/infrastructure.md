@@ -43,7 +43,7 @@
   - [ ] Test identical observer entries, DPR/orientation change, hidden zero-size host, initial layout and context restoration; no resize feedback loop or unnecessary buffer allocation.
   - Trade-off: bookkeeping; no intended visual cost.
 
-- [ ] **WEB-03 · P1 · PLANNED — Version-consistent service worker lifecycle.** Source: vite.config Workbox skipWaiting/clientsClaim/NetworkFirst, bootstrap immediate registration update and controllerchange reload. Not proven battery cause; repeated deployments and stale cache can confound diagnostics.
+- [ ] **WEB-03 · P1 · DEFERRED — Version-consistent service worker lifecycle.** Source: vite.config Workbox skipWaiting/clientsClaim/NetworkFirst, bootstrap immediate registration update and controllerchange reload. Not proven battery cause; repeated deployments and stale cache can confound diagnostics.
   - [ ] Compare Water Sort versioned shell/asset strategy; audit precache manifest, navigation strategy, scope, cache names, update frequency, failed install and offline worker script loading. Avoid forced reload during pending or committed presentation; defer activation safely to explicit update/next session, retain version-consistent resources.
   - [ ] Preserve offline functionality and saved games; scope cache cleanup to this app, never clear unrelated origin caches/localStorage. Test upgrades from old versions, offline launch, interrupted update, multi-tab, worker script and no reload loop.
   - [ ] Measure registration/update/reload counts and network activity; distinguish service worker from computation worker. Document noServiceWorker does not bypass existing controller; use dedicated out-of-scope test origin/path or explicitly scoped unregister/cache test if necessary and safe.
@@ -54,7 +54,7 @@
   - [ ] Evaluate pre-rendered artwork bundle cost and cache reuse; version assets, test slow/offline startup and worker chunks.
   - Trade-off: smaller initial work vs lazy startup latency/offline complexity.
 
-- [ ] **WEB-05 · P2 · BACKLOG — Browser rendering compatibility experiments.**
+- [ ] **WEB-05 · P2 · SUPERSEDED — Browser rendering compatibility experiments.**
   - [ ] Keep existing standalone diagnostic matrix and negative results; test plain HTML, quiet shell and individual add-back, filters, background, tray, viewport, SW and renderer separately. Capture model/OS/browser/GPU info only if available, do not infer driver defect from black pixels.
   - [ ] Compare normal/private sessions, debug-off and clean versioned cache. Distinguish CPU/GC, paint/compositor/GPU issues and startup errors; controlled device evidence before selecting graphics degradation.
   - Trade-off: testing effort; blackouts and battery drain may be distinct.
@@ -87,3 +87,7 @@ All items above are planned/backlog/deferred. Append measured results and failed
 ## 2026-12-01 grouped implementation
 
 See [batch evidence](evidence/2026-12-01-demand-driven.md). LIFE-01, LIFE-02, WEB-01, WEB-02, MEM-03 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.
+
+### Android direction
+
+WEB-03: maintainer's desktop CPU profiles were healthy; close service-worker CPU investigation as a primary suspect. Cache/version consistency remains independent, deferred and unchanged. WEB-05 is superseded by AND-01–03 in [the Android plan](../android-rendering-and-queue.md). Preserve earlier negative results; validate the coherent playable profile on the reported device, not another feature matrix.

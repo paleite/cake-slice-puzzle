@@ -25,6 +25,8 @@ export function diagnosticParameters(search: string): URLSearchParams {
   const explicit = new URLSearchParams(search);
   const mode = getDiagnosticMode(search);
   const parameters = new URLSearchParams(mode === null ? "" : DIAGNOSTIC_MODES[mode].flags);
+  // Historical direct preset URLs remain available to engineers, without a cycler UI.
+  if (mode !== null) parameters.set("profile", "legacy");
   explicit.forEach((value, key) => parameters.set(key, value));
   return parameters;
 }

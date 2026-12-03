@@ -17,7 +17,7 @@ import { SplitArt } from "./SplitArt";
 import { ActivationWave } from "./ActivationWave";
 
 const PixiBoard = lazy(() => import("./PixiBoard").catch(() => ({
-  default: () => <div className="board-diagnostic-placeholder" role="alert">PixiJS module could not load. Reload to retry.</div>,
+  default: () => <div className="board-diagnostic-placeholder" role="alert">Could not load the renderer. <a href="?profile=legacy">Try previous rendering</a></div>,
 })));
 
 

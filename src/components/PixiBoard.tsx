@@ -23,7 +23,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
   const hostRef = useRef<HTMLDivElement>(null);
   const [renderer, setRenderer] = useState<Renderer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const previousRotations = useRef<ReadonlyMap<SlotId, number>>(new Map());
+  const previousRotationsRef = useRef<ReadonlyMap<SlotId, number>>(new Map());
 
   useEffect(() => {
     const host = hostRef.current;
@@ -40,10 +40,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       if (!initialized) return;
       initialized = false;
       observer?.disconnect();
-      if (resumeResize !== undefined) {
-        document.removeEventListener("visibilitychange", resumeResize);
-        window.removeEventListener("pageshow", resumeResize);
-      }
+      resumeResize = undefined;
       if (contextLost !== undefined) application.canvas.removeEventListener("webglcontextlost", contextLost);
       application.destroy({ removeView: true }, { children: true });
       debugCount("pixi.destroyed");
@@ -68,12 +65,13 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
 
         const art = createPixiBoardArt();
         application.stage.addChild(art.root);
-        host.appendChild(application.canvas);
+        // Publish exactly one canvas, after the application and retained art exist.
+        host.replaceChildren(application.canvas);
         contextLost = (event) => {
           event.preventDefault();
           contextAvailable = false;
           debugIssue("WEBGL_CONTEXT_LOST", "Pixi WebGL context lost; reload to retry.");
-          setError("WebGL context lost. Reload to retry the Pixi experiment.");
+          setError("WebGL context lost. Reload to retry.");
           setRenderer(null);
           onReadyChange(false);
           observer?.disconnect();
@@ -97,8 +95,6 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
           debugCount("pixi.draws");
         };
         resumeResize = resize;
-        document.addEventListener("visibilitychange", resize);
-        window.addEventListener("pageshow", resize);
         observer = new ResizeObserver(resize);
         observer.observe(host);
         resize();
@@ -118,13 +114,20 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       initializationStarted = true;
       void initialize();
     }
+    function resumeResizeIfReady() {
+      resumeResize?.();
+    }
     document.addEventListener("visibilitychange", startIfVisible);
     window.addEventListener("pageshow", startIfVisible);
+    document.addEventListener("visibilitychange", resumeResizeIfReady);
+    window.addEventListener("pageshow", resumeResizeIfReady);
     startIfVisible();
     return () => {
       disposed = true;
       document.removeEventListener("visibilitychange", startIfVisible);
       window.removeEventListener("pageshow", startIfVisible);
+      document.removeEventListener("visibilitychange", resumeResizeIfReady);
+      window.removeEventListener("pageshow", resumeResizeIfReady);
       destroy();
     };
   }, [onReadyChange]);
@@ -132,7 +135,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
   useEffect(() => {
     if (renderer === null) return;
     const reduced = prefersReducedMotion();
-    const previous = previousRotations.current;
+    const previous = previousRotationsRef.current;
     const rotates = (presentation?.phase === "rotate" || presentation?.phase === "settle") &&
       view.slots.some(slot => Math.abs(getRotationDelta(previous.get(slot.id) ?? 0, view.plateRotations.get(slot.id) ?? 0)) > .001);
     const animated = rotates || view.sectorMotions.size > 0 || view.flights.length > 0 || view.clearingSlotIds.size > 0;
@@ -157,23 +160,25 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       }
       onReadyChange(true);
       if (elapsed < duration) frame = requestOwnedFrame(render);
-      else previousRotations.current = view.plateRotations;
+      else previousRotationsRef.current = view.plateRotations;
     }
     function visibility() {
       cancelOwnedFrame(frame);
-      if (!isPageSuspended() && useGameStore.getState().presentation === presentation) render(performance.now());
+      if (!isPageSuspended() && useGameStore.getState().presentation === presentation) frame = requestOwnedFrame(render);
     }
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", visibility);
     window.addEventListener("pageshow", visibility);
-    render(started);
+    // Canvas draws and renderer errors occur at a frame boundary, not during
+    // React's effect setup. The owner cancels even the first scheduled frame.
+    if (!isPageSuspended()) frame = requestOwnedFrame(render);
     return () => {
       cancelled = true;
       cancelOwnedFrame(frame);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pagehide", visibility);
       window.removeEventListener("pageshow", visibility);
-      previousRotations.current = view.plateRotations;
+      previousRotationsRef.current = view.plateRotations;
     };
   }, [renderer, view, presentation, onReadyChange]);
 
@@ -181,7 +186,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     <>
       <div ref={hostRef} className="board-pixi" data-state={error !== null ? "failed" : renderer === null ? "loading" : "ready"} aria-hidden="true"/>
       {error !== null ? (
-        <div className="board-diagnostic-placeholder" role="alert">PixiJS could not render: {error}</div>
+        <div className="board-diagnostic-placeholder" role="alert"><span>Could not render the game: {error}</span><a href="?profile=legacy">Try previous rendering</a></div>
       ) : renderer === null ? (
         <div className="board-diagnostic-placeholder" role="status">Initializing WebGL…</div>
       ) : null}
