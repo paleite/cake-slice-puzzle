@@ -3,7 +3,6 @@ import ReactDOM from "react-dom/client";
 import { registerGameOffline } from "./lib/offline-registration";
 import { debugCount } from "./lib/performance-debug";
 import { isPageSuspended } from "./lib/page-lifecycle";
-import { useGameStore } from "./store/game-store";
 import { App } from "./App";
 import { diagnostics } from "./lib/diagnostics";
 import "./styles.css";
