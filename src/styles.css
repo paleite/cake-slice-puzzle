@@ -45,17 +45,41 @@ button:focus-visible {
 .game-shell {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(6px, 1.3dvh, 12px);
-  width: min(100%, 520px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
   height: var(--app-height, 100dvh);
   max-height: var(--app-height, 100dvh);
   min-height: 0;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow: hidden;
+  container: game-viewport / size;
 }
+
+/* Fit the entire composition to the safe-area-adjusted shell, not just
+ * the board. The 36px tray chrome is 20px divider + 16px block padding;
+ * its square plates occupy at most 24% of the shared width. */
+.game-layout {
+  --layout-gap: clamp(8px, 1.3cqh, 16px);
+  --hud-height: clamp(70px, 10cqh, 94px);
+  --tray-chrome: 36px;
+  --maximum-board-width: 850px;
+  --tray-plate-ratio: .24;
+  --board-width: min(100cqw, var(--maximum-board-width), max(0px,
+    calc((100cqh - var(--hud-height) - var(--tray-chrome) - 2 * var(--layout-gap)) / (1 / var(--board-aspect) + var(--tray-plate-ratio)))));
+  display: grid;
+  grid-template: var(--hud-height) auto auto / minmax(0, 1fr);
+  grid-template-areas: "hud" "board" "tray";
+  gap: var(--layout-gap);
+  width: var(--board-width);
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.game-layout > * { position: relative; min-width: 0; }
+.game-layout > .diagnostic-hud-placeholder { grid-area: hud; }
+.game-layout > .diagnostic-tray-placeholder { grid-area: tray; }
 .game-shell::before {
   content: "";
   position: fixed;
@@ -79,13 +103,14 @@ button:focus-visible {
   white-space: nowrap;
   border: 0;
 }
-.game-shell > .hud {
+.game-layout > .hud {
+  grid-area: hud;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 2px 12px 0;
+  padding: 0;
 }
 .hud__scores {
   display: grid;
@@ -110,7 +135,7 @@ button:focus-visible {
   align-items: center;
   width: 100%;
   min-width: 0;
-  font-size: clamp(2.35rem, 10vw, 3.8rem);
+  font-size: clamp(2rem, 8cqw, 3.5rem);
   height: .95em;
 }
 .hud__record-line {
@@ -145,7 +170,7 @@ button:focus-visible {
   background: linear-gradient(180deg, #fff9ef, #fff0df);
   box-shadow: 0 3px 8px rgb(153 91 60 / 9%), inset 0 1px 2px #fff;
   color: #936047;
-  font-size: clamp(.76rem, 3.2vw, 1rem);
+  font-size: clamp(.76rem, 2.8cqw, 1rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
@@ -154,7 +179,7 @@ button:focus-visible {
   font-weight: 600;
   min-width: 0;
   font-size: 1em;
-  font-size: min(1em, calc((100cqi - 78px) / var(--best-characters) * 1.25));
+  font-size: clamp(.5rem, calc((100cqi - 78px) / var(--best-characters) * 1.25), 1em);
 }
 .hud__record-label { font-size: .78em; text-transform: uppercase; font-weight: 600; letter-spacing: .04em; }
 .hud__crown { width: 20px; height: 20px; color: #eab141; flex: none; }
@@ -170,12 +195,12 @@ button:focus-visible {
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.hud__actions { display: flex; align-items: center; gap: clamp(8px, 3vw, 15px); flex: none; }
+.hud__actions { display: flex; align-items: center; gap: clamp(8px, 2cqw, 15px); flex: none; }
 .hud__control {
   display: grid;
   place-items: center;
-  width: clamp(48px, 13vw, 60px);
-  height: clamp(48px, 13vw, 60px);
+  width: clamp(44px, 11cqw, 60px);
+  height: clamp(44px, 11cqw, 60px);
   padding: 10px;
   border: 1px solid rgb(255 255 255 / 86%);
   border-radius: 50%;
@@ -194,18 +219,19 @@ button:focus-visible {
 .hud__control:disabled { color: #bfa192; opacity: .62; cursor: not-allowed; }
 
 .board-frame {
+  grid-area: board;
   display: grid;
   place-items: center;
   min-width: 0;
   min-height: 0;
-  container-type: size;
+  aspect-ratio: var(--board-aspect);
+  container-type: inline-size;
 }
 .board {
   position: relative;
   align-self: center;
   justify-self: center;
   width: 100%;
-  width: min(100cqw, calc(100cqh * var(--board-aspect)));
   aspect-ratio: var(--board-aspect);
   min-width: 0;
   min-height: 0;
@@ -273,12 +299,12 @@ button:focus-visible {
 .plate__art { pointer-events: none; }
 
 .tray {
+  grid-area: tray;
   position: relative;
   isolation: isolate;
   display: grid;
-  gap: 1px;
-  padding: 8px 18px 12px;
-  margin-inline: 8px;
+  gap: 0;
+  padding: 6px 0 10px;
 }
 .tray__surface {
   position: absolute;
@@ -292,7 +318,7 @@ button:focus-visible {
 .tray__divider {
   display: block;
   width: clamp(118px, 33%, 156px);
-  height: 24px;
+  height: 20px;
   margin: 0 auto;
   pointer-events: none;
 }
@@ -300,7 +326,7 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  width: min(100%, 342px, max(168px, 47dvh));
+  width: calc(3 * var(--tray-plate-ratio) * 100%);
   min-height: 0;
   margin: 0 auto;
 }
@@ -345,7 +371,9 @@ button:focus-visible {
   z-index: 6;
   display: grid;
   gap: 4px;
-  width: 184px;
+  width: min(240px, 100%);
+  max-height: max(80px, calc(100dvh - 140px));
+  overflow-y: auto;
   padding: 8px;
   border: 2px solid #fff;
   border-radius: 20px;
@@ -381,6 +409,8 @@ button:focus-visible {
   display: grid;
   gap: 6px;
   width: min(100%, 330px);
+  max-height: 100%;
+  overflow-y: auto;
   padding: 22px 24px 24px;
   border: 3px solid #fff;
   border-radius: 34px;
@@ -430,21 +460,40 @@ button:focus-visible {
 }
 
 @media (min-width: 480px) {
-  .game-shell { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+  .game-shell { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
 }
-
 @media (max-width: 380px) {
-  .game-shell { padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); }
-  .game-shell > .hud { padding-inline: 10px; }
-  .tray { padding-inline: 15px; margin-inline: 6px; }
+  .game-shell { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
   .hud__actions { gap: 8px; }
 }
 @media (max-height: 600px) {
-  .game-shell { padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom)); gap: 5px; }
-  .hud__score-line { font-size: clamp(1.9rem, 8vw, 2.6rem); }
-  .tray { padding-block: 4px 7px; }
-  .tray__divider { height: 19px; }
-  .tray__plates { width: min(100%, max(168px, 37dvh)); }
+  .game-shell { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+}
+
+/* Short landscape: board and sidebar share a single layout, not a second
+ * renderer. Keep the HUD and tray stacked in the right column. */
+@container game-viewport (min-aspect-ratio: 1.4) and (max-height: 600px) {
+  .game-layout {
+    --side-width: clamp(164px, 30cqw, 320px);
+    --board-width: min(var(--maximum-board-width), calc(100cqh * var(--board-aspect)),
+      calc(100cqw - var(--side-width) - var(--layout-gap)));
+    width: calc(var(--board-width) + var(--side-width) + var(--layout-gap));
+    grid-template: auto minmax(0, 1fr) / var(--board-width) minmax(0, 1fr);
+    grid-template-areas: "board hud" "board tray";
+    align-items: start;
+  }
+  .game-layout > .hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .hud__score-line { font-size: clamp(1.9rem, 8cqh, 2.6rem); }
+  .hud__actions { justify-content: flex-end; gap: 8px; }
+  .hud__control { width: 44px; height: 44px; }
+  .board-frame { align-self: center; }
+  .tray { align-self: start; }
+  .tray__plates { width: 88%; }
+  .game-layout > .diagnostic-tray-placeholder { min-height: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -619,7 +668,7 @@ button:focus-visible {
 :root[data-background="off"] .game-shell::before { content: none; background-image: none; }
 :root[data-viewport="css"] .game-shell { height: 100dvh; max-height: 100dvh; }
 .diagnostic-hud-placeholder { min-height: 64px; }
-.diagnostic-tray-placeholder { min-height: 100px; }
+.diagnostic-tray-placeholder { min-height: calc(var(--tray-plate-ratio) * 100cqw + var(--tray-chrome)); }
 
 /* Independently isolate the two background surfaces and CSS shadows. */
 :root[data-countertop="off"] body { background: #fce4dc; }
