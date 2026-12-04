@@ -143,7 +143,7 @@ function candidate(frameCount: number) {
   };
 }
 
-function calibrate(frameCounts: readonly number[]) {
+function calibrate(frameCounts: readonly number[], trajectoryStride = 1) {
   const candidates = frameCounts.map(candidate);
   const continuousFixedError: number[] = [];
   let directedEdges = 0;
@@ -167,6 +167,7 @@ function calibrate(frameCounts: readonly number[]) {
         normalizeAngle(getDirectionDegrees(to, getSlotWorldPosition(donor)) - SECTOR_DEGREES / 2 + offset))))].sort((left, right) => left - right);
       const anglePairs = starts.flatMap(start => ends.map(end => ({ start, end: flightSpinTo(start, end) })));
       for (const [trajectoryIndex, { start, end }] of anglePairs.entries()) {
+        if (trajectoryIndex % trajectoryStride !== 0) continue;
         trajectories++;
         maxSpinDegrees = Math.max(maxSpinDegrees, Math.abs(end - start));
         const previous = new Map<number, Point[]>();
@@ -288,7 +289,18 @@ describe("flight atlas calibration", () => {
     expect(silhouetteIoU(hull, square.map(point => ({ x: point.x + 3, y: point.y })))).toBeCloseTo(0);
     expect(silhouetteIoU(hull, square.map(point => ({ x: point.x + 1, y: point.y })))).toBeCloseTo(1 / 3);
   });
-  it("calibrates every directed edge and the conservative angular envelope", () => {
+  it("regresses the angular and camera-error separation on every edge", () => {
+    const result = calibrate([4, 120, 240, 360], 12);
+    expect(result.directedEdges).toBe(62);
+    expect(result.trajectories).toBe(372);
+    expect(result.poses).toBe(16740);
+    expect(result.rows[0].angular.max).toBeGreaterThan(10);
+    expect(result.rows[1].angular.max * 780 / BOARD_VIEWBOX.width).toBeLessThan(1);
+    expect(result.rows[2].jump120.max * 780 / BOARD_VIEWBOX.width).toBeLessThan(1);
+    expect(result.rows[1].endpoint.max).toBeLessThan(1e-6);
+    expect(result.continuousFixedView.max * 780 / BOARD_VIEWBOX.width).toBeGreaterThan(3);
+  }, 30_000);
+  it.runIf(import.meta.env.MODE === "atlas-calibration")("calibrates every directed edge and the conservative angular envelope", () => {
     const result = calibrate(candidateCounts);
     // Machine-readable output from the actual application camera/flight code.
     console.info("FLIGHT_ATLAS_CALIBRATION", JSON.stringify(result));

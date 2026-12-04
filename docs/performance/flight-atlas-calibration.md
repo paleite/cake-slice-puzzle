@@ -15,7 +15,9 @@ Baseline [11c967b](https://github.com/paleite/cake-slice-puzzle/tree/11c967b602b
 - [x] Compare projected body convex hulls with polygon intersection-over-union (IoU). A 60° extruded sector is convex; projected sampled top/bottom vertices describe its approximate silhouette. Use deterministic every-12th trajectory/every-ninth pose subset (1,860 samples). IoU is geometric area overlap, not raster/image similarity. Toppings, outlines, antialiasing, visibility/material discontinuities and exact texel coverage are not measured.
 - [x] Scale from board-viewBox units to backing-buffer pixels using board CSS width × Pixi resolution / BOARD_VIEWBOX.width (current Pixi resolution capped at 2). Assumes isotropic stage scale; tiny rounding differences excluded. These widths describe the **actual board**, not the device viewport.
 - [x] Report sampled body tile lower-size estimate: symmetric center-anchor extent × max perspective scale ratio × board-to-buffer scale, plus two pixels padding on each side. Round to multiples of 32 for illustrative memory estimate; include six flavors, RGBA8 without mips, packing overhead or CPU copies. Decoration and actual raster output need separate extent verification.
-- [ ] Run current CI and compare independently reproduced calculation with repository output; validate actual rendered appearance and device performance before generating production atlas.
+- [x] Run full source-importing sweep in [CI run 47443303106](https://github.com/paleite/cake-slice-puzzle/actions/runs/47443303106). All sampled counts, thresholds, distributions and silhouette results agree with the independent numerical calculation to the published precision; full calibration file took 30.636 s. Strict lint, Vitest, production build and generated worker policy all passed on commit 235e912.
+- [x] Keep routine CI fast: every 12th angle pair on all 62 edges (372 trajectories, 16,740 poses), four candidate counts, same projection and sample cadence. Full sweep remains explicitly runnable via the calibration command.
+- [ ] Validate actual rendered appearance and device performance before generating production atlas.
 
 ## Reproduce
 
@@ -24,11 +26,11 @@ npm ci
 npm run calibrate:flight-atlas
 ```
 
-The test emits JSON prefixed FLIGHT_ATLAS_CALIBRATION with raw distributions, sample counts, display scenarios, selected candidate counts and texture estimates. It imports the application source. No browser/GPU/dependencies or additional workflow needed. This is offline work only. The full numerical sweep also runs in existing Vitest CI, not in the application. Candidate thresholds are engineering starting points, not perceptual guarantees; the sweep is sampled, not an analytical proof over all continuous angles/positions or actual frame timestamps.
+The test emits JSON prefixed FLIGHT_ATLAS_CALIBRATION with raw distributions, sample counts, display scenarios, selected candidate counts and texture estimates. It imports the application source. No browser/GPU/dependencies or additional workflow needed. This is offline work only. The initial full sweep ran in CI; routine CI now runs the bounded subset. The command opts into the full sweep using Vitest mode atlas-calibration. Neither runs in the application. Candidate thresholds are engineering starting points, not perceptual guarantees; the sweep is sampled, not an analytical proof over all continuous angles/positions or actual frame timestamps.
 
-## Independent calculation (source formulas, NumPy + Shapely)
+## Numerical results (independent calculation and verified application-source benchmark)
 
-The table is the independently executed numerical model of this baseline (not a browser measurement). Values in board-viewBox units at the continuous anchor; round to 2 decimals. Exact implementation may differ slightly at nearest-angle tie boundaries due to floating-point rounding.
+The independently executed NumPy/Shapely numerical model and the full repository benchmark agree to the published precision (not a browser measurement). Values in board-viewBox units at the continuous anchor; rounded to 2 decimals. The source benchmark emitted machine-readable distributions in the linked CI log.
 
 | Angular frames | Angle-only max | Angle-only p95 | Fixed-view max | 120 Hz residual jump max | Angular silhouette min |
 | ---: | ---: | ---: | ---: | ---: | ---: |
