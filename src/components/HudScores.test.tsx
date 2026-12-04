@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HudScores } from "./HudScores";
+import { buildHudScoresMarkup, HudScores } from "./HudScores";
 
 type ElementProps = { children?: ReactNode; className?: string };
 
@@ -19,7 +19,7 @@ function children(element: ReactElement<ElementProps>) {
 describe("HUD score identity", () => {
   it("keeps stable layout parents and separate animation identities when score equals best", () => {
     for (const [score, highScore] of [[600, 600], [700, 700], [800, 800], [600, 800], [0, 800]]) {
-      const tree = HudScores({ score, highScore, newRecord: score === highScore });
+      const tree = buildHudScoresMarkup({ score, highScore, newRecord: score === highScore });
       const [scoreLine, bestLine] = children(tree);
       expect(scoreLine.props.className).toBe("hud__score-line");
       expect(bestLine.props.className).toBe("hud__record-line");

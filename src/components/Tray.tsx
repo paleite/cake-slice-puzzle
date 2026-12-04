@@ -1,3 +1,4 @@
+import { useCommitCount } from "./use-commit-count";
 import { memo } from "react";
 import trayDivider from "../assets/cake/tray-divider.svg";
 import traySurface from "../assets/cake/tray-surface.svg";
@@ -16,6 +17,7 @@ const traySurfaceAsset = diagnostics.noGradients
   : (enhancedGraphics ? traySurface : compatibleTraySurface);
 
 export const Tray = memo(function Tray() {
+  useCommitCount("Tray");
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
   const placementQueue = useGameStore((state) => state.placementQueue);
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);

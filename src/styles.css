@@ -782,3 +782,30 @@ button:focus-visible {
   0%, 85% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+
+/* Only the recording switch is shown; samples never update the DOM. */
+.game-menu .performance-tracking {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.performance-tracking__switch {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  flex: none;
+  border-radius: 999px;
+  background: #c5b7ad;
+}
+.performance-tracking__switch::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fffaf2;
+}
+.performance-tracking[aria-checked="true"] .performance-tracking__switch { background: #639674; }
+.performance-tracking[aria-checked="true"] .performance-tracking__switch::before { margin-left: auto; }

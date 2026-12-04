@@ -1,10 +1,19 @@
+import { useCommitCount } from "./use-commit-count";
 import type { CSSProperties } from "react";
 
-export function HudScores({ score, highScore, newRecord }: {
+type HudScoresProps = {
   score: number;
   highScore: number;
   newRecord: boolean;
-}) {
+};
+
+export function HudScores(props: HudScoresProps) {
+  useCommitCount("HudScores");
+  return buildHudScoresMarkup(props);
+}
+
+/** Pure JSX construction; animation identity can be tested independently of hooks. */
+export function buildHudScoresMarkup({ score, highScore, newRecord }: HudScoresProps) {
   const scoreText = score.toLocaleString();
   const bestText = highScore.toLocaleString();
 

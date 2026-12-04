@@ -1,3 +1,5 @@
+import { beginMeasure, endMeasure, recordDuration, recordGauge, recordingId } from "../lib/performance-recorder";
+import { useCommitCount } from "./use-commit-count";
 import { useEffect, useRef, useState } from "react";
 import { Application } from "pixi.js";
 import { debugCount, debugIssue, requestOwnedFrame, cancelOwnedFrame } from "../lib/performance-debug";
@@ -20,6 +22,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
   presentation: Presentation | null;
   onReadyChange: (ready: boolean) => void;
 }) {
+  useCommitCount("PixiBoard");
   const hostRef = useRef<HTMLDivElement>(null);
   const [renderer, setRenderer] = useState<Renderer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,16 +91,20 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
           if (width === lastWidth && height === lastHeight) return;
           lastWidth = width;
           lastHeight = height;
+          const resizeSpan = beginMeasure();
           application.renderer.resize(width, height);
           debugCount("pixi.resizes");
           application.stage.scale.set(width / BOARD_VIEWBOX.width, height / BOARD_VIEWBOX.height);
           application.render();
+          endMeasure("pixi.resizeAndSubmit", resizeSpan);
+          recordGauge("pixi.canvasPixels", application.canvas.width * application.canvas.height);
           debugCount("pixi.draws");
         };
         resumeResize = resize;
         observer = new ResizeObserver(resize);
         observer.observe(host);
         resize();
+        recordGauge("pixi.canvasPixels", application.canvas.width * application.canvas.height);
         setRenderer({ application, art, usable: () => initialized && !disposed && contextAvailable });
       } catch (reason) {
         if (!disposed) {
@@ -143,15 +150,28 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     const started = performance.now();
     let frame = 0;
     let cancelled = false;
+    let lastFrame: number | null = null;
+    let frameRecordingId: number | null = null;
 
     function render(now: number) {
       if (cancelled || renderer === null || !renderer.usable() || isPageSuspended()) return;
       const elapsed = reduced ? duration : Math.min(duration, now - started);
+      const id = recordingId();
+      if (id !== null) {
+        if (id === frameRecordingId && lastFrame !== null && animated) recordDuration("pixi.animationFrameGap", now - lastFrame, id);
+        lastFrame = now;
+        frameRecordingId = id;
+      }
       try {
-        if (drawPixiBoard(renderer.art, view, presentation, elapsed, duration, previous, reduced)) {
+        const geometrySpan = beginMeasure();
+        const dirty = drawPixiBoard(renderer.art, view, presentation, elapsed, duration, previous, reduced);
+        endMeasure("pixi.prepareFrame", geometrySpan);
+        if (dirty) {
+          const submitSpan = beginMeasure();
           renderer.application.render();
+          endMeasure("pixi.submitFrame", submitSpan);
           debugCount("pixi.draws");
-        }
+        } else debugCount("pixi.unchangedFrames");
       } catch (reason) {
         debugIssue("PIXI_RENDER_FAILED", String(reason));
         setError(reason instanceof Error ? reason.message : String(reason));

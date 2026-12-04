@@ -101,3 +101,7 @@ The second stacked PR implements QUE-01–03 in [the Android and queue plan](and
 ### Responsive composition (PR #18)
 
 Rebuilt the [responsive layout](responsive-layout.md) on the current fixed-viewport renderer and queue architecture. LAYOUT-01–04 implemented; LAYOUT-05 remains pending actual visual and device validation. The old Playwright CI is intentionally not restored. Existing strict lint, Vitest, build and generated service-worker policy remain the automated gate.
+
+### Performance recording and source audit
+
+See [session recording and audit](performance/session-recording.md). PERF-01–06 implement the in-memory switch/clipboard recorder and bounded speculation completion markers. Supersedes the prior live debug panel and sessionStorage report portions of OBS-02/03/04; historical evidence remains. PERF-07 requires actual desktop/phone data and paired battery observations. No measured bottleneck ranking or energy reduction claimed.

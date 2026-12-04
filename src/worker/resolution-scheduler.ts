@@ -10,7 +10,16 @@ export type ResolverCommand =
   | { type: "schedule"; game: GameState; selectedPlateId: string | null }
   | { type: "resolve"; id: number; request: ResolutionRequest }
   | { type: "cancel" };
-export type ResolverMetrics = { type: "metrics"; slices: number; executionMs: number };
+export type SearchMetrics = {
+  planIterations: number; refillIterations: number; planCacheHits: number;
+  planElapsedMs: number; refillElapsedMs: number;
+  completedSearches: number; visitedStates: number; expandedStates: number; peakVisitedStates: number;
+};
+export type ResolverMetrics = {
+  type: "metrics"; recordingId: number; requestId: number | null;
+  slices: number; executionMs: number; maxSliceMs: number;
+  search: SearchMetrics; cache: ResolutionScheduler["stats"]; complete: boolean;
+};
 export type ResolverReply = { type: "resolved"; id: number; candidates: CachedPlan; refill?: GeneratedTray };
 
 type Checkpoint = { search: Generator<number, ResolutionPlan, void>; visited: number };
@@ -54,6 +63,16 @@ export class ResolutionScheduler {
   private finishedSpeculation = new Set<string>();
   private urgent: ({ id: number } & ScheduledRequest) | null = null;
   private activeKey: string | null = null;
+  private metrics: SearchMetrics | null = null;
+
+  setMetricsEnabled(enabled: boolean): void {
+    this.metrics = enabled ? { planIterations: 0, refillIterations: 0, planCacheHits: 0, planElapsedMs: 0, refillElapsedMs: 0, completedSearches: 0, visitedStates: 0, expandedStates: 0, peakVisitedStates: 0 } : null;
+  }
+  takeMetrics(): SearchMetrics | null {
+    const result = this.metrics;
+    if (result !== null) this.setMetricsEnabled(true);
+    return result;
+  }
 
   constructor(
     private readonly reply: (message: ResolverReply) => void,
@@ -72,10 +91,12 @@ export class ResolutionScheduler {
         // The actual move supersedes speculative work on this board. The
         // next committed board will supply a new schedule.
         this.speculative = [];
+        this.finishedSpeculation.clear();
         break;
       case "cancel":
         this.urgent = null;
         this.speculative = [];
+        this.finishedSpeculation.clear();
         break;
     }
     this.activeKey = this.nextKey();
@@ -135,11 +156,13 @@ export class ResolutionScheduler {
   }
 
   private finish(key: string, candidates: CachedPlan, refill: GeneratedTray | null = null): void {
-    this.finishedSpeculation.add(key);
     const urgent = this.urgent;
     if (urgent !== null && urgent.key === key) {
       this.urgent = null;
       this.reply({ type: "resolved", id: urgent.id, candidates, ...(refill === null ? {} : { refill }) });
+    } else {
+      // Only a finite speculative schedule needs a completion marker.
+      this.finishedSpeculation.add(key);
     }
   }
 
@@ -165,66 +188,93 @@ export class ResolutionScheduler {
    * repeatedly advancing an actual request always reaches its exact result. */
   runSlice(maxIterations: number, shouldYield: () => boolean = () => false): boolean {
     let iterations = 0;
-    while (iterations < maxIterations && !shouldYield()) {
-      const scheduled = this.nextRequest();
-      if (scheduled === undefined) {
-        this.activeKey = null;
-        this.trimCheckpoints();
-        return false;
-      }
-      const { key, request } = scheduled;
-      this.activeKey = key;
-      if (this.refillCheckpoint !== null) {
-        const checkpoint = this.refillCheckpoint;
-        const result = checkpoint.search.next();
-        iterations++;
-        if (result.done) {
-          this.refillCheckpoint = null;
-          const capacity = Math.min(20, this.limits.completedPlans);
-          if (capacity > 0) {
-            this.refills.set(checkpoint.key, result.value);
-            for (const oldKey of this.refills.keys()) {
-              if (this.refills.size <= capacity) break;
-              this.refills.delete(oldKey);
+    const metrics = this.metrics;
+    let timedPhase: "planElapsedMs" | "refillElapsedMs" | null = null;
+    let phaseStarted = 0;
+    function timePhase(next: typeof timedPhase): void {
+      if (metrics === null || timedPhase === next) return;
+      const at = performance.now();
+      if (timedPhase !== null) metrics[timedPhase] += at - phaseStarted;
+      timedPhase = next;
+      phaseStarted = at;
+    }
+    try {
+      while (iterations < maxIterations && !shouldYield()) {
+        const scheduled = this.nextRequest();
+        if (scheduled === undefined) {
+          this.activeKey = null;
+          this.trimCheckpoints();
+          return false;
+        }
+        const { key, request } = scheduled;
+        this.activeKey = key;
+        if (this.refillCheckpoint !== null) {
+          timePhase("refillElapsedMs");
+          const checkpoint = this.refillCheckpoint;
+          const result = checkpoint.search.next();
+          iterations++;
+          if (this.metrics !== null) this.metrics.refillIterations++;
+          if (result.done) {
+            this.refillCheckpoint = null;
+            const capacity = Math.min(20, this.limits.completedPlans);
+            if (capacity > 0) {
+              this.refills.set(checkpoint.key, result.value);
+              for (const oldKey of this.refills.keys()) {
+                if (this.refills.size <= capacity) break;
+                this.refills.delete(oldKey);
+              }
+            }
+            this.finish(key, checkpoint.candidates, result.value);
+          }
+          continue;
+        }
+        timePhase("planElapsedMs");
+        const cached = this.readCache(key);
+        if (cached !== undefined) {
+          if (this.metrics !== null) this.metrics.planCacheHits++;
+          this.completePlan(scheduled, cached);
+          iterations++;
+          continue;
+        }
+        let checkpoint = this.checkpoints.get(key);
+        if (checkpoint === undefined) {
+          checkpoint = { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
+        }
+        // Map insertion order is the LRU order for suspended searches.
+        this.checkpoints.delete(key);
+        this.checkpoints.set(key, checkpoint);
+        do {
+          const result = checkpoint.search.next();
+          iterations++;
+          if (this.metrics !== null) {
+            this.metrics.planIterations++;
+            const visited = result.done ? result.value.visitedStates : result.value;
+            this.metrics.peakVisitedStates = Math.max(this.metrics.peakVisitedStates, visited);
+            if (result.done) {
+              this.metrics.completedSearches++;
+              this.metrics.visitedStates += result.value.visitedStates;
+              this.metrics.expandedStates += result.value.expandedStates;
             }
           }
-          this.finish(key, checkpoint.candidates, result.value);
-        }
-        continue;
+          if (result.done) {
+            this.checkpoints.delete(key);
+            this.writeCache(key, result.value.candidates);
+            this.completePlan(scheduled, result.value.candidates);
+            break;
+          }
+          checkpoint.visited = result.value;
+        } while (iterations < maxIterations && !shouldYield());
       }
-      const cached = this.readCache(key);
-      if (cached !== undefined) {
-        this.completePlan(scheduled, cached);
-        iterations++;
-        continue;
-      }
-      let checkpoint = this.checkpoints.get(key);
-      if (checkpoint === undefined) {
-        checkpoint = { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
-      }
-      // Map insertion order is the LRU order for suspended searches.
-      this.checkpoints.delete(key);
-      this.checkpoints.set(key, checkpoint);
-      do {
-        const result = checkpoint.search.next();
-        iterations++;
-        if (result.done) {
-          this.checkpoints.delete(key);
-          this.writeCache(key, result.value.candidates);
-          this.completePlan(scheduled, result.value.candidates);
-          break;
-        }
-        checkpoint.visited = result.value;
-      } while (iterations < maxIterations && !shouldYield());
-    }
-    this.activeKey = this.nextKey();
-    this.trimCheckpoints();
-    return this.activeKey !== null;
+      this.activeKey = this.nextKey();
+      this.trimCheckpoints();
+      return this.activeKey !== null;
+    } finally { timePhase(null); }
   }
 
   get stats() {
     const suspended = [...this.checkpoints].filter(([key]) => key !== this.activeKey);
     return {
+      finishedSpeculation: this.finishedSpeculation.size,
       completedPlans: this.completed.size,
       completedWeight: this.completedWeight,
       completedRefills: this.refills.size,

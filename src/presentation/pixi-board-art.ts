@@ -1,3 +1,4 @@
+import { beginMeasure, endMeasure } from "../lib/performance-recorder";
 import { Container, Graphics } from "pixi.js";
 import { debugCount } from "../lib/performance-debug";
 import { GAME_CONFIG } from "../game/config";
@@ -149,6 +150,7 @@ export function drawPixiBoard(
     const geometryKey = sectors === null ? "empty" : JSON.stringify([sectors, rotation, offsets ?? null]);
     const geometryChanged = art.geometryKeys.get(id) !== geometryKey;
     if (geometryChanged) {
+      const span = beginMeasure();
       art.geometryKeys.set(id, geometryKey);
       graphics.clear();
       plate(graphics, projection, slot.plate === null);
@@ -159,6 +161,7 @@ export function drawPixiBoard(
           drawArtShapes(graphics, COMPLETION_FACE_SHAPES, face.x, face.y, .62 * face.scale);
         }
       }
+      endMeasure("pixi.slotGeometry", span);
       debugCount("pixi.slotGeometryBuilds");
       dirty = true;
     }
@@ -191,6 +194,7 @@ export function drawPixiBoard(
   const flightProgress = Math.min(1, elapsedMs / STEP_TIMING.transferMs);
   const flightKey = view.flights.length === 0 ? "" : JSON.stringify([view.flights, flightProgress]);
   if (flightKey !== art.flightKey) {
+    const span = beginMeasure();
     art.flightKey = flightKey;
     art.flights.clear();
     for (const flight of view.flights) {
@@ -199,6 +203,7 @@ export function drawPixiBoard(
       cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
         flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase, undefined, 12 * Math.sin(flightProgress * Math.PI));
     }
+    endMeasure("pixi.flightGeometry", span);
     debugCount("pixi.flightGeometryBuilds");
     dirty = true;
   }

@@ -202,3 +202,25 @@ it("does not refill a game-ending last placement or leak an interrupted refill t
   drain(scheduler);
   expect(replies[1]).toEqual({ type: "resolved", id: 3, candidates: [] });
 });
+
+
+it("does not retain completion markers for actual moves and keeps metrics opt-in", () => {
+  const actual = request(fixture(), "orange", "a1");
+  const scheduler = new ResolutionScheduler(() => {}, { completedPlans: 0, completedWeight: 0, suspendedSearches: 0, suspendedStates: 0 });
+  for (let id = 1; id <= 25; id++) {
+    scheduler.dispatch({ type: "resolve", id, request: actual });
+    drain(scheduler);
+    expect(scheduler.stats.finishedSpeculation).toBe(0);
+  }
+  expect(scheduler.takeMetrics()).toBeNull();
+  scheduler.setMetricsEnabled(true);
+  scheduler.dispatch({ type: "resolve", id: 26, request: actual });
+  drain(scheduler);
+  const metrics = scheduler.takeMetrics();
+  const exact = planResolution(actual.startState, actual.targetSlotId);
+  expect(metrics).toMatchObject({ completedSearches: 1, visitedStates: exact.visitedStates, expandedStates: exact.expandedStates });
+  expect(metrics?.planIterations).toBeGreaterThan(0);
+  expect(scheduler.takeMetrics()).toMatchObject({ planIterations: 0, completedSearches: 0 });
+  scheduler.setMetricsEnabled(false);
+  expect(scheduler.takeMetrics()).toBeNull();
+});

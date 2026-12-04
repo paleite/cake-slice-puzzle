@@ -1,3 +1,4 @@
+import { beginMeasure, endMeasure, recordBreadcrumb, recordDuration, recordingId } from "../lib/performance-recorder";
 import { create } from "zustand";
 import { debugCount } from "../lib/performance-debug";
 import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
@@ -61,6 +62,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   function drainQueue(): void {
     if (draining || isPageSuspended()) return;
     draining = true;
+    const drainSpan = beginMeasure();
     try {
       while (!isPageSuspended()) {
         const current = get();
@@ -81,13 +83,17 @@ export const useGameStore = create<GameStore>((set, get) => {
         }
         executePlacement(current, command, remaining, startState);
       }
-    } finally { draining = false; }
+    } finally { draining = false; endMeasure("game.drainQueue", drainSpan); }
   }
 
   function executePlacement(currentStore: GameStore, command: PlacementCommand, remaining: readonly PlacementCommand[], startState: GameState): void {
     const slotId = command.targetSlotId;
     const request: ResolutionRequest = { startState, targetSlotId: slotId };
+    const matchSpan = beginMeasure();
     const matching = hasMatchingNeighbor(request);
+    endMeasure("game.hasMatchingNeighbor", matchSpan);
+    const requestRecordingId = recordingId();
+    const requestStartedAt = requestRecordingId === null ? 0 : performance.now();
     const activationStartedAt = matching && typeof document !== "undefined" && !prefersReducedMotion() ? performance.now() : null;
     set({
       placementQueue: remaining,
@@ -105,7 +111,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         debugCount("placement.staleIgnored");
         return;
       }
+      if (requestRecordingId !== null) recordDuration("game.requestWall", performance.now() - requestStartedAt, requestRecordingId);
+      const commitSpan = beginMeasure();
       const result = finishPlacement(startState, slotId, candidates, refill);
+      endMeasure("game.finishPlacement", commitSpan);
+      if (recordingId() !== null) recordBreadcrumb("placement.result", { target: slotId, candidates: candidates.length, steps: result.steps.length, events: result.events.length, refill: startState.tray.length === 0, workerRefill: refill !== undefined, matching });
       const pendingStart = current.pendingActivationStartedAt;
       const presentation = result.steps.length > 0 && !prefersReducedMotion() && !isPageSuspended()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
@@ -159,6 +169,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     selectPlate(plateId) {
       const current = get();
       if (isPageSuspended() || current.selectedPlateId === plateId || !canSelectPlate(current, plateId)) return;
+      if (recordingId() !== null) recordBreadcrumb("input.selectPlate");
       set({ selectedPlateId: plateId, placementRejections: [] });
     },
 
@@ -171,6 +182,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       // become empty by the time the predecessor's exact result is presented.
       const command: PlacementCommand = { id: current.nextCommandId, plateId, targetSlotId: slotId };
       const placementQueue = [...current.placementQueue, command];
+      if (recordingId() !== null) recordBreadcrumb("input.place", { target: slotId, command: command.id, queueLength: placementQueue.length });
       const waitsForPredecessor = current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length > 0;
       set({
         placementQueue,
@@ -203,6 +215,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const selectedPlateId = previous.selectedPlateId !== null
         && previous.game.tray.some(plate => plate.id === previous.selectedPlateId)
         ? previous.selectedPlateId : previous.game.tray[0]?.id ?? null;
+      if (recordingId() !== null) recordBreadcrumb("input.undo");
       saveGame(previous.game);
       set({
         game: previous.game,
@@ -215,6 +228,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     restart() {
+      if (recordingId() !== null) recordBreadcrumb("input.restart");
       resolverClient.cancel();
       const game = createNewGame(Date.now() >>> 0);
       saveGame(game);

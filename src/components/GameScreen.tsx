@@ -10,6 +10,8 @@ import { HudScores } from "./HudScores";
 import { Plate } from "./Plate";
 import { Tray } from "./Tray";
 import { usePresentationDriver } from "./use-presentation-driver";
+import { PerformanceTracking } from "./PerformanceTracking";
+import { useCommitCount } from "./use-commit-count";
 
 const HERO_PLATE: PlateType = {
   id: "hero",
@@ -17,6 +19,7 @@ const HERO_PLATE: PlateType = {
 };
 
 export function GameScreen() {
+  useCommitCount("GameScreen");
   usePresentationDriver();
   const [menuOpen, setMenuOpen] = useState(false);
   const score = useGameStore((state) => state.game.score);
@@ -87,6 +90,7 @@ export function GameScreen() {
               >
                 Restart game
               </button>
+              <PerformanceTracking />
               <a href={diagnostics.debug ? "?diagnostics=1&debug=1" : "?diagnostics=1"}>Rendering options</a>
               <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
             </div>

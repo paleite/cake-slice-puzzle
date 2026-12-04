@@ -1,3 +1,4 @@
+import { beginMeasure, endMeasure, recordBreadcrumb, recordCount, recordGauge, recordingId } from "../lib/performance-recorder";
 import { diagnostics } from "../lib/diagnostics";
 import { debugCount, debugIssue } from "../lib/performance-debug";
 import { resolvePlacement } from "../game/placement";
@@ -80,13 +81,25 @@ export function createResolverClient(
     const scheduler = new ResolutionScheduler(deliver);
     fallbackScheduler = scheduler;
     scheduler.dispatch({ type: "resolve", id: current.id, request: current.request });
+    const fallbackRecordingId = recordingId();
+    scheduler.setMetricsEnabled(fallbackRecordingId !== null);
     const run = () => {
       fallbackTimer = null;
       if (suspended || disposed || owner !== generation || fallbackScheduler !== scheduler) return;
       const started = performance.now();
       const more = scheduler.runSlice(256, () => performance.now() >= started + 4);
       debugCount("fallback.slices");
-      debugCount("fallback.executionMs", performance.now() - started);
+      const elapsed = performance.now() - started;
+      debugCount("fallback.executionMs", elapsed);
+      if (fallbackRecordingId !== null && recordingId() === fallbackRecordingId) {
+        const metrics = scheduler.takeMetrics();
+        if (metrics !== null) {
+          for (const [name, value] of Object.entries(metrics)) {
+            if (name === "peakVisitedStates") recordGauge("fallback." + name, value);
+            else recordCount("fallback." + name, value);
+          }
+        }
+      }
       if (owner !== generation || fallbackScheduler !== scheduler) return;
       if (more) fallbackTimer = setTimeout(run, 0);
       else fallbackScheduler = null;
@@ -112,8 +125,17 @@ export function createResolverClient(
         worker.addEventListener("message", (event: MessageEvent<ResolverReply | ResolverMetrics>) => {
           if (owner !== generation || suspended || disposed) return;
           if (event.data.type === "metrics") {
-            debugCount("worker.slices", event.data.slices);
-            debugCount("worker.executionMs", event.data.executionMs);
+            const metrics = event.data;
+            if (recordingId() !== metrics.recordingId) return;
+            recordCount("worker.slices", metrics.slices, metrics.recordingId, "worker");
+            recordCount("worker.executionMs", metrics.executionMs, metrics.recordingId, "worker");
+            recordGauge("worker.maxSliceMs", metrics.maxSliceMs, metrics.recordingId, "worker");
+            for (const [name, value] of Object.entries(metrics.search)) {
+              if (name === "peakVisitedStates") recordGauge("worker." + name, value, metrics.recordingId, "worker");
+              else recordCount("worker." + name, value, metrics.recordingId, "worker");
+            }
+            for (const [name, value] of Object.entries(metrics.cache)) recordGauge("worker.cache." + name, value, metrics.recordingId, "worker");
+            recordBreadcrumb("worker.batch", { requestId: metrics.requestId, slices: metrics.slices, executionMs: Math.round(metrics.executionMs * 1000) / 1000, planIterations: metrics.search.planIterations, refillIterations: metrics.search.refillIterations, planMs: Math.round(metrics.search.planElapsedMs * 1000) / 1000, refillMs: Math.round(metrics.search.refillElapsedMs * 1000) / 1000, peakVisited: metrics.search.peakVisitedStates, complete: metrics.complete });
             return;
           }
           if (event.data.type === "resolved") deliver(event.data);
@@ -121,7 +143,10 @@ export function createResolverClient(
         worker.addEventListener("error", () => fail(owner));
         worker.addEventListener("messageerror", () => fail(owner));
       }
-      worker.postMessage(diagnostics.debug ? { ...command, debug: true } : command);
+      const id = recordingId();
+      const span = beginMeasure();
+      worker.postMessage(id === null ? command : { ...command, recordingId: id });
+      endMeasure("worker.postMessage", span);
       debugCount(command.type === "schedule" ? "speculation.scheduled" : "worker.commands");
       return true;
     } catch {
