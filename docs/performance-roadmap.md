@@ -109,3 +109,7 @@ See [session recording and audit](performance/session-recording.md). PERF-01–0
 ### Illustrated flight sprite experiment
 
 PIX-07 experimental opt-in `?flightSprites=1`: [plan and extracted atlas](performance/flight-sprite-experiment.md). Two illustrated flavors only, procedural reference retained. The iPhone session identifies flight geometry as a measured but limited portion of frame preparation. No measured A/B result yet. Default rendering unchanged.
+
+### Flight atlas calibration
+
+PIX-07: [projection and angular sampling calibration](performance/flight-atlas-calibration.md). Independent model: 62 directed edges, 4,464 conservative angle trajectories and 200,880 poses, actual application-source benchmark added. Fixed-center view has a persistent perspective error even at continuous angle. No new atlas or default changes; visual/device acceptance remains pending.

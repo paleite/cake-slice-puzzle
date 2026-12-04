@@ -22,6 +22,7 @@ import type { Presentation } from "../presentation/model";
 import type { SlotId } from "../game/types";
 import { STEP_TIMING } from "../presentation/timing";
 import type { FlightSpriteArt } from "./pixi-flight-sprites";
+import { flightEase, flightLift } from "./flight-motion";
 
 type Paint = Readonly<{ color: string; alpha?: number }>;
 
@@ -202,10 +203,10 @@ export function drawPixiBoard(
     art.flightSprites?.reset();
     let proceduralFlights = 0;
     for (const flight of view.flights) {
-      const flightEase = ease(flightProgress);
-      const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
-      const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase;
-      const lift = 12 * Math.sin(flightProgress * Math.PI);
+      const eased = flightEase(flightProgress);
+      const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, eased)));
+      const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * eased;
+      const lift = flightLift(flightProgress);
       if (art.flightSprites !== undefined) {
         const spriteSpan = beginMeasure();
         const rendered = art.flightSprites.draw(flight.event.cakeTypeId, rotation, projection, lift);
