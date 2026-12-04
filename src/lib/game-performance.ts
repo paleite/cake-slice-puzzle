@@ -48,6 +48,7 @@ export function beginGamePerformance(): void {
     width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
     userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency,
     longTaskObserverSupported: supportsLongTasks,
+    flightSprites: diagnostics.flightSprites,
     startedAt: new Date().toISOString(),
   }, phase(initial));
   snapshot(initial);
