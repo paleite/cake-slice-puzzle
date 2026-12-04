@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "preview": "vite preview",
-    "lint": "eslint \"src/**/*.{ts,tsx}\" vite.config.ts --max-warnings 0"
+    "lint": "eslint \"src/**/*.{ts,tsx}\" vite.config.ts --max-warnings 0",
+    "calibrate:flight-atlas": "vitest run src/presentation/flight-atlas-calibration.test.ts --reporter=verbose"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

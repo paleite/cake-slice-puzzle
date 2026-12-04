@@ -8,6 +8,7 @@ import {
   normalizeAngle,
   sortSlicesByType,
 } from "./plate-geometry";
+import { flightSpinTo } from "./flight-motion";
 import { getArrivalMotion, getDepartureMotion, getOutgoingSectorIndexes, hasSectorMotion, type SectorMotion } from "./sector-motion";
 
 export type SlotCenter = WorldPosition;
@@ -168,16 +169,14 @@ function getFlights(
       if (incomingIndex === undefined) continue;
 
       const spinFrom = normalizeAngle(outgoingIndex * 60 + sourceRotation);
-      const freeStart = normalizeAngle(incomingIndex * 60 + targetRotation);
-      let delta = ((freeStart - spinFrom + 540) % 360) - 180;
-      if (Math.abs(delta) < 45) delta += delta <= 0 ? -360 : 360;
+      const spinTo = flightSpinTo(spinFrom, incomingIndex * 60 + targetRotation);
       flights.push({
         targetSectorIndex: incomingIndex,
         event,
         from,
         to,
         spinFrom,
-        spinTo: spinFrom + delta,
+        spinTo,
       });
     }
   }
