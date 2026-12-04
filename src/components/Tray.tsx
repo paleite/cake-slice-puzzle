@@ -17,7 +17,7 @@ const traySurfaceAsset = diagnostics.noGradients
 
 export const Tray = memo(function Tray() {
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
-  const pending = useGameStore((state) => state.pendingPlacement !== null);
+  const placementQueue = useGameStore((state) => state.placementQueue);
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
   const selectPlate = useGameStore((state) => state.selectPlate);
   const presentation = useGameStore((state) => state.presentation);
@@ -28,23 +28,28 @@ export const Tray = memo(function Tray() {
       {diagnostics.profile === "legacy" && <img className="tray__surface" src={traySurfaceAsset} alt="" aria-hidden="true" draggable={false} />}
       <img className="tray__divider" src={trayDivider} alt="" aria-hidden="true" draggable={false} />
       <div className="tray__plates">
-        {view.slots.map(({ id, plate }) => (
+        {view.slots.map(({ id, plate }) => {
+          const queueIndex = plate === null ? -1 : placementQueue.findIndex(command => command.plateId === plate.id);
+          const reserved = queueIndex >= 0;
+          return (
           <div className="tray-slot" key={id} aria-hidden={plate === null ? true : undefined}>
             {plate !== null && (
               <button
                 type="button"
                 key={plate.id}
-                className={`tray-plate${selectedPlateId === plate.id ? " tray-plate--selected" : ""}`}
-                disabled={pending}
+                className={`tray-plate${selectedPlateId === plate.id ? " tray-plate--selected" : ""}${reserved ? " tray-plate--queued" : ""}`}
+                disabled={reserved}
                 onClick={() => selectPlate(plate.id)}
                 aria-pressed={selectedPlateId === plate.id}
-                aria-label={`Select plate with ${plate.slices.length} slices`}
+                aria-label={reserved ? `Queued plate ${queueIndex + 1}, ${plate.slices.length} slices` : `Select plate with ${plate.slices.length} slices`}
+                data-plate-id={plate.id}
               >
                 <Plate plate={plate} compact />
+                {reserved && <span className="tray-plate__queue" aria-hidden="true">{queueIndex + 1}</span>}
               </button>
             )}
           </div>
-        ))}
+        ); })}
       </div>
     </section>
   );

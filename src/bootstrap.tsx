@@ -60,7 +60,7 @@ if (diagnostics.debug) {
   void import("./lib/performance-panel").then(({ mountPerformancePanel }) => {
     const dispose = mountPerformancePanel(() => {
       const state = useGameStore.getState();
-      return { idle: state.presentation === null && state.pendingPlacement === null && !isPageSuspended() && !diagnostics.speculationEnabled, board: state.game };
+      return { idle: state.presentation === null && state.pendingPlacement === null && state.placementQueue.length === 0 && !isPageSuspended() && !diagnostics.speculationEnabled, board: state.game };
     });
     import.meta.hot?.dispose(dispose);
   });

@@ -34,7 +34,7 @@
   - [ ] No heartbeat/RAF to update an idle panel. Render on relevant events, user snapshot, or bounded batch while active; avoid self-observation feedback loops. Record debug UI overhead and compare to debug-off runs.
   - [ ] Preserve recent diagnostic summary locally in debug mode only (bounded sessionStorage, throttled/event-boundary writes, graceful storage denial), separate from game saves. Recover last report from standalone launcher after navigation/reload where possible; use browser Back if rendered game disappears. A GPU-wide blackout may hide even the panel, and abrupt termination may lose last events; do not promise guaranteed delivery. No automatic uploads or identifiers beyond build/config, optional explicit board snapshot for reproduction.
   - [ ] Add readable startup/worker error and WebGL loss event capture, safe report on reload, export via copy or share/download if supported; never clear player data. Distinguish debug event from a diagnosis of underlying browser driver.
-  - [ ] Automated browser tests: debug off has no panel/events/storage or timers; debug on emits test-injected violation, deduplicates, caps buffer, exports with correct config, survives Back/reload, works without clipboard/storage and respects reduced motion.
+  - [ ] Unit/contract checks and manual browser verification: debug off has no panel/events/storage or timers; debug on emits test-injected violation, deduplicates, caps buffer, exports with correct config, survives Back/reload, works without clipboard/storage and respects reduced motion.
   - Trade-off: debug UI can affect compositing and workload; test debug-off separately. It cannot replace Safari remote profiling or physical energy measurement.
   - Evidence: proposed, not implemented.
 
@@ -52,9 +52,9 @@
   - Evidence: no current comprehensive idle-work contract.
 
 - [ ] **OBS-05 · P0 · EXPERIMENTAL — CI performance regression harness.**
-  - [ ] Extend existing Playwright diagnostics with deterministic workload fixture, instrument before app bootstrap, capture worker/RAF/timers/resize/draw counts; wait for explicit settled/idle status, observe bounded window, verify counters unchanged.
+  - [ ] Exercise deterministic workload fixtures with Vitest and injectable worker/clock/renderer doubles; use the local debug panel for manual real-browser idle observations. The Playwright suite was removed by maintainer decision; do not reintroduce a browser automation pipeline without agreement.
   - [ ] Cover pending cancellation/restart/undo, hidden/resume, renderer context loss, same-size resize, mount/unmount, long-tail searches, no-motion and each renderer. Use injectable visibility/clock/worker doubles where browser automation cannot hide a page reliably; add real-device validation.
-  - [ ] Test exact planner against independent oracle and current fixtures; compare old/new rank/path and replay, not just score. Run build, lint, unit, browser and offline regressions.
+  - [ ] Test exact planner against independent oracle and current fixtures; compare old/new rank/path and replay, not just score. Run strict lint, unit tests and build in one CI workflow; browser/offline acceptance is manual.
   - [ ] Prefer deterministic work-count gates over brittle absolute milliseconds; calibrated latency thresholds/relative comparisons in dedicated benchmark job. Record CI variance and benchmark distributions; do not turn noisy timing alone into merge blockers.
   - Trade-off: additional CI time; separate quick contract suite from optional heavier benchmark suite.
 

@@ -15,12 +15,6 @@ function forFiles(configuration, files) {
     .map((entry) => ({ ...entry, files }));
 }
 
-function advisoryRule(rule) {
-  const severity = Array.isArray(rule) ? rule[0] : rule;
-  if (severity === 0 || severity === "off") return rule;
-  return Array.isArray(rule) ? ["warn", ...rule.slice(1)] : "warn";
-}
-
 const configurations = [
   { ignores: ["dist/**", "coverage/**", "**/*.tsbuildinfo"] },
   ...forFiles(eslint.configs.recommended, typeScriptFiles),
@@ -50,13 +44,5 @@ const configurations = [
   },
 ];
 
-// Preserve every preset's disabled rules and rule options, changing only
-// severity. Findings are advisory; parser/configuration failures remain errors.
-export default configurations.map((configuration) => ({
-  ...configuration,
-  ...(configuration.rules && {
-    rules: Object.fromEntries(
-      Object.entries(configuration.rules).map(([name, rule]) => [name, advisoryRule(rule)]),
-    ),
-  }),
-}));
+// Preserve the severity and options from each preset. Warnings also fail CI via --max-warnings 0.
+export default configurations;

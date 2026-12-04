@@ -680,3 +680,56 @@ button:focus-visible {
 :root[data-render-profile="stable"][data-background="off"] body,
 :root[data-render-profile="stable"][data-countertop="off"] body { background: #fce4dc; }
 :root[data-render-profile="stable"][data-gradients="off"] body { background: #fce4dc; }
+
+
+/* Queued intent is DOM-only feedback; no renderer rebuild or speculative
+ * animation is needed. A slot can show multiple FIFO positions. */
+.board-slot__queue, .tray-plate__queue {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: #845b9d;
+  border: 2px solid #fff9ef;
+  font-size: .85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.board-slot__queue {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.tray-plate { position: relative; }
+.tray-plate--queued { border-color: #9c79b1; background: #f3e8fa; cursor: default; }
+.tray-plate--queued .plate { opacity: .58; }
+.tray-plate__queue { position: absolute; right: 3px; top: 3px; }
+.placement-rejections {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  inset-inline: 5%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.placement-rejection {
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: #613d32;
+  background: #fff7ed;
+  border: 1px solid #e6bca9;
+  font-size: .83rem;
+  text-align: center;
+  animation: queued-rejection 3.2s ease-out both;
+}
+@keyframes queued-rejection {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
