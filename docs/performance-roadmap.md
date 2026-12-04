@@ -97,3 +97,7 @@ WEB-03 reopened for unexpected document reloads, not CPU use. Maintainer confirm
 ### Queued gameplay
 
 The second stacked PR implements QUE-01–03 in [the Android and queue plan](android-rendering-and-queue.md) with deferred validation, sequential exact execution and independent input. Queue work is not speculative computation. See QUE-04 for acceptance. Concurrent visual execution is deliberately not included in this batch.
+
+### Responsive composition (PR #18)
+
+Rebuilt the [responsive layout](responsive-layout.md) on the current fixed-viewport renderer and queue architecture. LAYOUT-01–04 implemented; LAYOUT-05 remains pending actual visual and device validation. The old Playwright CI is intentionally not restored. Existing strict lint, Vitest, build and generated service-worker policy remain the automated gate.

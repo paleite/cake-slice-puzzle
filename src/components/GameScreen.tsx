@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { diagnostics } from "../lib/diagnostics";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { buildHudView } from "../presentation/hud-view";
+import { BOARD_VIEWBOX } from "../presentation/camera";
 import { rejectionMessage } from "../store/placement-queue";
 import { useGameStore } from "../store/game-store";
 import { GameBoard } from "./GameBoard";
@@ -43,72 +44,74 @@ export function GameScreen() {
 
   return (
     <main className="game-shell">
-      {diagnostics.noHud ? <div className="diagnostic-hud-placeholder" aria-hidden="true"/> : <header className="hud">
-        <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
-        <div className="hud__actions">
-          <button
-            type="button"
-            className="hud__control"
-            onClick={undo}
-            disabled={!canUndo}
-            aria-label="Undo last move"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 14 4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="hud__control"
-            aria-label="Settings"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.73v.5a2 2 0 0 1-1 1.73l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.73v-.5a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </button>
-        </div>
-        {menuOpen && (
-          <div className="game-menu" aria-label="Game settings">
-            <details>
-              <summary>How to play</summary>
-              <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
-            </details>
+      <div className="game-layout" style={{ "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height } as CSSProperties}>
+        {diagnostics.noHud ? <div className="diagnostic-hud-placeholder" aria-hidden="true"/> : <header className="hud">
+          <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
+          <div className="hud__actions">
             <button
               type="button"
-              onClick={() => {
-                restart();
-                setMenuOpen(false);
-              }}
+              className="hud__control"
+              onClick={undo}
+              disabled={!canUndo}
+              aria-label="Undo last move"
             >
-              Restart game
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 14 4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3" />
+              </svg>
             </button>
-            <a href={diagnostics.debug ? "?diagnostics=1&debug=1" : "?diagnostics=1"}>Rendering options</a>
-            <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
+            <button
+              type="button"
+              className="hud__control"
+              aria-label="Settings"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.73v.5a2 2 0 0 1-1 1.73l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.73v-.5a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
           </div>
-        )}
-      </header>}
-
-      <div className="visually-hidden" role="status">{placementQueue.length > 0 ? `${placementQueue.length} queued placement${placementQueue.length === 1 ? "" : "s"}. ` : ""}{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
-      <div className="board-frame">
-        <GameBoard />
-        {placementRejections.length > 0 && <div className="placement-rejections" role="status">
-          {placementRejections.map(rejection => <span className="placement-rejection" key={rejection.command.id}>{rejectionMessage(rejection)}</span>)}
-        </div>}
-        {!diagnostics.noBoard && !pending && !diagnostics.noMotion && hud.combo !== null && (
-          <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
-            <div className="combo-celebration__burst" />
-            <div className="combo-celebration__card">
-              <span className="combo-celebration__stars">{Array.from({ length: Math.min(hud.combo.count, 5) }, () => "★").join(" ")}</span>
-              <strong>{hud.combo.label}</strong>
-              <span>+{hud.combo.points.toLocaleString()}</span>
+          {menuOpen && (
+            <div className="game-menu" aria-label="Game settings">
+              <details>
+                <summary>How to play</summary>
+                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
+              </details>
+              <button
+                type="button"
+                onClick={() => {
+                  restart();
+                  setMenuOpen(false);
+                }}
+              >
+                Restart game
+              </button>
+              <a href={diagnostics.debug ? "?diagnostics=1&debug=1" : "?diagnostics=1"}>Rendering options</a>
+              <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
             </div>
-          </div>
-        )}
+          )}
+        </header>}
+
+        <div className="visually-hidden" role="status">{placementQueue.length > 0 ? `${placementQueue.length} queued placement${placementQueue.length === 1 ? "" : "s"}. ` : ""}{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
+        <div className="board-frame">
+          <GameBoard />
+          {placementRejections.length > 0 && <div className="placement-rejections" role="status">
+            {placementRejections.map(rejection => <span className="placement-rejection" key={rejection.command.id}>{rejectionMessage(rejection)}</span>)}
+          </div>}
+          {!diagnostics.noBoard && !pending && !diagnostics.noMotion && hud.combo !== null && (
+            <div key={score} className="combo-celebration" data-tier={Math.min(hud.combo.count, 5)} aria-hidden="true">
+              <div className="combo-celebration__burst" />
+              <div className="combo-celebration__card">
+                <span className="combo-celebration__stars">{Array.from({ length: Math.min(hud.combo.count, 5) }, () => "★").join(" ")}</span>
+                <strong>{hud.combo.label}</strong>
+                <span>+{hud.combo.points.toLocaleString()}</span>
+              </div>
+            </div>
+          )}
+        </div>
+        {diagnostics.noTray ? <div className="diagnostic-tray-placeholder" aria-hidden="true"/> : <Tray />}
       </div>
-      {diagnostics.noTray ? <div className="diagnostic-tray-placeholder" aria-hidden="true"/> : <Tray />}
 
       {!diagnostics.noHud && !diagnostics.noTray && hud.phase === "complete" && !pending && placementQueue.length === 0 && (
         <div className="game-over" role="dialog" aria-modal="true" aria-label="Game over">
