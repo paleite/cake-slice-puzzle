@@ -1,7 +1,9 @@
+import { useCommitCount } from "./use-commit-count";
 import { memo } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { diagnostics } from "../lib/diagnostics";
 import { debugCount } from "../lib/performance-debug";
+import { beginMeasure, endMeasure, recordGauge } from "../lib/performance-recorder";
 import { GAME_CONFIG } from "../game/config";
 import { isCompletePlate } from "../game/completion";
 import type { Plate as PlateType } from "../game/types";
@@ -27,6 +29,7 @@ type PlateSceneProps = Readonly<{
 }>;
 
 export function PlateScene({ plate, projection, rotationDegrees = 0, animateRotation = false, hiddenSliceIndexes, sectorMotion, motionBeatKey, motionDurationMs = 1 }: PlateSceneProps) {
+  useCommitCount("PlateScene");
   const sectors = visibleSectors(sortSlicesByType(plate.slices), hiddenSliceIndexes);
   const visibleSliceCount = sectors.filter((flavor) => flavor !== null).length;
   const displayRotation = useCakeRotation(rotationDegrees, animateRotation);
@@ -58,7 +61,8 @@ const previewSources = new Map<string, string>();
 export function platePreviewSource(plate: PlateType): string {
   const key = sortSlicesByType(plate.slices).map(slice => slice.cakeTypeId).join(",");
   const cached = previewSources.get(key);
-  if (cached !== undefined) { previewSources.delete(key); previewSources.set(key, cached); return cached; }
+  if (cached !== undefined) { previewSources.delete(key); previewSources.set(key, cached); debugCount("preview.cacheHits"); return cached; }
+  const span = beginMeasure();
   const markup = renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 100 100"><PlateScene plate={plate} projection={previewProjection}/></svg>);
   const source = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(markup);
   if (previewSources.size >= 48) {
@@ -67,10 +71,13 @@ export function platePreviewSource(plate: PlateType): string {
   }
   previewSources.set(key, source);
   debugCount("preview.imagesBuilt");
+  recordGauge("preview.cacheEntries", previewSources.size);
+  endMeasure("preview.serializeSvg", span);
   return source;
 }
 
 export const Plate = memo(function Plate({ plate, compact = false }: { plate: PlateType; compact?: boolean }) {
+  useCommitCount("Plate");
   return (
     <div className={compact ? "plate plate--compact" : "plate"}>
       {diagnostics.profile === "stable" ? <img src={platePreviewSource(plate)} alt={`${plate.slices.length} cake slices`} draggable={false}/> : <svg viewBox="0 0 100 100" role="img" aria-label={`${plate.slices.length} cake slices`}>

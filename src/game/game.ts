@@ -1,3 +1,4 @@
+import { beginMeasure, endMeasure } from "../lib/performance-recorder";
 import { createEmptySlots, getAdjacentSlotIds } from "./geometry";
 import { generateTray } from "./generator";
 import { planResolution } from "./resolver";
@@ -40,10 +41,14 @@ export function createNewGame(seed: number): GameState {
 /** Commit only after the replacement tray (if required) is available.
  * Worker and synchronous callers use the identical generation policy. */
 export function finishPlacement(placedState: GameState, targetSlotId: SlotId, candidates: readonly MergeCandidate[], refill?: GeneratedTray): PlacementResult {
+  const replaySpan = beginMeasure();
   const result = resolvePlacement(placedState, targetSlotId, candidates);
+  endMeasure("game.replayResolution", replaySpan);
   const state = result.state;
   if (state.status !== "playing" || state.tray.length !== 0) return result;
+  const refillSpan = beginMeasure();
   const generated = refill ?? generateSurvivableTray(state).generated;
+  if (refill === undefined) endMeasure("game.synchronousRefill", refillSpan);
   return { ...result, state: { ...state, tray: generated.tray, randomSeed: generated.seed } };
 }
 

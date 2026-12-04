@@ -1,3 +1,4 @@
+import { beginMeasure, endMeasure } from "./performance-recorder";
 import { debugCount } from "./performance-debug";
 import { z } from "zod";
 import { GAME_CONFIG } from "../game/config";
@@ -39,6 +40,7 @@ export function loadGame(): GameState | null {
 }
 
 export function saveGame(state: GameState): void {
+  const span = beginMeasure();
   try {
     const serialized = JSON.stringify(state);
     if (localStorage.getItem(STORAGE_KEY) === serialized) return;
@@ -47,7 +49,7 @@ export function saveGame(state: GameState): void {
     debugCount("storage.gameCharacters", serialized.length);
   } catch {
     // Storage can be unavailable (private mode) or full; the game keeps running without persistence.
-  }
+  } finally { endMeasure("storage.saveGame", span); }
 }
 
 export function loadHighScore(): number {

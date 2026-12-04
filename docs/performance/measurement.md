@@ -1,3 +1,5 @@
+> **Current recording UX:** the live debug panel and sessionStorage reports below are historical. See [session recording and audit](session-recording.md) for the opt-in settings switch, bounded in-memory aggregates and clipboard export. No new browser automation or dashboard.
+
 # Measurement, debug mode and device feedback
 
 [Roadmap and status rules](../performance-roadmap.md)

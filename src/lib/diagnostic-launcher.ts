@@ -13,7 +13,7 @@ export function mountDiagnosticLauncher(): void {
   for (const [label, search] of [
     ["Play — new rendering", ""],
     ["Play — previous rendering", "?profile=legacy"],
-    ["Performance debug (optional)", "?debug=1"],
+    ["Console diagnostics (optional)", "?debug=1"],
   ] as const) {
     const link = document.createElement("a");
     const destination = new URL(window.location.href);
@@ -25,16 +25,4 @@ export function mountDiagnosticLauncher(): void {
     link.style.cssText = "display:block;padding:12px;margin:10px 0;background:white;border:1px solid #e6bca9;border-radius:12px;color:#653d2c;";
     root.append(link);
   }
-  const report = document.createElement("textarea");
-  report.readOnly = true;
-  report.rows = 7;
-  report.setAttribute("aria-label", "Last performance report");
-  report.style.cssText = "width:100%;box-sizing:border-box;font:12px monospace;";
-  function restore() {
-    try { report.value = sessionStorage.getItem("cake-performance-report:v1") ?? ""; } catch { /* Optional local report. */ }
-    report.hidden = report.value === "";
-  }
-  root.append(report);
-  restore();
-  window.addEventListener("pageshow", restore);
 }

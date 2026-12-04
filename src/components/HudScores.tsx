@@ -1,3 +1,4 @@
+import { useCommitCount } from "./use-commit-count";
 import type { CSSProperties } from "react";
 
 export function HudScores({ score, highScore, newRecord }: {
@@ -5,6 +6,7 @@ export function HudScores({ score, highScore, newRecord }: {
   highScore: number;
   newRecord: boolean;
 }) {
+  useCommitCount("HudScores");
   const scoreText = score.toLocaleString();
   const bestText = highScore.toLocaleString();
 

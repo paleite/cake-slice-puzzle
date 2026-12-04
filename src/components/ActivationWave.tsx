@@ -1,3 +1,4 @@
+import { useCommitCount } from "./use-commit-count";
 import type { CSSProperties } from "react";
 import { buildActivationWave, buildPotentialActivationWave } from "../presentation/activation-wave";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
@@ -6,6 +7,7 @@ import type { ResolutionRequest } from "../game/resolution-request";
 import type { Presentation } from "../presentation/model";
 
 export function ActivationWave({ presentation, pending }: { presentation: Presentation | null; pending?: ResolutionRequest }) {
+  useCommitCount("ActivationWave");
   const marks = pending === undefined ? buildActivationWave(presentation) : buildPotentialActivationWave(pending);
   if (marks.length === 0) return null;
   return (

@@ -1,3 +1,4 @@
+import { useCommitCount } from "./use-commit-count";
 import { lazy, memo, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { buildBoardView } from "../presentation/board-view";
@@ -27,6 +28,7 @@ const staticSlots = new Map(SLOT_LAYOUT.map(slot => {
 }));
 
 export const GameBoard = memo(function GameBoard() {
+  useCommitCount("GameBoard");
   const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
   const pendingPlacement = useGameStore((state) => state.pendingPlacement);
   const pendingActivation = useGameStore((state) => state.pendingActivationStartedAt !== null);
