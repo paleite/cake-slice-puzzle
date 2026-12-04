@@ -22,6 +22,7 @@ export type Diagnostics = Readonly<{
   noServiceWorker: boolean;
   minimal: boolean;
   pixelRatio: 1 | null;
+  flightSprites: boolean;
 }>;
 
 /** URL overrides are per page load, never written to the saved game or storage. */
@@ -54,6 +55,7 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
     noServiceWorker: parameters.get("noServiceWorker") === "1",
     minimal: parameters.get("minimal") === "1",
     pixelRatio: parameters.get("pixelRatio") === "1" ? 1 : null,
+    flightSprites: parameters.get("flightSprites") === "1",
   };
 }
 

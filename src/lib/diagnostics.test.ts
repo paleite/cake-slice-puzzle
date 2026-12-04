@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDiagnostics } from "./diagnostics";
 
-const defaults = { profile: "legacy", graphics: "enhanced", noMotion: false, debug: false, speculationEnabled: false, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null };
+const defaults = { profile: "legacy", graphics: "enhanced", noMotion: false, debug: false, speculationEnabled: false, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null, flightSprites: false };
 
 function readLegacy(search: string, supportsFilters: boolean) {
   const parameters = new URLSearchParams(search);
@@ -73,4 +73,11 @@ it("defaults to the fixed CSS shell and single Pixi board", () => {
   expect(readDiagnostics("?profile=legacy", true)).toEqual(defaults);
   expect(readDiagnostics("?renderer=svg", true)).toEqual({ ...defaults, profile: "stable", noViewportSync: true });
   expect(readDiagnostics("?diagnostic=1", true)).toEqual(defaults);
+});
+
+it("requires explicit opt-in for concept flight sprites", () => {
+  expect(readDiagnostics("", true).flightSprites).toBe(false);
+  expect(readDiagnostics("?flightSprites=1", true).flightSprites).toBe(true);
+  expect(readDiagnostics("?flightSprites=0", true).flightSprites).toBe(false);
+  expect(readDiagnostics("?flightSprites=true", true).flightSprites).toBe(false);
 });

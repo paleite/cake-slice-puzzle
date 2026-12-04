@@ -105,3 +105,7 @@ Rebuilt the [responsive layout](responsive-layout.md) on the current fixed-viewp
 ### Performance recording and source audit
 
 See [session recording and audit](performance/session-recording.md). PERF-01–06 implement the in-memory switch/clipboard recorder and bounded speculation completion markers. Supersedes the prior live debug panel and sessionStorage report portions of OBS-02/03/04; historical evidence remains. PERF-07 requires actual desktop/phone data and paired battery observations. No measured bottleneck ranking or energy reduction claimed.
+
+### Illustrated flight sprite experiment
+
+PIX-07 experimental opt-in `?flightSprites=1`: [plan and extracted atlas](performance/flight-sprite-experiment.md). Two illustrated flavors only, procedural reference retained. The iPhone session identifies flight geometry as a measured but limited portion of frame preparation. No measured A/B result yet. Default rendering unchanged.

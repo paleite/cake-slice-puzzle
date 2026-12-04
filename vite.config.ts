@@ -34,7 +34,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,woff2,png}"],
         // Existing clients keep the old worker until the browser releases it.
         clientsClaim: false,
         skipWaiting: false,

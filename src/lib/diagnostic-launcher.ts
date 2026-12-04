@@ -13,6 +13,7 @@ export function mountDiagnosticLauncher(): void {
   for (const [label, search] of [
     ["Play — new rendering", ""],
     ["Play — previous rendering", "?profile=legacy"],
+    ["Experiment — illustrated flight sprites", "?flightSprites=1"],
     ["Console diagnostics (optional)", "?debug=1"],
   ] as const) {
     const link = document.createElement("a");

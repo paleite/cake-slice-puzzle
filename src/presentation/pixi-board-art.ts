@@ -21,6 +21,7 @@ import { interpolateSectorOffsets } from "../presentation/sector-motion";
 import type { Presentation } from "../presentation/model";
 import type { SlotId } from "../game/types";
 import { STEP_TIMING } from "../presentation/timing";
+import type { FlightSpriteArt } from "./pixi-flight-sprites";
 
 type Paint = Readonly<{ color: string; alpha?: number }>;
 
@@ -102,7 +103,7 @@ function boardProjection(projection: ObjectProjection): ObjectProjection {
 
 const ease = (progress: number) => progress * progress * (3 - 2 * progress);
 
-export function createPixiBoardArt() {
+export function createPixiBoardArt(flightSprites?: FlightSpriteArt) {
   const root = new Container();
   const tabletop = new Graphics();
   const slots = Array.from({ length: SLOT_LAYOUT.length }, () => new Graphics());
@@ -111,11 +112,12 @@ export function createPixiBoardArt() {
   path(tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
   debugCount("pixi.tabletopBuilds");
   root.addChild(tabletop, ...slots, flights);
+  if (flightSprites !== undefined) root.addChild(flightSprites.root);
   const ordered = SLOT_LAYOUT.map(slot => ({
     id: slot.id,
     projection: boardProjection(createObjectProjection(getBoardPosition(slot.row, slot.column))),
   })).sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth);
-  return { root, tabletop, slots, flights, ordered,
+  return { root, tabletop, slots, flights, ordered, flightSprites,
     geometryKeys: new Map<SlotId, string>(),
     poseKeys: new Map<SlotId, string>(),
     flightKey: "",
@@ -197,14 +199,26 @@ export function drawPixiBoard(
     const span = beginMeasure();
     art.flightKey = flightKey;
     art.flights.clear();
+    art.flightSprites?.reset();
+    let proceduralFlights = 0;
     for (const flight of view.flights) {
       const flightEase = ease(flightProgress);
       const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
-      cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]),
-        flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase, undefined, 12 * Math.sin(flightProgress * Math.PI));
+      const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase;
+      const lift = 12 * Math.sin(flightProgress * Math.PI);
+      if (art.flightSprites !== undefined) {
+        const spriteSpan = beginMeasure();
+        const rendered = art.flightSprites.draw(flight.event.cakeTypeId, rotation, projection, lift);
+        endMeasure("pixi.flightSprite", spriteSpan);
+        if (rendered) continue;
+      }
+      proceduralFlights++;
+      cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]), rotation, undefined, lift);
     }
-    endMeasure("pixi.flightGeometry", span);
-    debugCount("pixi.flightGeometryBuilds");
+    art.flightSprites?.finish();
+    endMeasure(art.flightSprites === undefined ? "pixi.flightGeometry" : "pixi.flightHybridPreparation", span);
+    if (art.flightSprites === undefined || proceduralFlights > 0) debugCount("pixi.flightGeometryBuilds");
+    if (art.flightSprites !== undefined) debugCount("pixi.flightProceduralSamples", proceduralFlights);
     dirty = true;
   }
   return dirty;

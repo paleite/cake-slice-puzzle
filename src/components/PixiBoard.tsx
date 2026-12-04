@@ -14,6 +14,7 @@ import { prefersReducedMotion } from "../presentation/motion";
 import { getBeatDurationMs } from "../presentation/timing";
 import { createPixiBoardArt, drawPixiBoard } from "../presentation/pixi-board-art";
 import type { SlotId } from "../game/types";
+import type { FlightSpriteArt } from "../presentation/pixi-flight-sprites";
 
 type Renderer = Readonly<{ application: Application; art: ReturnType<typeof createPixiBoardArt>; usable: () => boolean }>;
 
@@ -38,6 +39,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     let resumeResize: (() => void) | undefined;
     let observer: ResizeObserver | undefined;
     let contextLost: ((event: Event) => void) | undefined;
+    let flightSprites: FlightSpriteArt | undefined;
 
     const destroy = () => {
       if (!initialized) return;
@@ -45,6 +47,11 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       observer?.disconnect();
       resumeResize = undefined;
       if (contextLost !== undefined) application.canvas.removeEventListener("webglcontextlost", contextLost);
+      if (flightSprites !== undefined) {
+        flightSprites.root.removeFromParent();
+        flightSprites.destroy();
+        flightSprites = undefined;
+      }
       application.destroy({ removeView: true }, { children: true });
       debugCount("pixi.destroyed");
     };
@@ -66,7 +73,19 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         debugCount("pixi.initialized");
         if (disposed) { destroy(); return; }
 
-        const art = createPixiBoardArt();
+        if (diagnostics.flightSprites) {
+          try {
+            const { loadFlightSpriteArt } = await import("../presentation/pixi-flight-sprites");
+            const loaded = await loadFlightSpriteArt();
+            if (disposed) { loaded.destroy(); return; }
+            flightSprites = loaded;
+            debugCount("pixi.flightAtlasLoaded");
+          } catch (reason) {
+            debugIssue("FLIGHT_ATLAS_FAILED", String(reason));
+          }
+        }
+        if (disposed) { destroy(); return; }
+        const art = createPixiBoardArt(flightSprites);
         application.stage.addChild(art.root);
         // Publish exactly one canvas, after the application and retained art exist.
         host.replaceChildren(application.canvas);
