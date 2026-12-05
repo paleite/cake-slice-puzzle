@@ -1,8 +1,9 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HudScores } from "./HudScores";
+
 import { buildHudScoresMarkup } from "./hud-scores-markup";
+import { HudScores } from "./HudScores";
 
 type ElementProps = { children?: ReactNode; className?: string };
 

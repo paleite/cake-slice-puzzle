@@ -27,7 +27,7 @@ function boundedFields(fields: Fields): Fields {
 export function recordingId(): number | null { return session?.id ?? null; }
 
 export function startRecording(context: Fields, phase: WorkPhase): number {
-  if (session !== null) return session.id;
+  if (session !== null) { return session.id; }
   const started = now();
   session = {
     id: ++nextId, started, phaseStarted: started, phase, context: boundedFields(context),
@@ -38,7 +38,7 @@ export function startRecording(context: Fields, phase: WorkPhase): number {
 }
 
 export function recordPhase(phase: WorkPhase): void {
-  if (session === null || session.phase === phase) return;
+  if (session === null || session.phase === phase) { return; }
   const at = now();
   session.phaseMs[session.phase] += at - session.phaseStarted;
   session.phase = phase;
@@ -55,23 +55,23 @@ function bucket(owner: Session, phase: MetricPhase): Bucket {
   return value;
 }
 function canAdd<T>(owner: Session, map: Map<string, T>, name: string): boolean {
-  if (map.has(name) || map.size < RECORDING_LIMITS.metricNamesPerKindPerPhase) return true;
+  if (map.has(name) || map.size < RECORDING_LIMITS.metricNamesPerKindPerPhase) { return true; }
   owner.droppedMetrics++;
   return false;
 }
 export function recordCount(name: string, amount = 1, id = recordingId(), phase?: MetricPhase): void {
   const owner = session;
-  if (owner === null || owner.id !== id || !Number.isFinite(amount)) return;
+  if (owner === null || owner.id !== id || !Number.isFinite(amount)) { return; }
   const map = bucket(owner, phase ?? owner.phase).counts;
-  if (canAdd(owner, map, name)) map.set(name, (map.get(name) ?? 0) + amount);
+  if (canAdd(owner, map, name)) { map.set(name, (map.get(name) ?? 0) + amount); }
 }
 export function recordDuration(name: string, elapsedMs: number, id = recordingId(), phase?: MetricPhase): void {
   const owner = session;
-  if (owner === null || owner.id !== id || !Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+  if (owner === null || owner.id !== id || !Number.isFinite(elapsedMs) || elapsedMs < 0) { return; }
   const map = bucket(owner, phase ?? owner.phase).durations;
   let metric = map.get(name);
   if (metric === undefined) {
-    if (!canAdd(owner, map, name)) return;
+    if (!canAdd(owner, map, name)) { return; }
     metric = { count: 0, totalMs: 0, maxMs: 0, over16Ms: 0, over50Ms: 0 };
     map.set(name, metric);
   }
@@ -83,20 +83,20 @@ export function recordDuration(name: string, elapsedMs: number, id = recordingId
 }
 export function recordGauge(name: string, value: number, id = recordingId(), phase?: MetricPhase): void {
   const owner = session;
-  if (owner === null || owner.id !== id || !Number.isFinite(value)) return;
+  if (owner === null || owner.id !== id || !Number.isFinite(value)) { return; }
   const map = bucket(owner, phase ?? owner.phase).gauges;
   const previous = map.get(name);
   if (previous !== undefined) {
     previous.samples++;
     previous.last = value;
     previous.max = Math.max(previous.max, value);
-  } else if (canAdd(owner, map, name)) map.set(name, { samples: 1, last: value, max: value });
+  } else if (canAdd(owner, map, name)) { map.set(name, { samples: 1, last: value, max: value }); }
 }
 export function recordBreadcrumb(event: string, detail: Fields = {}): void {
   const owner = session;
-  if (owner === null) return;
+  if (owner === null) { return; }
   const item = { ms: round(now() - owner.started), phase: owner.phase, event: event.slice(0, 64), detail: boundedFields(detail) };
-  if (owner.breadcrumbs.length < RECORDING_LIMITS.breadcrumbs) owner.breadcrumbs.push(item);
+  if (owner.breadcrumbs.length < RECORDING_LIMITS.breadcrumbs) { owner.breadcrumbs.push(item); }
   else {
     owner.breadcrumbs[owner.breadcrumbCursor] = item;
     owner.breadcrumbCursor = (owner.breadcrumbCursor + 1) % RECORDING_LIMITS.breadcrumbs;
@@ -109,10 +109,10 @@ export function beginMeasure(): Span | null {
   return session === null ? null : { id: session.id, phase: session.phase, started: now() };
 }
 export function endMeasure(name: string, span: Span | null): void {
-  if (span === null || session?.id !== span.id) return;
+  if (span === null || session?.id !== span.id) { return; }
   const elapsed = now() - span.started;
   recordDuration(name, elapsed, span.id, span.phase);
-  if (elapsed >= 50) recordBreadcrumb("slow", { name, elapsedMs: round(elapsed), startedPhase: span.phase });
+  if (elapsed >= 50) { recordBreadcrumb("slow", { name, elapsedMs: round(elapsed), startedPhase: span.phase }); }
 }
 export function measure<T>(name: string, operation: () => T): T {
   const span = beginMeasure();
@@ -123,7 +123,7 @@ export function measure<T>(name: string, operation: () => T): T {
 /** Times are inclusive wall-clock observations, not additive CPU totals. */
 export function stopRecording(): string | null {
   const owner = session;
-  if (owner === null) return null;
+  if (owner === null) { return null; }
   const ended = now();
   owner.phaseMs[owner.phase] += ended - owner.phaseStarted;
   session = null; // Stop before export so serialization/clipboard are excluded.

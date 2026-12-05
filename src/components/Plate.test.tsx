@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+
 import type { CakeTypeId, Plate } from "../game/types";
 import { CENTER_WORLD_POSITION, createObjectProjection } from "../presentation/camera";
-import { PlateScene } from "./PlateScene";
 import { platePreviewSource } from "./plate-preview-source";
+import { PlateScene } from "./PlateScene";
 
 const projection = createObjectProjection(CENTER_WORLD_POSITION);
 

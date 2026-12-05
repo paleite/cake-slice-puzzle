@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { beginMeasure, endMeasure, measure, recordBreadcrumb, recordCount, recordDuration, recordGauge, recordPhase, recordingId, RECORDING_LIMITS, startRecording, stopRecording } from "./performance-recorder";
+
+import { beginMeasure, endMeasure, measure, recordBreadcrumb, recordCount, recordDuration, recordGauge, RECORDING_LIMITS, recordingId, recordPhase, startRecording, stopRecording } from "./performance-recorder";
 
 type Report = {
   elapsedMs: number;
@@ -11,7 +12,7 @@ type Report = {
 };
 function report(): Report {
   const serialized = stopRecording();
-  if (serialized === null) throw new Error("Missing recording");
+  if (serialized === null) { throw new Error("Missing recording"); }
   return JSON.parse(serialized) as Report;
 }
 afterEach(() => { stopRecording(); vi.restoreAllMocks(); });
@@ -57,8 +58,8 @@ describe("bounded performance session", () => {
   });
   it("caps cardinality and keeps the most recent breadcrumbs in order", () => {
     startRecording({}, "idle");
-    for (let index = 0; index < RECORDING_LIMITS.breadcrumbs + 5; index++) recordBreadcrumb("action", { index, text: "x".repeat(1000) });
-    for (let index = 0; index < RECORDING_LIMITS.metricNamesPerKindPerPhase + 3; index++) recordCount("metric." + index);
+    for (let index = 0; index < RECORDING_LIMITS.breadcrumbs + 5; index++) { recordBreadcrumb("action", { index, text: "x".repeat(1000) }); }
+    for (let index = 0; index < RECORDING_LIMITS.metricNamesPerKindPerPhase + 3; index++) { recordCount("metric." + index); }
     const result = report();
     expect(result.breadcrumbs).toHaveLength(RECORDING_LIMITS.breadcrumbs);
     expect(result.breadcrumbs[0].detail.index).toBe(5);

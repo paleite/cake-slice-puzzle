@@ -1,8 +1,9 @@
 import { memo } from "react";
-import { diagnostics } from "../lib/diagnostics";
+
 import type { Plate as PlateType } from "../game/types";
-import { PlateScene } from "./PlateScene";
+import { diagnostics } from "../lib/diagnostics";
 import { platePreviewSource, previewProjection } from "./plate-preview-source";
+import { PlateScene } from "./PlateScene";
 import { useCommitCount } from "./use-commit-count";
 
 export const Plate = memo(function PlateComponent({ plate, compact = false }: { plate: PlateType; compact?: boolean }) {

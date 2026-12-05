@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import type { CakeTypeId, Plate } from "../game/types";
 import {
   getDirectionDegrees,

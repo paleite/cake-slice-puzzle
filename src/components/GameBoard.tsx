@@ -1,21 +1,22 @@
-import { useCommitCount } from "./use-commit-count";
-import { lazy, memo, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { type CSSProperties,lazy, memo, Suspense, useMemo, useState } from "react";
+
+import { SLOT_LAYOUT } from "../game/geometry";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
+import { boardPath } from "../presentation/board-tabletop";
 import { buildBoardView } from "../presentation/board-view";
 import {
   ART_ORIGIN, BOARD_VIEWBOX, createObjectProjection,
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
-import { SLOT_LAYOUT } from "../game/geometry";
-import { boardPath } from "../presentation/board-tabletop";
 import { getPresentationStep } from "../presentation/model";
 import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
-import { PlateScene } from "./PlateScene";
+import { ActivationWave } from "./ActivationWave";
 import { PlateArt } from "./PlateArt";
+import { PlateScene } from "./PlateScene";
 import { SliceFlight } from "./SliceFlight";
 import { SplitArt } from "./SplitArt";
-import { ActivationWave } from "./ActivationWave";
+import { useCommitCount } from "./use-commit-count";
 
 const PixiBoard = lazy(() => import("./PixiBoard").catch(() => ({
   default: () => <div className="board-diagnostic-placeholder" role="alert">Could not load the renderer. <a href="?profile=legacy">Try previous rendering</a></div>,
@@ -50,9 +51,9 @@ export const GameBoard = memo(function GameBoardComponent() {
       && (pending || view.isAnimating || placementQueue.length > 0 || slot.plate === null);
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
     const classNames = ["board-scene__plate"];
-    if (view.clearingSlotIds.has(slot.id)) classNames.push("board-scene__plate--clearing");
-    else if (view.arrivedSlotIds.has(slot.id)) classNames.push("board-scene__plate--arrived");
-    else if (view.placedSlotId === slot.id) classNames.push("board-scene__plate--placed");
+    if (view.clearingSlotIds.has(slot.id)) { classNames.push("board-scene__plate--clearing"); }
+    else if (view.arrivedSlotIds.has(slot.id)) { classNames.push("board-scene__plate--arrived"); }
+    else if (view.placedSlotId === slot.id) { classNames.push("board-scene__plate--placed"); }
     return { slot, position, projection, target, hidden, available, visibleCount, className: classNames.join(" ") };
   });
 
@@ -94,12 +95,12 @@ export const GameBoard = memo(function GameBoardComponent() {
     <SliceFlight key={`flight:${presentation?.id ?? 0}:${view.stepIndex}:${flight.event.targetSlotId}:${flight.targetSectorIndex}`} flight={flight} split={split}/>
   )) : [];
   const rewards = diagnostics.noBoard ? [] : clearEvents.map((event) => {
-    if (event.type !== "clear") return null;
+    if (event.type !== "clear") { return null; }
     const sceneSlot = sceneSlots.find(({ slot }) => slot.id === event.slotId);
-    if (sceneSlot === undefined) return null;
+    if (sceneSlot === undefined) { return null; }
     const point = projectBoard({ ...sceneSlot.position, z: 25 });
     const key = `reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`;
-    if (pixi) return <span key={key} className="board-pixi-reward" aria-hidden="true" style={{ left: `${point.x / BOARD_VIEWBOX.width * 100}%`, top: `${point.y / BOARD_VIEWBOX.height * 100}%` }}><span>+{event.score}</span></span>;
+    if (pixi) { return <span key={key} className="board-pixi-reward" aria-hidden="true" style={{ left: `${point.x / BOARD_VIEWBOX.width * 100}%`, top: `${point.y / BOARD_VIEWBOX.height * 100}%` }}><span>+{event.score}</span></span>; }
     return split
       ? <SplitArt key={key} anchor={point} kind="reward"><text className="board-scene__reward" x={ART_ORIGIN.x} y={ART_ORIGIN.y} textAnchor="middle">+{event.score}</text></SplitArt>
       : <text className="board-scene__reward" key={key} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;

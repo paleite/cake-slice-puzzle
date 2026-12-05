@@ -4,8 +4,8 @@ import { createObjectProjection, interpolateWorldPosition, objectTransform } fro
 import { prefersReducedMotion } from "../presentation/motion";
 import { STEP_TIMING } from "../presentation/timing";
 import { CakeBody } from "./CakeBody";
-import { useFlightProgress } from "./use-cake-motion";
 import { SplitArt } from "./SplitArt";
+import { useFlightProgress } from "./use-cake-motion";
 
 export function SliceFlight({ flight, split = false }: { flight: SliceFlightView; split?: boolean }) {
   const { event, from, to, spinFrom, spinTo } = flight;

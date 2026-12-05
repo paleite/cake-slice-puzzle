@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+
 import { createNewGame, placePlate } from "./game";
 import { generateTray } from "./generator";
 import { preparePlacement, resolvePlacement } from "./placement";
@@ -13,7 +14,7 @@ const emptyCount = (game: GameState) => game.slots.filter((slot) => slot.plate =
 
 function resolve(game: GameState, move: Placement): GameState {
   const placed = preparePlacement(game, move.plateId, move.targetSlotId);
-  if (placed === null) throw new Error("Invalid move");
+  if (placed === null) { throw new Error("Invalid move"); }
   return resolvePlacement(placed, move.targetSlotId, planResolution(placed, move.targetSlotId).candidates).state;
 }
 
@@ -42,13 +43,13 @@ function run(seed: number, filtered: boolean, sample?: (game: GameState, move: n
     const selection = randomMove(game, selectionSeed);
     selectionSeed = selection.seed;
     const previousCleared = game.cakesCleared;
-    if (filtered) game = placePlate(game, selection.move.plateId, selection.move.targetSlotId).state;
-    else game = resolve(game, selection.move);
+    if (filtered) { game = placePlate(game, selection.move.plateId, selection.move.targetSlotId).state; }
+    else { game = resolve(game, selection.move); }
     moves++;
     const cleared = game.cakesCleared - previousCleared;
     doubles += Number(cleared === 2);
     triples += Number(cleared >= 3);
-    if (game.status !== "playing") break;
+    if (game.status !== "playing") { break; }
     if (moves % 3 === 0) {
       if (!filtered) {
         sample?.(game, moves);
@@ -58,7 +59,7 @@ function run(seed: number, filtered: boolean, sample?: (game: GameState, move: n
         lastTrayStatus = certifyTraySurvival(game).status;
         deadTrays += Number(lastTrayStatus === "unsolvable");
         unknownTrays += Number(lastTrayStatus === "budget-exhausted");
-      } else lastTrayStatus = "solvable";
+      } else { lastTrayStatus = "solvable"; }
     }
   }
   return { moves, score: game.score, doubles, triples, deadTrays, unknownTrays, unavoidableLoss: game.status === "game-over" && lastTrayStatus === "unsolvable" ? 1 : 0 };
@@ -66,9 +67,9 @@ function run(seed: number, filtered: boolean, sample?: (game: GameState, move: n
 
 function greedyMove(game: GameState, seed: number) {
   const options = game.tray.flatMap((plate) => game.slots.flatMap((slot) => {
-    if (slot.plate !== null) return [];
+    if (slot.plate !== null) { return []; }
     const startState = preparePlacement(game, plate.id, slot.id);
-    if (startState === null) throw new Error("Invalid move");
+    if (startState === null) { throw new Error("Invalid move"); }
     const counts = matchingCounts({ startState, targetSlotId: slot.id });
     return [{ move: { plateId: plate.id, targetSlotId: slot.id }, priority: counts.possibleClears * 1000 + counts.immediate * 100 + counts.matchingTypes * 15 + counts.matching }];
   })).sort((left, right) => right.priority - left.priority);
@@ -79,7 +80,7 @@ function greedyMove(game: GameState, seed: number) {
 function survives(game: GameState, strategy: "random" | "greedy" | "planning", seed: number): boolean {
   if (strategy === "planning") {
     const result = certifyTraySurvival(game);
-    if (result.status !== "solvable") return false;
+    if (result.status !== "solvable") { return false; }
     const final = result.witness.reduce(resolve, game);
     return final.status === "playing" && final.tray.length === 0;
   }
@@ -106,9 +107,9 @@ it("compares production refill against unfiltered generation on paired seeds and
   for (let seed = 101; seed <= 250; seed++) {
     run(seed, false, (game, move) => {
       const stratum = samples.get(emptyCount(game));
-      if (stratum !== undefined && stratum.length < 20) stratum.push({ game, seed: seed * 1000 + move });
+      if (stratum !== undefined && stratum.length < 20) { stratum.push({ game, seed: seed * 1000 + move }); }
     });
-    if ([...samples.values()].every((stratum) => stratum.length === 20)) break;
+    if ([...samples.values()].every((stratum) => stratum.length === 20)) { break; }
   }
   const timings: number[] = [];
   const rows = [];

@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from "./config";
-import { preparePlacement } from "./placement";
 import { getAdjacentSlotIds } from "./geometry";
+import { preparePlacement } from "./placement";
 import { CAKE_TYPES, type GameState, type SlotId } from "./types";
 
 export type ResolutionRequest = Readonly<{ startState: GameState; targetSlotId: SlotId }>;
@@ -22,27 +22,27 @@ export function matchingCounts({ startState, targetSlotId }: ResolutionRequest) 
   let matchingTypes = 0;
   for (const flavor of CAKE_TYPES) {
     const originCount = origin?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
-    if (originCount === 0) continue;
+    if (originCount === 0) { continue; }
     const visited = new Set([targetSlotId]);
     const pending = [targetSlotId];
     let total = originCount;
     for (let index = 0; index < pending.length; index++) {
       for (const neighbor of getAdjacentSlotIds(pending[index])) {
-        if (visited.has(neighbor)) continue;
+        if (visited.has(neighbor)) { continue; }
         visited.add(neighbor);
         const count = byId.get(neighbor)?.slices.filter((slice) => slice.cakeTypeId === flavor).length ?? 0;
-        if (count === 0) continue;
+        if (count === 0) { continue; }
         pending.push(neighbor);
         total += count;
       }
     }
-    if (total > originCount) matchingTypes++;
+    if (total > originCount) { matchingTypes++; }
     if (getAdjacentSlotIds(targetSlotId).some((id) => {
       const plate = byId.get(id);
       return plate !== null && plate !== undefined && plate.slices.length > 0
         && plate.slices.every((slice) => slice.cakeTypeId === flavor)
         && plate.slices.length + originCount >= GAME_CONFIG.plateCapacity;
-    })) immediate++;
+    })) {immediate++;}
     matching += total - originCount;
     possibleClears += Math.floor(total / GAME_CONFIG.plateCapacity);
   }
@@ -59,14 +59,14 @@ export function hasMatchingNeighbor(request: ResolutionRequest): boolean {
 }
 
 export function prioritizePlacements(game: GameState, selectedPlateId: string | null): ResolutionRequest[] {
-  if (game.status !== "playing") return [];
+  if (game.status !== "playing") { return []; }
   const candidates = game.tray.flatMap((plate) => game.slots.flatMap((slot) => {
-    if (slot.plate !== null) return [];
+    if (slot.plate !== null) { return []; }
     const startState = preparePlacement(game, plate.id, slot.id);
-    if (startState === null) return [];
+    if (startState === null) { return []; }
     const request: ResolutionRequest = { startState, targetSlotId: slot.id };
     // A trivial last placement can still require expensive tray validation.
-    if (!hasMatchingNeighbor(request) && (game.tray.length !== 1 || game.slots.filter((candidateSlot) => candidateSlot.plate === null).length > GAME_CONFIG.traySize + 1)) return [];
+    if (!hasMatchingNeighbor(request) && (game.tray.length !== 1 || game.slots.filter((candidateSlot) => candidateSlot.plate === null).length > GAME_CONFIG.traySize + 1)) { return []; }
     return [{ request, selected: Number(plate.id === selectedPlateId), ...matchingCounts(request) }];
   }));
   candidates.sort((left, right) => right.selected - left.selected
@@ -74,7 +74,7 @@ export function prioritizePlacements(game: GameState, selectedPlateId: string | 
   const unique = new Map<string, ResolutionRequest>();
   for (const { request } of candidates) {
     const key = resolutionKey(request);
-    if (!unique.has(key)) unique.set(key, request);
+    if (!unique.has(key)) { unique.set(key, request); }
   }
   return [...unique.values()];
 }

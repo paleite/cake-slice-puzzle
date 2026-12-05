@@ -1,16 +1,16 @@
-import { useCommitCount } from "./use-commit-count";
-import { GAME_CONFIG } from "../game/config";
 import { isCompletePlate } from "../game/completion";
+import { GAME_CONFIG } from "../game/config";
 import type { Plate as PlateType } from "../game/types";
+import { COMPLETION_FACE_SHAPES } from "../presentation/cake-details";
 import { CAKE_HEIGHT, visibleSectors } from "../presentation/cake-geometry";
 import type { ObjectProjection } from "../presentation/camera";
 import { sortSlicesByType } from "../presentation/plate-geometry";
-import { CakeBody } from "./CakeBody";
-import { COMPLETION_FACE_SHAPES } from "../presentation/cake-details";
-import { SvgArtShapes } from "./SvgArtShapes";
-import { PlateArt } from "./PlateArt";
-import { useCakeRotation, useSectorMotionProgress } from "./use-cake-motion";
 import { interpolateSectorOffsets, type SectorMotion } from "../presentation/sector-motion";
+import { CakeBody } from "./CakeBody";
+import { PlateArt } from "./PlateArt";
+import { SvgArtShapes } from "./SvgArtShapes";
+import { useCakeRotation, useSectorMotionProgress } from "./use-cake-motion";
+import { useCommitCount } from "./use-commit-count";
 
 type PlateSceneProps = Readonly<{
   plate: PlateType;

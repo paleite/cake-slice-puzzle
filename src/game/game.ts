@@ -1,11 +1,11 @@
 import { beginMeasure, endMeasure } from "../lib/performance-recorder";
-import { createEmptySlots, getAdjacentSlotIds } from "./geometry";
 import { generateTray } from "./generator";
+import { createEmptySlots, getAdjacentSlotIds } from "./geometry";
+import { type PlacementResult,preparePlacement, resolvePlacement } from "./placement";
 import { planResolution } from "./resolver";
-import { preparePlacement, resolvePlacement, type PlacementResult } from "./placement";
-import { generateSurvivableTray, type GeneratedTray } from "./survivable-generator";
-export { preparePlacement } from "./placement";
+import { type GeneratedTray,generateSurvivableTray } from "./survivable-generator";
 export type { PlacementResult } from "./placement";
+export { preparePlacement } from "./placement";
 import type { MergeCandidate } from "./transfers";
 import type { GameState, Plate, SlotId } from "./types";
 
@@ -45,15 +45,15 @@ export function finishPlacement(placedState: GameState, targetSlotId: SlotId, ca
   const result = resolvePlacement(placedState, targetSlotId, candidates);
   endMeasure("game.replayResolution", replaySpan);
   const state = result.state;
-  if (state.status !== "playing" || state.tray.length !== 0) return result;
+  if (state.status !== "playing" || state.tray.length !== 0) { return result; }
   const refillSpan = beginMeasure();
   const generated = refill ?? generateSurvivableTray(state).generated;
-  if (refill === undefined) endMeasure("game.synchronousRefill", refillSpan);
+  if (refill === undefined) { endMeasure("game.synchronousRefill", refillSpan); }
   return { ...result, state: { ...state, tray: generated.tray, randomSeed: generated.seed } };
 }
 
 export function placePlate(state: GameState, plateId: string, targetSlotId: SlotId): PlacementResult {
   const placedState = preparePlacement(state, plateId, targetSlotId);
-  if (placedState === null) return { state, events: [], steps: [], startState: state };
+  if (placedState === null) { return { state, events: [], steps: [], startState: state }; }
   return finishPlacement(placedState, targetSlotId, planResolution(placedState, targetSlotId).candidates);
 }

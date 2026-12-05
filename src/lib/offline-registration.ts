@@ -20,11 +20,11 @@ export function startOfflineRegistration(environment: OfflineEnvironment): () =>
   let started = false;
 
   function observe(event: string, detail: unknown): void {
-    if (debug) log(event, detail);
+    if (debug) { log(event, detail); }
   }
 
   function observeRegistration(registration: ServiceWorkerRegistration): void {
-    if (!debug || lifetime.signal.aborted) return;
+    if (!debug || lifetime.signal.aborted) { return; }
     const observed = new WeakSet<ServiceWorker>();
     function snapshot(event: string): void {
       observe(event, {
@@ -36,7 +36,7 @@ export function startOfflineRegistration(environment: OfflineEnvironment): () =>
       });
     }
     function watch(worker: ServiceWorker | null): void {
-      if (worker === null || observed.has(worker)) return;
+      if (worker === null || observed.has(worker)) { return; }
       observed.add(worker);
       worker.addEventListener("statechange", () => {
         snapshot("statechange");
@@ -55,13 +55,13 @@ export function startOfflineRegistration(environment: OfflineEnvironment): () =>
   }
 
   function register(): void {
-    if (started || lifetime.signal.aborted) return;
+    if (started || lifetime.signal.aborted) { return; }
     started = true;
     observe("register", { script: base + "sw.js", scope: base });
     void serviceWorker.register(base + "sw.js", { scope: base, updateViaCache: "none" })
       .then(observeRegistration)
       .catch((error: unknown) => {
-        if (!lifetime.signal.aborted) observe("registration-failed", String(error));
+        if (!lifetime.signal.aborted) { observe("registration-failed", String(error)); }
       });
   }
 
@@ -74,13 +74,13 @@ export function startOfflineRegistration(environment: OfflineEnvironment): () =>
     }, options);
     page.addEventListener("pagehide", () => observe("pagehide", null), options);
   }
-  if (isLoaded()) register();
-  else page.addEventListener("load", register, { once: true, signal: lifetime.signal });
+  if (isLoaded()) { register(); }
+  else { page.addEventListener("load", register, { once: true, signal: lifetime.signal }); }
   return () => lifetime.abort();
 }
 
 export function registerGameOffline(enabled: boolean, debug: boolean): () => void {
-  if (!enabled || !import.meta.env.PROD || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return () => {};
+  if (!enabled || !import.meta.env.PROD || typeof navigator === "undefined" || !("serviceWorker" in navigator)) { return () => {}; }
   return startOfflineRegistration({
     serviceWorker: navigator.serviceWorker,
     page: window,

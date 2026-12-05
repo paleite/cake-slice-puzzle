@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { readDiagnostics } from "./diagnostics";
 
 const defaults = { profile: "legacy", graphics: "enhanced", noMotion: false, debug: false, speculationEnabled: false, noPatterns: false, noGradients: false, renderer: "shared", noBoard: false, noBackground: false, noCountertop: false, noOverlay: false, noShadows: false, noTray: false, noHud: false, noViewportSync: false, noServiceWorker: false, minimal: false, pixelRatio: null, flightSprites: false };

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getDifficulty } from "./progression";
-import { getClearScore, getComboScore } from "./scoring";
+
+import { placePlate } from "./game";
 import { generateTray } from "./generator";
 import { createEmptySlots } from "./geometry";
-import { placePlate } from "./game";
+import { getDifficulty } from "./progression";
+import { getClearScore, getComboScore } from "./scoring";
 import { CAKE_TYPES, type GameState, type Plate } from "./types";
 
 describe("difficulty progression", () => {
@@ -21,7 +22,7 @@ describe("difficulty progression", () => {
         expect(plate.slices.length).toBeGreaterThanOrEqual(2);
         expect(plate.slices.length).toBeLessThanOrEqual(maximum);
         maximumObserved = Math.max(maximumObserved, plate.slices.length);
-        for (const slice of plate.slices) observed.add(slice.cakeTypeId);
+        for (const slice of plate.slices) { observed.add(slice.cakeTypeId); }
       }
     }
     expect([...observed].sort()).toEqual(CAKE_TYPES.slice(0, flavors).sort());

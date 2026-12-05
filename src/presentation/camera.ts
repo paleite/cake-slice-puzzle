@@ -25,7 +25,7 @@ export const ART_ORIGIN = { x: 50, y: 54 } as const;
 /** Pinhole projection. All scene vertices must be strictly in front of the camera. */
 export function projectWorld({ x, y, z }: Point3D): ProjectedPoint {
   const depth = CAMERA_DISTANCE - y * cosine - z * sine;
-  if (!Number.isFinite(depth) || depth <= 0) throw new RangeError("Point must be in front of the camera");
+  if (!Number.isFinite(depth) || depth <= 0) { throw new RangeError("Point must be in front of the camera"); }
   const scale = CAMERA_FOCAL_LENGTH / depth;
   return { x: x * scale, y: (y * sine - z * cosine) * scale, depth, scale };
 }
@@ -42,7 +42,7 @@ export function getBoardPosition(row: number, column: number): WorldPosition {
 const positions = new Map(SLOT_LAYOUT.map((slot) => [slot.id, getBoardPosition(slot.row, slot.column)]));
 export function getSlotWorldPosition(slotId: SlotId): WorldPosition {
   const position = positions.get(slotId);
-  if (position === undefined) throw new RangeError(`Unknown slot: ${slotId}`);
+  if (position === undefined) { throw new RangeError(`Unknown slot: ${slotId}`); }
   return position;
 }
 

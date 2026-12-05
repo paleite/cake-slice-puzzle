@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+
+import { placePlate } from "./game";
 import { createEmptySlots } from "./geometry";
 import { replayResolution, resolveBoard } from "./resolver";
-import { placePlate } from "./game";
 import type { CakeTypeId, GameState, Plate, SlotId } from "./types";
 
 function plate(id: string, cakeTypeIds: CakeTypeId[]): Plate {

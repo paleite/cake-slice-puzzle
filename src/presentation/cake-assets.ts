@@ -1,4 +1,3 @@
-import type { CakeTypeId } from "../game/types";
 import blueberry from "../assets/cake/blueberry.svg";
 import chocolate from "../assets/cake/chocolate.svg";
 import lemon from "../assets/cake/lemon.svg";
@@ -6,6 +5,7 @@ import mint from "../assets/cake/mint.svg";
 import orange from "../assets/cake/orange.svg";
 import plate from "../assets/cake/plate.svg";
 import strawberry from "../assets/cake/strawberry.svg";
+import type { CakeTypeId } from "../game/types";
 
 export const CAKE_SLICE_ASSETS: Record<CakeTypeId, string> = {
   strawberry,

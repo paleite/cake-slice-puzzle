@@ -1,4 +1,4 @@
-import { COLUMN_PITCH, ROW_PITCH, TABLE_HEIGHT, projectBoard } from "./camera";
+import { COLUMN_PITCH, projectBoard,ROW_PITCH, TABLE_HEIGHT } from "./camera";
 
 const boardCorners = [
   [-2 * COLUMN_PITCH - 8, -2.5 * ROW_PITCH - 8],

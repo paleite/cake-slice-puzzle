@@ -1,20 +1,21 @@
-import { beginMeasure, endMeasure, recordDuration, recordGauge, recordingId } from "../lib/performance-recorder";
-import { useCommitCount } from "./use-commit-count";
-import { useEffect, useRef, useState } from "react";
 import { Application } from "pixi.js";
-import { debugCount, debugIssue, requestOwnedFrame, cancelOwnedFrame } from "../lib/performance-debug";
-import { isPageSuspended } from "../lib/page-lifecycle";
-import { useGameStore } from "../store/game-store";
-import { getRotationDelta } from "../presentation/plate-geometry";
+import { useEffect, useRef, useState } from "react";
+
+import type { SlotId } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
-import { BOARD_VIEWBOX } from "../presentation/camera";
+import { isPageSuspended } from "../lib/page-lifecycle";
+import { cancelOwnedFrame,debugCount, debugIssue, requestOwnedFrame } from "../lib/performance-debug";
+import { beginMeasure, endMeasure, recordDuration, recordGauge, recordingId } from "../lib/performance-recorder";
 import type { BoardView } from "../presentation/board-view";
+import { BOARD_VIEWBOX } from "../presentation/camera";
 import type { Presentation } from "../presentation/model";
 import { prefersReducedMotion } from "../presentation/motion";
-import { getBeatDurationMs } from "../presentation/timing";
 import { createPixiBoardArt, drawPixiBoard } from "../presentation/pixi-board-art";
-import type { SlotId } from "../game/types";
 import type { FlightSpriteArt } from "../presentation/pixi-flight-sprites";
+import { getRotationDelta } from "../presentation/plate-geometry";
+import { getBeatDurationMs } from "../presentation/timing";
+import { useGameStore } from "../store/game-store";
+import { useCommitCount } from "./use-commit-count";
 
 type Renderer = Readonly<{ application: Application; art: ReturnType<typeof createPixiBoardArt>; usable: () => boolean }>;
 
@@ -31,7 +32,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (host === null) return;
+    if (host === null) { return; }
     const application = new Application();
     let disposed = false;
     // Disposal can occur during either await; re-read the lifecycle state at each continuation.
@@ -44,11 +45,11 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     let flightSprites: FlightSpriteArt | undefined;
 
     const destroy = () => {
-      if (!initialized) return;
+      if (!initialized) { return; }
       initialized = false;
       observer?.disconnect();
       resumeResize = undefined;
-      if (contextLost !== undefined) application.canvas.removeEventListener("webglcontextlost", contextLost);
+      if (contextLost !== undefined) { application.canvas.removeEventListener("webglcontextlost", contextLost); }
       if (flightSprites !== undefined) {
         flightSprites.root.removeFromParent();
         flightSprites.destroy();
@@ -105,11 +106,11 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         let lastHeight = application.screen.height;
         application.stage.scale.set(lastWidth / BOARD_VIEWBOX.width, lastHeight / BOARD_VIEWBOX.height);
         const resize = () => {
-          if (disposed || !initialized || !contextAvailable || isPageSuspended()) return;
+          if (disposed || !initialized || !contextAvailable || isPageSuspended()) { return; }
           debugCount("pixi.resizeEvents");
           const width = Math.max(1, host.clientWidth);
           const height = Math.max(1, host.clientHeight);
-          if (width === lastWidth && height === lastHeight) return;
+          if (width === lastWidth && height === lastHeight) { return; }
           lastWidth = width;
           lastHeight = height;
           const resizeSpan = beginMeasure();
@@ -138,7 +139,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     };
     let initializationStarted = false;
     function startIfVisible() {
-      if (disposed || initializationStarted || isPageSuspended()) return;
+      if (disposed || initializationStarted || isPageSuspended()) { return; }
       initializationStarted = true;
       void initialize();
     }
@@ -161,7 +162,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
   }, [onReadyChange]);
 
   useEffect(() => {
-    if (renderer === null) return;
+    if (renderer === null) { return; }
     const reduced = prefersReducedMotion();
     const previous = previousRotationsRef.current;
     const rotates = (presentation?.phase === "rotate" || presentation?.phase === "settle") &&
@@ -175,11 +176,11 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     let frameRecordingId: number | null = null;
 
     function render(now: number) {
-      if (cancelled || renderer === null || !renderer.usable() || isPageSuspended()) return;
+      if (cancelled || renderer === null || !renderer.usable() || isPageSuspended()) { return; }
       const elapsed = reduced ? duration : Math.min(duration, now - started);
       const id = recordingId();
       if (id !== null) {
-        if (id === frameRecordingId && lastFrame !== null && animated) recordDuration("pixi.animationFrameGap", now - lastFrame, id);
+        if (id === frameRecordingId && lastFrame !== null && animated) { recordDuration("pixi.animationFrameGap", now - lastFrame, id); }
         lastFrame = now;
         frameRecordingId = id;
       }
@@ -192,7 +193,7 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
           renderer.application.render();
           endMeasure("pixi.submitFrame", submitSpan);
           debugCount("pixi.draws");
-        } else debugCount("pixi.unchangedFrames");
+        } else { debugCount("pixi.unchangedFrames"); }
       } catch (reason) {
         debugIssue("PIXI_RENDER_FAILED", String(reason));
         setError(reason instanceof Error ? reason.message : String(reason));
@@ -200,19 +201,19 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         return;
       }
       onReadyChange(true);
-      if (elapsed < duration) frame = requestOwnedFrame(render);
-      else previousRotationsRef.current = view.plateRotations;
+      if (elapsed < duration) { frame = requestOwnedFrame(render); }
+      else { previousRotationsRef.current = view.plateRotations; }
     }
     function visibility() {
       cancelOwnedFrame(frame);
-      if (!isPageSuspended() && useGameStore.getState().presentation === presentation) frame = requestOwnedFrame(render);
+      if (!isPageSuspended() && useGameStore.getState().presentation === presentation) { frame = requestOwnedFrame(render); }
     }
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", visibility);
     window.addEventListener("pageshow", visibility);
     // Canvas draws and renderer errors occur at a frame boundary, not during
     // React's effect setup. The owner cancels even the first scheduled frame.
-    if (!isPageSuspended()) frame = requestOwnedFrame(render);
+    if (!isPageSuspended()) { frame = requestOwnedFrame(render); }
     return () => {
       cancelled = true;
       cancelOwnedFrame(frame);

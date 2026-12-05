@@ -10,15 +10,15 @@ export const STEP_TIMING = {
 } as const;
 
 export function getStepDurationMs(step: ResolveStep | undefined): number {
-  if (step === undefined) return 0;
+  if (step === undefined) { return 0; }
   return step.events.some((event) => event.type === "clear")
     ? STEP_TIMING.clearMs
     : STEP_TIMING.transferMs;
 }
 
 export function getBeatDurationMs(presentation: Presentation): number {
-  if (presentation.phase === "activate") return STEP_TIMING.activationMs;
-  if (presentation.phase === "rotate") return STEP_TIMING.rotateMs;
-  if (presentation.phase === "settle") return STEP_TIMING.settleMs;
+  if (presentation.phase === "activate") { return STEP_TIMING.activationMs; }
+  if (presentation.phase === "rotate") { return STEP_TIMING.rotateMs; }
+  if (presentation.phase === "settle") { return STEP_TIMING.settleMs; }
   return getStepDurationMs(presentation.steps[presentation.index]);
 }

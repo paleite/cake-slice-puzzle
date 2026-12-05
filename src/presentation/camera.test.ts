@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+
 import { SLOT_LAYOUT } from "../game/geometry";
+import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, visibleCutFaces,visibleOuterArcs } from "./cake-geometry";
 import {
   ART_ORIGIN, BOARD_VIEWBOX, CAMERA_DISTANCE, CAMERA_ELEVATION_DEGREES,
-  CENTER_WORLD_POSITION, COLUMN_PITCH, ROW_PITCH, TABLE_HEIGHT, createObjectProjection,
-  getBoardPosition, getCellPolygon, getCellTarget, getViewingElevation, getSlotWorldPosition,
-  interpolateWorldPosition, projectBoard, projectWorld,
-} from "./camera";
-import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, visibleOuterArcs, visibleCutFaces } from "./cake-geometry";
+  CENTER_WORLD_POSITION, COLUMN_PITCH, createObjectProjection,
+  getBoardPosition, getCellPolygon, getCellTarget, getSlotWorldPosition,
+getViewingElevation,   interpolateWorldPosition, projectBoard, projectWorld,
+ROW_PITCH, TABLE_HEIGHT, } from "./camera";
 
 describe("shared perspective camera", () => {
   it("projects the center with unit scale and rejects points behind the camera", () => {

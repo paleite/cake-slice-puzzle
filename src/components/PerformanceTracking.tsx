@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import { beginGamePerformance, copyPerformanceReport, finishGamePerformance, lastPerformanceReport, releasePerformanceReport } from "../lib/game-performance";
 import { recordingId } from "../lib/performance-recorder";
 
@@ -20,7 +21,7 @@ export function PerformanceTracking() {
     }).finally(() => setCopying(false));
   }
   function toggle(): void {
-    if (copying) return;
+    if (copying) { return; }
     if (copyFailed) {
       const report = lastPerformanceReport();
       if (report !== null) { copy(report); return; }
@@ -29,7 +30,7 @@ export function PerformanceTracking() {
     if (tracking) {
       const report = finishGamePerformance();
       setTracking(false);
-      if (report !== null) copy(report);
+      if (report !== null) { copy(report); }
     } else {
       beginGamePerformance();
       setTracking(true);

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { createNewGame, placePlate } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
-import type { GameState } from "../game/types";
-import { generateSurvivableTray } from "../game/survivable-generator";
 import { resolvePlacement } from "../game/placement";
 import { planResolution } from "../game/resolver";
+import { generateSurvivableTray } from "../game/survivable-generator";
+import type { GameState } from "../game/types";
 import type { ResolverCommand, ResolverReply } from "../worker/resolution-scheduler";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
@@ -32,7 +33,7 @@ describe("game store", () => {
     useGameStore.getState().placeSelectedPlate(emptySlot!.id);
 
     const saved: unknown = JSON.parse(stored.get(STORAGE_KEY) ?? "null");
-    if (saved === null || typeof saved !== "object") throw new Error("Expected a saved game object");
+    if (saved === null || typeof saved !== "object") { throw new Error("Expected a saved game object"); }
 
     expect(Object.keys(saved).sort()).toEqual([
       "cakesCleared",
@@ -183,7 +184,7 @@ it("previews a requested placement and commits only the owned worker reply", asy
   expect(useGameStore.getState().selectedPlateId).toBe("next");
   const first = commands.find((command) => command.type === "resolve");
   const deliver = transport.deliver;
-  if (first === undefined || deliver === undefined) throw new Error("Expected worker request");
+  if (first === undefined || deliver === undefined) { throw new Error("Expected worker request"); }
   expect(commands.filter((command) => command.type === "resolve")).toHaveLength(1);
   const candidates = planResolution(first.request.startState, first.request.targetSlotId).candidates;
   deliver({ type: "resolved", id: first.id, candidates });
@@ -195,7 +196,7 @@ it("previews a requested placement and commits only the owned worker reply", asy
   useGameStore.setState({ game, selectedPlateId: "one", presentation: null });
   useGameStore.getState().placeSelectedPlate("a1");
   const second = commands.filter((command) => command.type === "resolve").at(-1);
-  if (second === undefined) throw new Error("Expected second request");
+  if (second === undefined) { throw new Error("Expected second request"); }
   useGameStore.getState().restart();
   const restarted = useGameStore.getState().game;
   deliver({ type: "resolved", id: second.id, candidates });
@@ -230,7 +231,7 @@ it("commits a congested last-plate refill atomically and reproduces it after und
   useGameStore.setState({ game, selectedPlateId: "last" });
   expect(transport.deliver).toBeUndefined();
   function deliver(message: ResolverReply) {
-    if (transport.deliver === undefined) throw new Error("Expected worker");
+    if (transport.deliver === undefined) { throw new Error("Expected worker"); }
     transport.deliver(message);
   }
   function place() {
@@ -238,7 +239,7 @@ it("commits a congested last-plate refill atomically and reproduces it after und
     expect(useGameStore.getState().game).toBe(game);
     expect(useGameStore.getState().pendingPlacement).not.toBeNull();
     const command = commands.filter((item) => item.type === "resolve").at(-1);
-    if (command === undefined) throw new Error("Expected worker request");
+    if (command === undefined) { throw new Error("Expected worker request"); }
     const candidates = planResolution(command.request.startState, command.request.targetSlotId).candidates;
     const refill = generateSurvivableTray(resolvePlacement(command.request.startState, command.request.targetSlotId, candidates).state).generated;
     return { type: "resolved" as const, id: command.id, candidates, refill };
@@ -298,7 +299,7 @@ function controlledWorker() {
   vi.stubGlobal("Worker", FakeWorker);
   function reply() {
     const command = commands.filter(item => item.type === "resolve").at(-1);
-    if (command === undefined) throw new Error("Missing actual command");
+    if (command === undefined) { throw new Error("Missing actual command"); }
     const candidates = planResolution(command.request.startState, command.request.targetSlotId).candidates;
     workers.at(-1)?.reply({ type: "resolved", id: command.id, candidates });
   }
@@ -326,7 +327,7 @@ it("accepts an occupied future destination before exact resolution and drains in
   expect(useGameStore.getState().game.score).toBe(100);
   expect(useGameStore.getState().placementQueue).toHaveLength(2);
   expect(useGameStore.getState().history).toHaveLength(1);
-  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  while (useGameStore.getState().presentation !== null) { useGameStore.getState().finishPresentationStep(); }
   let expected = placePlate(game, "mint", "b0").state;
   expected = placePlate(expected, "lemon", "b1").state;
   expected = placePlate(expected, "red", "a3").state;
@@ -354,7 +355,7 @@ it("releases an invalid head and continues the following valid command without c
   transport.reply();
   useGameStore.getState().undo(); // While presenting/queued: ignored.
   expect(useGameStore.getState().history).toHaveLength(1);
-  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  while (useGameStore.getState().presentation !== null) { useGameStore.getState().finishPresentationStep(); }
   const expected = placePlate(placePlate(game, "mint", "b0").state, "red", "a3").state;
   expect(useGameStore.getState().game).toEqual(expected);
   expect(useGameStore.getState().placementQueue).toEqual([]);
@@ -373,7 +374,7 @@ it("allows repeated destinations in the queue, validates them independently, and
   useGameStore.getState().placeSelectedPlate("b1");
   expect(useGameStore.getState().placementQueue.map(command => command.targetSlotId)).toEqual(["b1", "b1"]);
   transport.reply();
-  while (useGameStore.getState().presentation !== null) useGameStore.getState().finishPresentationStep();
+  while (useGameStore.getState().presentation !== null) { useGameStore.getState().finishPresentationStep(); }
   expect(useGameStore.getState().game).toEqual(placePlate(placePlate(game, "mint", "b0").state, "lemon", "b1").state);
   expect(useGameStore.getState().placementRejections[0]?.command.plateId).toBe("red");
   expect(useGameStore.getState().selectedPlateId).toBe("red");

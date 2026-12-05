@@ -1,8 +1,9 @@
 import { memo, useId } from "react";
-import { debugCount } from "../lib/performance-debug";
+
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
+import { debugCount } from "../lib/performance-debug";
 import { createCakeGeometry, visibleOuterArcs } from "../presentation/cake-geometry";
-import { TABLE_HEIGHT, type ObjectProjection } from "../presentation/camera";
+import { type ObjectProjection,TABLE_HEIGHT } from "../presentation/camera";
 
 const PLATE_RADIUS = 46;
 const FULL_CIRCLE = { start: 0, end: 360 } as const;

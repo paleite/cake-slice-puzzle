@@ -1,6 +1,6 @@
 import type { CakeTypeId, Slice } from "../game/types";
-import { normalizeAngle } from "./plate-geometry";
 import type { ObjectProjection, WorldPosition } from "./camera";
+import { normalizeAngle } from "./plate-geometry";
 
 export const SECTOR_COUNT = 6;
 export const SECTOR_DEGREES = 60;
@@ -23,7 +23,7 @@ export type PositionedSector = Readonly<{ index: number; flavor: CakeTypeId; sta
 
 export function positionedSectors(sectors: readonly CakeSector[], rotation: number, offsets?: readonly number[]): PositionedSector[] {
   return sectors.flatMap((flavor, index) => {
-    if (flavor == null) return [];
+    if (flavor == null) { return []; }
     const start = sectorBoundary(index, rotation) + (offsets?.[index] ?? 0);
     return [{ index, flavor, start, end: start + SECTOR_DEGREES }];
   });
@@ -36,7 +36,7 @@ export function sectorsTouch(left: PositionedSector, right: PositionedSector): b
 
 /** Group physically adjacent wedges, including those which close a gap during reflow. */
 export function positionedSegments(wedges: readonly PositionedSector[]): (CakeSegment & AngularInterval)[] {
-  if (wedges.length === 0) return [];
+  if (wedges.length === 0) { return []; }
   const joinsPrevious = (index: number) => {
     const current = wedges[index];
     const previous = wedges[(index + wedges.length - 1) % wedges.length];
@@ -47,9 +47,9 @@ export function positionedSegments(wedges: readonly PositionedSector[]): (CakeSe
     return [{ flavor: first.flavor, startIndex: first.index, count: wedges.length, start: first.start, end: first.start + wedges.length * SECTOR_DEGREES }];
   }
   return wedges.flatMap((wedge, index) => {
-    if (joinsPrevious(index)) return [];
+    if (joinsPrevious(index)) { return []; }
     let count = 1;
-    while (count < wedges.length && joinsPrevious((index + count) % wedges.length)) count++;
+    while (count < wedges.length && joinsPrevious((index + count) % wedges.length)) { count++; }
     return [{ flavor: wedge.flavor, startIndex: wedge.index, count, start: wedge.start, end: wedge.start + count * SECTOR_DEGREES }];
   });
 }
@@ -77,14 +77,14 @@ export function segmentInterval(segment: CakeSegment, rotation: number): Angular
 /** A cylinder's visible arc ends at the two tangent rays from the camera. */
 export function visibleOuterArcs({ start, end }: AngularInterval, cameraDirection: WorldPosition, radius = CAKE_RADIUS): AngularInterval[] {
   const distance = Math.hypot(cameraDirection.x, cameraDirection.y);
-  if (distance <= radius) throw new RangeError("Camera must be outside the cake cylinder");
+  if (distance <= radius) { throw new RangeError("Camera must be outside the cake cylinder"); }
   const facing = Math.atan2(cameraDirection.y, cameraDirection.x) * 180 / Math.PI;
   const half = Math.acos(radius / distance) * 180 / Math.PI;
   const result: AngularInterval[] = [];
   for (let turn = Math.floor((start - facing - half) / 360); turn <= Math.ceil((end - facing + half) / 360); turn += 1) {
     const arcStart = Math.max(start, facing - half + turn * 360);
     const arcEnd = Math.min(end, facing + half + turn * 360);
-    if (arcEnd - arcStart > 1e-7) result.push({ start: arcStart, end: arcEnd });
+    if (arcEnd - arcStart > 1e-7) { result.push({ start: arcStart, end: arcEnd }); }
   }
   return result;
 }
@@ -100,8 +100,8 @@ export function visibleCutFaces(sectors: readonly CakeSector[], rotation: number
   for (const [index, wedge] of wedges.entries()) {
     const previous = wedges[(index + wedges.length - 1) % wedges.length];
     const next = wedges[(index + 1) % wedges.length];
-    if (!sectorsTouch(previous, wedge) && outward(wedge.start) > 1e-7) faces.push({ angle: wedge.start, flavor: wedge.flavor });
-    if (!sectorsTouch(wedge, next) && outward(wedge.end) < -1e-7) faces.push({ angle: wedge.end, flavor: wedge.flavor });
+    if (!sectorsTouch(previous, wedge) && outward(wedge.start) > 1e-7) { faces.push({ angle: wedge.start, flavor: wedge.flavor }); }
+    if (!sectorsTouch(wedge, next) && outward(wedge.end) < -1e-7) { faces.push({ angle: wedge.end, flavor: wedge.flavor }); }
   }
   const towardsCamera = (angle: number) => Math.cos(angle * Math.PI / 180) * cameraDirection.x + Math.sin(angle * Math.PI / 180) * cameraDirection.y;
   return faces.sort((left, right) => towardsCamera(left.angle) - towardsCamera(right.angle));
@@ -143,7 +143,7 @@ export function createCakeGeometry(projection: ObjectProjection, lift = 0) {
   }
 
   function sectorPath({ start, end }: AngularInterval, height = CAKE_HEIGHT, radius = CAKE_RADIUS): string {
-    if (end - start >= 360 - 1e-7) return `${arcPath(0, 360, radius, height)} Z`;
+    if (end - start >= 360 - 1e-7) { return `${arcPath(0, 360, radius, height)} Z`; }
     return `M${coordinates(projectCakePoint(start, 0, height))} L${arcPoints(start, end, radius, height).join(" L")} Z`;
   }
 

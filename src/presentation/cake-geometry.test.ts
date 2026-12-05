@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+
 import {
-  CAKE_HEIGHT, CAKE_RADIUS, SECTOR_COUNT, createCakeGeometry,
-  groupCakeSegments, visibleSectors, segmentInterval, visibleOuterArcs,
-  visibleCutFaces, materialHeight, type CakeSector,
-} from "./cake-geometry";
+  CAKE_HEIGHT, CAKE_RADIUS, type CakeSector,
+createCakeGeometry,
+  groupCakeSegments, materialHeight, SECTOR_COUNT, segmentInterval,   visibleCutFaces, visibleOuterArcs,
+visibleSectors, } from "./cake-geometry";
 import { ART_ORIGIN, CENTER_WORLD_POSITION, createObjectProjection } from "./camera";
 
 const projection = createObjectProjection(CENTER_WORLD_POSITION);

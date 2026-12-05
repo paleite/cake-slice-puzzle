@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { createNewGame } from "../game/game";
 import { loadGame, loadHighScore, recordHighScore, saveGame } from "./persistence";
 
