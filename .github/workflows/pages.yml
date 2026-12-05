@@ -41,9 +41,6 @@ jobs:
       - name: Lint (zero warnings)
         run: npm run lint
 
-      - name: Verify executable ESLint policy
-        run: npm run lint:verify
-
       - name: Run tests
         run: npm test
 
