@@ -21,22 +21,52 @@ jobs:
           node-version: '24'
       - name: Resolve lockfile without peer overrides
         run: npm install --package-lock-only --strict-peer-deps --ignore-scripts
-      - name: Export generated lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: eslint-migration-lockfile
-          path: package-lock.json
+      - name: Export generated lockfile delta
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { execFileSync } from "node:child_process";
+          const before = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
+          const after = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const { packages, ...metadata } = after;
+          console.log("LOCK_META " + JSON.stringify(metadata));
+          for (const [path, entry] of Object.entries(packages)) {
+            if (JSON.stringify(before.packages[path]) !== JSON.stringify(entry)) console.log("LOCK_ENTRY " + JSON.stringify([path, entry]));
+          }
+          for (const path of Object.keys(before.packages)) {
+            if (!(path in packages)) console.log("LOCK_DELETE " + JSON.stringify(path));
+          }
+          console.log("LOCK_ORDER " + JSON.stringify(Object.keys(packages)));
+          console.log("LOCK_SHA " + execFileSync("git", ["hash-object", "package-lock.json"], { encoding: "utf8" }).trim());
+          NODE
       - name: Install locked dependencies
         run: npm ci
-      - name: Record effective policy and lint diagnostics
+      - name: Record effective policy and reviewable fix candidates
         run: |
           mkdir -p /tmp/eslint-migration
           for file in src/game/game.ts src/worker/resolution.worker.ts src/components/GameBoard.tsx src/game/game.test.ts vite.config.ts eslint.config.mjs scripts/verify-service-worker.mjs; do
             npx --no-install eslint --print-config "$file" > "/tmp/eslint-migration/$(basename "$file").json"
           done
-          npm run lint
-      - name: Test and build
+          node --input-type=module <<'NODE'
+          import { ESLint } from "eslint";
+          const files = ["src/**/*.{ts,tsx}", "vite.config.ts", "eslint.config.mjs", "scripts/**/*.mjs"];
+          const safeCandidates = new Set(["simple-import-sort/imports", "simple-import-sort/exports", "curly", "object-shorthand", "@typescript-eslint/consistent-type-imports", "@typescript-eslint/consistent-type-definitions"]);
+          const engine = new ESLint({ fix: message => safeCandidates.has(message.ruleId) });
+          const results = await engine.lintFiles(files);
+          for (const result of results) {
+            if (result.output !== undefined) console.log("FIX_FILE " + JSON.stringify(result.filePath.replace(process.cwd() + "/", "")));
+            for (const message of result.messages) console.log("LINT_DIAG " + JSON.stringify({ file: result.filePath.replace(process.cwd() + "/", ""), line: message.line, column: message.column, rule: message.ruleId, message: message.message, severity: message.severity }));
+          }
+          await ESLint.outputFixes(results);
+          NODE
+          git diff --stat -- src vite.config.ts eslint.config.mjs scripts
+          git diff -- src vite.config.ts eslint.config.mjs scripts
+      - name: Test and build candidate
+        if: always()
         run: |
           npm test
           npm run build
           node scripts/verify-service-worker.mjs
+      - name: Lint remaining diagnostics
+        if: always()
+        run: npm run lint
