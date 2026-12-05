@@ -13,13 +13,13 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
+    "pixi.js": "8.20.1",
     "react": "latest",
     "react-dom": "latest",
-    "zustand": "latest",
-    "zod": "latest",
+    "vite": "8.4.1",
     "vite-plugin-pwa": "latest",
-    "pixi.js": "8.20.1"
+    "zod": "latest",
+    "zustand": "latest"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "5.30.8",
@@ -40,6 +40,6 @@
     "globals": "17.15.0",
     "typescript": "~6.0.0",
     "typescript-eslint": "8.74.0",
-    "vitest": "latest"
+    "vitest": "4.1.12"
   }
 }
