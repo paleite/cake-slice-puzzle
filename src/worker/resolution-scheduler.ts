@@ -237,9 +237,7 @@ export class ResolutionScheduler {
           continue;
         }
         let checkpoint = this.checkpoints.get(key);
-        if (checkpoint === undefined) {
-          checkpoint = { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
-        }
+        checkpoint ??= { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
         // Map insertion order is the LRU order for suspended searches.
         this.checkpoints.delete(key);
         this.checkpoints.set(key, checkpoint);

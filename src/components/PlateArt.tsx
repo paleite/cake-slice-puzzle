@@ -8,7 +8,7 @@ const PLATE_RADIUS = 46;
 const FULL_CIRCLE = { start: 0, end: 360 } as const;
 
 /** Ceramic geometry shares the camera and support plane with the cake. */
-export const PlateArt = memo(function PlateArt({ projection, empty = false }: {
+export const PlateArt = memo(function PlateArtComponent({ projection, empty = false }: {
   projection: ObjectProjection;
   empty?: boolean;
 }) {

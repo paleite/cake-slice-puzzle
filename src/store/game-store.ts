@@ -67,7 +67,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       while (!isPageSuspended()) {
         const current = get();
         if (current.pendingPlacement !== null || current.presentation !== null) return;
-        const [command, ...remaining] = current.placementQueue;
+        const [head, ...remaining] = current.placementQueue;
+        const command = head as (typeof current.placementQueue)[number] | undefined;
         if (command === undefined) return;
         const reason = rejectionReason(current.game, command);
         const startState = reason === null ? preparePlacement(current.game, command.plateId, command.targetSlotId) : null;

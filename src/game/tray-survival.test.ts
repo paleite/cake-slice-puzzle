@@ -120,7 +120,10 @@ describe("tray survivability", () => {
           game.slots = game.slots.map((slot) => slot.id === "a1" ? { ...slot, plate: plate("red-base", Array<CakeTypeId>(strawberryCount).fill("strawberry")) } : slot);
           const result = certifyTraySurvival(game);
           expect(result.status).toBe(referenceSurvival(game) ? "solvable" : "unsolvable");
-          if (result.status === "solvable") expect(replay(game, result.witness)).toMatchObject({ tray: [], status: "playing" });
+          if (result.status === "solvable") {
+            // eslint-disable-next-line vitest/no-conditional-expect -- The exhaustive reference assertion above also verifies unsolvable cases; only solvable results carry a witness.
+            expect(replay(game, result.witness)).toMatchObject({ tray: [], status: "playing" });
+          }
         }
       }
     }

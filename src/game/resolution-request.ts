@@ -66,7 +66,7 @@ export function prioritizePlacements(game: GameState, selectedPlateId: string | 
     if (startState === null) return [];
     const request: ResolutionRequest = { startState, targetSlotId: slot.id };
     // A trivial last placement can still require expensive tray validation.
-    if (!hasMatchingNeighbor(request) && (game.tray.length !== 1 || game.slots.filter((slot) => slot.plate === null).length > GAME_CONFIG.traySize + 1)) return [];
+    if (!hasMatchingNeighbor(request) && (game.tray.length !== 1 || game.slots.filter((candidateSlot) => candidateSlot.plate === null).length > GAME_CONFIG.traySize + 1)) return [];
     return [{ request, selected: Number(plate.id === selectedPlateId), ...matchingCounts(request) }];
   }));
   candidates.sort((left, right) => right.selected - left.selected

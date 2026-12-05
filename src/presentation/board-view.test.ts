@@ -170,7 +170,7 @@ describe("board view", () => {
     const source = view.slots.find((slot) => slot.id === "e0")?.plate;
     const remaining = next.slots.find((slot) => slot.id === "e0")?.plate;
     if (!source || !remaining) throw new Error("Expected surviving source cake");
-    const positions = (wedges: ReturnType<typeof positionedSectors>) => wedges.map(({ flavor, start }) => [flavor, normalizeAngle(start)]);
+    const positions = (wedges: ReturnType<typeof positionedSectors>) => wedges.map(({ flavor, start: startAngle }) => [flavor, normalizeAngle(startAngle)]);
     expect(positions(positionedSectors(visibleSectors(sortSlicesByType(source.slices), view.hiddenSliceIndexes.get("e0")), rotation)))
       .toEqual(positions(positionedSectors(visibleSectors(sortSlicesByType(remaining.slices)), next.plateRotations.get("e0") ?? 0)));
   });

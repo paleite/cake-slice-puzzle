@@ -12,9 +12,11 @@ export function PerformanceTracking() {
     void copyPerformanceReport(report).then(() => {
       releasePerformanceReport(report);
       setCopyFailed(false);
+      return undefined;
     }, () => {
       setCopyFailed(true);
       console.warn("[cake:performance] Clipboard denied; reopen settings and retry copying the retained report.");
+      return undefined;
     }).finally(() => setCopying(false));
   }
   function toggle(): void {

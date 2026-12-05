@@ -48,12 +48,12 @@ describe("resolveBoard matching propagation", () => {
     },
   ] satisfies { name: string; originSlotId: SlotId; plates: Partial<Record<SlotId, Plate>>; expected: Partial<Record<SlotId, CakeTypeId[]>>; expectedCakeClears: number }[])("$name", ({ originSlotId, plates, expected, expectedCakeClears }) => {
     const result = resolveBoard(state(plates), originSlotId);
+    // Check every fixture entry and require the expected slot to actually exist.
     const expectedPlates: Partial<Record<SlotId, CakeTypeId[]>> = expected;
-    for (const slot of result.state.slots) {
-      const expectedFlavors = expectedPlates[slot.id];
-      if (expectedFlavors !== undefined) {
-        expect(cakeTypesAt(result.state, slot.id).sort()).toEqual([...expectedFlavors].sort());
-      }
+    for (const [slotId, expectedFlavors] of Object.entries(expectedPlates)) {
+      if (expectedFlavors === undefined) { throw new Error("Missing expected flavors"); }
+      expect(result.state.slots.some(slot => slot.id === slotId)).toBe(true);
+      expect(cakeTypesAt(result.state, slotId as SlotId).sort()).toEqual([...expectedFlavors].sort());
     }
     expect(result.state.cakesCleared).toBe(expectedCakeClears);
     expect(result.state.status).toBe("playing");

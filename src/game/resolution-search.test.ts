@@ -325,14 +325,14 @@ describe("optimal resolution search", () => {
           for (const event of step.events) {
             if (event.type !== "transfer") continue;
             const source = before.slots.find((slot) => slot.id === event.sourceSlotId);
-            const target = before.slots.find((slot) => slot.id === event.targetSlotId);
-            if (source === undefined || target === undefined || target.plate === null) throw new Error("Missing transfer endpoint");
-            expect(adjacent(source, target)).toBe(true);
+            const transferTarget = before.slots.find((slot) => slot.id === event.targetSlotId);
+            if (source === undefined || transferTarget === undefined || transferTarget.plate === null) throw new Error("Missing transfer endpoint");
+            expect(adjacent(source, transferTarget)).toBe(true);
             expect(flavorCount(source, event.cakeTypeId)).toBeGreaterThanOrEqual(event.sliceCount);
-            expect(flavorCount(target, event.cakeTypeId)).toBeGreaterThan(0);
-            const received = (transferred.get(target.id) ?? 0) + event.sliceCount;
-            transferred.set(target.id, received);
-            expect(target.plate.slices.length + received).toBeLessThanOrEqual(6);
+            expect(flavorCount(transferTarget, event.cakeTypeId)).toBeGreaterThan(0);
+            const received = (transferred.get(transferTarget.id) ?? 0) + event.sliceCount;
+            transferred.set(transferTarget.id, received);
+            expect(transferTarget.plate.slices.length + received).toBeLessThanOrEqual(6);
           }
           for (const flavor of CAKE_TYPES) {
             const count = (value: GameState) => value.slots.reduce((total, slot) =>

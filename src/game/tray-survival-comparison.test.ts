@@ -131,7 +131,10 @@ it("compares production refill against unfiltered generation on paired seeds and
         row[strategy][1] += Number(survives(replacement, strategy, seed));
       }
       if (result.status === "certified") {
+        // Only a certified result promises a solvable certificate and witness.
+        // eslint-disable-next-line vitest/no-conditional-expect -- Exhaustive comparison also covers fallback and budget exhaustion.
         expect(result.certificate?.status).toBe("solvable");
+        // eslint-disable-next-line vitest/no-conditional-expect -- Planning success is the certified branch invariant.
         expect(survives(replacement, "planning", seed)).toBe(true);
       }
     }

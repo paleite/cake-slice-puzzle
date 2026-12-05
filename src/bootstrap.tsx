@@ -1,5 +1,5 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { registerGameOffline } from "./lib/offline-registration";
 import { debugCount } from "./lib/performance-debug";
 import { isPageSuspended } from "./lib/page-lifecycle";
@@ -49,9 +49,9 @@ if (!diagnostics.noViewportSync) {
 const disposeOfflineRegistration = registerGameOffline(!diagnostics.noServiceWorker, diagnostics.debug);
 import.meta.hot?.dispose(disposeOfflineRegistration);
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
     <App />
-  </React.StrictMode>,
+  </StrictMode>,
 );
 

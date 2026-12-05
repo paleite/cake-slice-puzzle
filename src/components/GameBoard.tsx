@@ -11,7 +11,7 @@ import { boardPath } from "../presentation/board-tabletop";
 import { getPresentationStep } from "../presentation/model";
 import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
-import { PlateScene } from "./Plate";
+import { PlateScene } from "./PlateScene";
 import { PlateArt } from "./PlateArt";
 import { SliceFlight } from "./SliceFlight";
 import { SplitArt } from "./SplitArt";
@@ -27,7 +27,7 @@ const staticSlots = new Map(SLOT_LAYOUT.map(slot => {
   return [slot.id, { position, projection: createObjectProjection(position), target: getCellTarget(position) }] as const;
 }));
 
-export const GameBoard = memo(function GameBoard() {
+export const GameBoard = memo(function GameBoardComponent() {
   useCommitCount("GameBoard");
   const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
   const pendingPlacement = useGameStore((state) => state.pendingPlacement);

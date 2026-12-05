@@ -141,7 +141,7 @@ export function* enumeratePackedCandidates(board: PackedBoard, geometry: BoardGe
         yield transfers;
         return;
       }
-      const donor = donors[index];
+      const donor = donors[index] as Donor | undefined;
       if (donor === undefined) return;
       const [source, available] = donor;
       for (let quantity = Math.min(available, remaining); quantity >= Math.max(0, remaining - suffix[index + 1]); quantity--) {

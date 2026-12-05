@@ -45,7 +45,7 @@ export const getSlotCenter = getSlotWorldPosition;
 
 function getIncomingWedges(presentation: Presentation, stepIndex: number): ReadonlyMap<SlotId, IncomingWedge> {
   const incoming = new Map<SlotId, IncomingWedge>();
-  const step = presentation.steps[stepIndex];
+  const step = presentation.steps[stepIndex] as Presentation["steps"][number] | undefined;
   if (step === undefined) return incoming;
 
   const counts = new Map<SlotId, { cakeTypeId: CakeTypeId; count: number }>();
@@ -92,7 +92,7 @@ function getArrivedSlotIds(presentation: Presentation): ReadonlySet<SlotId> {
   const arrivedSlotIds = new Set<SlotId>();
   if (presentation.index === 0) return arrivedSlotIds;
 
-  const previousStep = presentation.steps[presentation.index - 1];
+  const previousStep = presentation.steps[presentation.index - 1] as Presentation["steps"][number] | undefined;
   for (const event of previousStep?.events ?? []) {
     if (event.type === "transfer") arrivedSlotIds.add(event.targetSlotId);
   }
@@ -101,7 +101,7 @@ function getArrivedSlotIds(presentation: Presentation): ReadonlySet<SlotId> {
 
 function getStepRotations(presentation: Presentation, stepIndex: number): ReadonlyMap<SlotId, number> {
   const rotations = new Map<SlotId, number>();
-  const step = presentation.steps[stepIndex];
+  const step = presentation.steps[stepIndex] as Presentation["steps"][number] | undefined;
   if (step === undefined) return rotations;
 
   const frame = stepIndex === 0 ? presentation.startState : presentation.steps[stepIndex - 1].state;
@@ -163,7 +163,7 @@ function getFlights(
 
     for (const outgoingIndex of outgoingIndexes) {
       const consumedCount = consumed.get(event.targetSlotId) ?? 0;
-      const incomingIndex = incomingIndexes[consumedCount];
+      const incomingIndex = incomingIndexes[consumedCount] as number | undefined;
       consumed.set(event.targetSlotId, consumedCount + 1);
       if (incomingIndex === undefined) continue;
 

@@ -25,30 +25,56 @@ jobs:
           node-version: '24'
       - name: Install locked dependencies
         run: npm ci
-      - name: Apply exact reviewed source migrations
-        run: node .github/eslint-migration-temporary.mjs
-      - name: Autofix only selected rules by zone
+      - name: Mechanical autofix without TypeScript program analysis
         run: |
           node --input-type=module <<'NODE'
+          import fs from "node:fs";
           import { ESLint } from "eslint";
-          const rules = new Set(["simple-import-sort/imports", "simple-import-sort/exports", "curly", "object-shorthand", "@typescript-eslint/consistent-type-imports", "@typescript-eslint/consistent-type-definitions"]);
-          for (const files of [["src/**/*.{ts,tsx}"], ["vite.config.ts"], ["eslint.config.mjs", "scripts/**/*.mjs"]]) {
-            try {
-              const engine = new ESLint({fix: message => rules.has(message.ruleId)});
-              const results = await engine.lintFiles(files);
-              await ESLint.outputFixes(results);
-            } catch(error) {
-              console.error("FIX_CRASH "+files.join(",")+" "+String(error));
-              process.exitCode = 1;
+          import tseslint from "typescript-eslint";
+          import sort from "eslint-plugin-simple-import-sort";
+          const files = ["src/**/*.{ts,tsx}", "vite.config.ts", "eslint.config.mjs", "scripts/**/*.mjs"];
+          const engine = new ESLint({
+            overrideConfigFile: true,
+            overrideConfig: [
+              {
+                files,
+                languageOptions: {ecmaVersion: "latest", sourceType: "module"},
+                plugins: {"simple-import-sort": sort},
+                rules: {
+                  "simple-import-sort/imports": "warn",
+                  "simple-import-sort/exports": "warn",
+                  curly: ["warn", "all"],
+                  "object-shorthand": "warn",
+                },
+                linterOptions: {reportUnusedDisableDirectives: "off", reportUnusedInlineConfigs: "off"},
+              },
+              {
+                files: ["src/**/*.{ts,tsx}", "vite.config.ts"],
+                languageOptions: {parser: tseslint.parser},
+                plugins: {"@typescript-eslint": tseslint.plugin},
+                rules: {
+                  "@typescript-eslint/consistent-type-imports": ["warn", {prefer: "type-imports", disallowTypeAnnotations: true, fixStyle: "separate-type-imports"}],
+                  "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+                },
+              },
+            ],
+            fix: message => ["simple-import-sort/imports", "simple-import-sort/exports", "curly", "object-shorthand", "@typescript-eslint/consistent-type-imports", "@typescript-eslint/consistent-type-definitions"].includes(message.ruleId),
+          });
+          const results=await engine.lintFiles(files);
+          for (const result of results) {
+            if (result.fatalErrorCount) throw Error("Mechanical parse failed in "+result.filePath);
+            const before=fs.readFileSync(result.filePath,"utf8");
+            if (result.output !== undefined) {
+              const sideEffectImports = text => [...text.matchAll(/^\s*import\s*["'][^"']+["'];?\s*$/gm)].map(match=>match[0].trim());
+              if (JSON.stringify(sideEffectImports(before)) !== JSON.stringify(sideEffectImports(result.output))) throw Error("Side-effect import sequence changed: "+result.filePath);
             }
           }
+          await ESLint.outputFixes(results);
           NODE
-      - name: Review resulting source patch
+      - name: Export reviewable source patch
         if: always()
         run: |
-          git add --intent-to-add src/components/PlateScene.tsx src/components/plate-preview-source.tsx src/components/hud-scores-markup.tsx
           git diff --stat -- src vite.config.ts eslint.config.mjs scripts
-          git diff --numstat -- src vite.config.ts eslint.config.mjs scripts
           git diff --check -- src vite.config.ts eslint.config.mjs scripts
           node --input-type=module <<'NODE'
           import fs from "node:fs";

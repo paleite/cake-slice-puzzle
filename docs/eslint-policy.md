@@ -1,6 +1,6 @@
 # ESLint policy: Cake Slice Puzzle
 
-Status: candidate adoption, not yet validated. The supplied Agent Canonical Specification is the normative policy; Master Preference Specification provides rationale. The repository already uses ESLint 10 and Vite, not Next.js. The migration must not change game semantics, render behavior, scheduler ownership or service-worker behavior.
+Status: migration candidate, awaiting final zero-warning CI. The supplied Agent Canonical Specification is the normative policy; Master Preference Specification provides rationale. The repository already uses ESLint 10 and Vite, not Next.js. The migration must not change game semantics, render behavior, scheduler ownership or service-worker behavior.
 
 ## Preset registry
 
@@ -20,13 +20,16 @@ Owner for each block: repository maintainers. Revalidation: before merging this 
 
 | Category | Target | Reason / effect | Rollback or revalidation |
 | --- | --- | --- | --- |
-| tooling + zone | src/**/*.ts, src/**/*.tsx, vite.config.ts | Explicit tsconfig.app.json and tsconfig.node.json provide typed linting; resolver-next uses the same projects | Revisit when TS project boundaries change |
+| tooling + zone | src/**/*.ts, src/**/*.tsx, vite.config.ts | Explicit, separate tsconfig.app.json and tsconfig.node.json provide typed linting; resolver-next uses their solution reference graph | Revisit when TS project boundaries change |
 | runtime + zone | src/**/*.{ts,tsx} | Browser application; existing React-X and hooks checks, hooks dependency severity stays warning | Retain hooks correctness; only escalate after maturity evidence |
 | runtime + zone | vite.config.ts, eslint.config.mjs, scripts/**/*.mjs | Node globals; JS tools deliberately receive no type-aware rules; Vite default export is host configuration | Revisit if tooling becomes part of a typed project |
 | zone | src/**/*.{test,spec}.{ts,tsx} | Vitest recommended rules, explicit any allowed to exercise foreign/invalid inputs; retain other unsafe-type checks | Remove relaxation when fixtures no longer need it; do not broaden |
 | zone | vite.config.ts | Explicit any permitted only in framework configuration; named-export preference does not apply | Revisit if host contract changes or no interop remains |
 | zone + maturity | non-test src/**/*.{ts,tsx} | Named exports, strict explicit-any and type-aware nullability/condition rules; no strict-null-check rules added to Vite tsconfig which lacks strictNullChecks | Validate real diagnostics and actual types, not only lint counts |
 | runtime | non-test src/**/*.tsx | Vite HMR boundary and constant exports | Remove if Vite React integration changes |
+| runtime + zone | src/components/PixiBoard.tsx | React.lazy consumes the existing module default | Remove exemption if lazy loading changes to an explicit named-export adapter |
+| risk | src/worker/resolution-client.ts | Keep runtime message discriminant guard; types alone cannot verify incoming worker payloads | Revalidate with a runtime protocol parser |
+| zone + risk | src/game/tray-survival{,-comparison}.test.ts | Only successful certification promises a witness; retain three line-specific conditional-assertion exceptions, not a zone-wide disable | Revalidate if generative tests are split into separately certified/uncertified fixtures |
 | tooling | all linted files | Unused-symbol compound: unused-imports owns both import cleanup and remaining unused symbols; core/TS unused-vars disabled to avoid duplication | If removing plugin, restore core/TS unused-vars in respective zones |
 | tooling | all linted files | simple-import-sort is sole ordering owner, import-x/order disabled | Restore import-x/order only if removing simple-import-sort |
 
@@ -35,14 +38,14 @@ The core no-shadow and no-return-await checks are superseded by their TypeScript
 ## Compatibility decisions
 
 - Use import-x/resolver-next with createTypeScriptImportResolver instead of the legacy string resolver. Keep explicit extensions for JSON and Vite assets, extensionless source imports.
-- Use separate type imports, type aliases, strict equality, explicit blocks, named internal exports, correct return-await handling, and import/export sorting. Do not copy deprecated padding-line-between-statements; formatting is not a correctness requirement.
+- Use separate type imports, type aliases, strict equality (intentional nullish comparisons exempted to preserve null/undefined checks), explicit blocks, named internal exports, correct return-await handling, and import/export sorting. The all-braces rule is restored after Prettier's compatibility layer so it is actually enforced. Do not copy deprecated padding-line-between-statements; formatting is not a correctness requirement.
 - Retain the current warning-as-failure gate. A warn rule still fails CI, so staged adoption requires an explicit migration decision, not a severity trick.
-- No-unnecessary-condition is particularly sensitive to optimistic indexed-access types: app tsconfig does not enable noUncheckedIndexedAccess. Never remove bounds checks, defensive external-input validation or lifecycle guards merely to satisfy the rule. Correct the type model (or use a narrowly justified exception) before changing behavior. Do not enable the strict-null-check-dependent rules in vite.config.ts.
+- No-unnecessary-condition is particularly sensitive to optimistic indexed-access types: app tsconfig does not enable noUncheckedIndexedAccess. Never remove bounds checks, defensive external-input validation or lifecycle guards merely to satisfy the rule. Correct the type model (or use a narrowly justified exception) before changing behavior. Do not enable the strict-null-check-dependent rules in vite.config.ts. Model guarded indexed reads as potentially undefined locally without changing indexing in performance-sensitive paths; model browser feature detection as optional at the capability boundary. A repository-wide noUncheckedIndexedAccess migration is a separate change.
 - Review import-sorting fixes for side-effect order, and avoid mechanically replacing logical OR with nullish coalescing where falsy values are semantically relevant.
 
 ## Verification / merge gate
 
-The dependency targets were selected from published package versions on 2026-12-05; the full resolved graph, installed preset shapes and lint diagnostics are not yet verified. The lockfile has intentionally not been fabricated or manually edited. Main remains unchanged.
+The dependency graph resolved with strict peer checks and npm ci. The committed lockfile exactly matched the npm-generated Git blob hash. The initial typed lint reported 47 errors and 71 warnings; the first reviewed source migration reduced substantive errors to four, before the final test refinements, and revealed 374 braces warnings by explicitly restoring curly. Full tests and production build passed on that candidate. Main remains unchanged.
 
 1. Regenerate package-lock.json with Node 24, npm install --package-lock-only --strict-peer-deps, and run npm ci. Reject peer overrides or force flags.
 2. Run npm run lint; inspect effective ESLint configs for a game module, worker, TSX, Vitest test, vite.config.ts, JS config and service-worker verification script using eslint --print-config. Verify that every configured rule exists, the typed project matches each TS zone, and asset imports resolve. Check unused-symbol diagnostic deduplication in TS and JS.
@@ -50,4 +53,4 @@ The dependency targets were selected from published package versions on 2026-12-
 4. Run npm run lint, npm test, npm run build and node scripts/verify-service-worker.mjs. Compare diagnostics to the previous main configuration, test counts and existing seeded resolver behavior.
 5. Commit generated lockfile and reviewed source fixes. Require normal zero-warning CI before removing draft status. Do not merge this intermediate branch.
 
-Current blocker: this editing environment cannot reach npm or clone GitHub directly; GitHub file edits were possible through the connector. No installation, lint, test or build result is claimed.
+Migration verification: GitHub Actions executes npm, lint, tests and build. Typed autofix API encountered a TypeScript internal error; the temporary syntax-only autofix pass applies only the selected mechanical rules, then the ordinary full typed lint remains the merge gate. Remove temporary workflow before merge. Baseline npm audit reported 14 findings; the first candidate reported the same severity counts, not proof of identical vulnerabilities.

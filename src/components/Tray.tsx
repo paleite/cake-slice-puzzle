@@ -16,7 +16,7 @@ const traySurfaceAsset = diagnostics.noGradients
   ? (enhancedGraphics ? flatTraySurface : flatCompatibleTraySurface)
   : (enhancedGraphics ? traySurface : compatibleTraySurface);
 
-export const Tray = memo(function Tray() {
+export const Tray = memo(function TrayComponent() {
   useCommitCount("Tray");
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
   const placementQueue = useGameStore((state) => state.placementQueue);

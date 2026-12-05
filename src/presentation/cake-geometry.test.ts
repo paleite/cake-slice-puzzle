@@ -39,16 +39,17 @@ describe("cake render geometry", () => {
       const sectors = Array.from({ length: SECTOR_COUNT }, (_, index) =>
         states[Math.floor(pattern / states.length ** index) % states.length]);
       const reconstructed: CakeSector[] = Array<CakeSector>(SECTOR_COUNT).fill(null);
-      for (const segment of groupCakeSegments(sectors)) {
+      const segments = groupCakeSegments(sectors);
+      for (const segment of segments) {
         for (let index = 0; index < segment.count; index += 1) {
           const position = (segment.startIndex + index) % SECTOR_COUNT;
           expect(reconstructed[position]).toBeNull();
           reconstructed[position] = segment.flavor;
         }
-        if (segment.count !== SECTOR_COUNT) {
-          expect(sectors[(segment.startIndex + SECTOR_COUNT - 1) % SECTOR_COUNT]).not.toBe(segment.flavor);
-          expect(sectors[(segment.startIndex + segment.count) % SECTOR_COUNT]).not.toBe(segment.flavor);
-        }
+      }
+      for (const segment of segments.filter(candidateSegment => candidateSegment.count !== SECTOR_COUNT)) {
+        expect(sectors[(segment.startIndex + SECTOR_COUNT - 1) % SECTOR_COUNT]).not.toBe(segment.flavor);
+        expect(sectors[(segment.startIndex + segment.count) % SECTOR_COUNT]).not.toBe(segment.flavor);
       }
       expect(reconstructed).toEqual(sectors);
     }

@@ -34,6 +34,8 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
     if (host === null) return;
     const application = new Application();
     let disposed = false;
+    // Disposal can occur during either await; re-read the lifecycle state at each continuation.
+    const isDisposed = () => disposed;
     let initialized = false;
     let contextAvailable = true;
     let resumeResize: (() => void) | undefined;
@@ -71,20 +73,20 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         });
         initialized = true;
         debugCount("pixi.initialized");
-        if (disposed) { destroy(); return; }
+        if (isDisposed()) { destroy(); return; }
 
         if (diagnostics.flightSprites) {
           try {
             const { loadFlightSpriteArt } = await import("../presentation/pixi-flight-sprites");
             const loaded = await loadFlightSpriteArt();
-            if (disposed) { loaded.destroy(); return; }
+            if (isDisposed()) { loaded.destroy(); return; }
             flightSprites = loaded;
             debugCount("pixi.flightAtlasLoaded");
           } catch (reason) {
             debugIssue("FLIGHT_ATLAS_FAILED", String(reason));
           }
         }
-        if (disposed) { destroy(); return; }
+        if (isDisposed()) { destroy(); return; }
         const art = createPixiBoardArt(flightSprites);
         application.stage.addChild(art.root);
         // Publish exactly one canvas, after the application and retained art exist.

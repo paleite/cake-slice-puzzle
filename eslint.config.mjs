@@ -34,14 +34,14 @@ const configurations = [
   // Non-recommended preset registry: see docs/eslint-policy.md.
   ...forFiles(typescriptEslint.configs.recommendedTypeChecked, typeScriptFiles),
   {
-    name: "cake/typescript-projects",
-    files: typeScriptFiles,
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.app.json", "./tsconfig.node.json"],
-        tsconfigRootDir: rootDirectory,
-      },
-    },
+    name: "cake/typescript-app-project",
+    files: applicationFiles,
+    languageOptions: { parserOptions: { project: "./tsconfig.app.json", tsconfigRootDir: rootDirectory } },
+  },
+  {
+    name: "cake/typescript-node-project",
+    files: nodeTypeScriptFiles,
+    languageOptions: { parserOptions: { project: "./tsconfig.node.json", tsconfigRootDir: rootDirectory } },
   },
   {
     name: "cake/browser",
@@ -61,10 +61,7 @@ const configurations = [
     settings: {
       "import-x/resolver-next": [
         createTypeScriptImportResolver({
-          project: [
-            fileURLToPath(new URL("./tsconfig.app.json", import.meta.url)),
-            fileURLToPath(new URL("./tsconfig.node.json", import.meta.url)),
-          ],
+          project: fileURLToPath(new URL("./tsconfig.json", import.meta.url)),
         }),
       ],
     },
@@ -101,7 +98,8 @@ const configurations = [
       // Sorting belongs to simple-import-sort, not import-x.
       "import-x/order": "off",
       "import-x/no-duplicates": "error",
-      eqeqeq: "error",
+      // Deliberate nullish comparisons cover null and undefined; other comparisons are strict.
+      eqeqeq: ["error", "always", { null: "ignore" }],
       curly: ["warn", "all"],
       "object-shorthand": "warn",
     },
@@ -146,6 +144,14 @@ const configurations = [
     },
   },
   {
+    name: "cake/lazy-pixi-entrypoint",
+    files: ["src/components/PixiBoard.tsx"],
+    rules: {
+      // React.lazy consumes the module default; preserve its existing host contract.
+      "import-x/no-default-export": "off",
+    },
+  },
+  {
     name: "cake/react-correctness",
     files: applicationFiles,
     rules: {
@@ -184,6 +190,12 @@ const configurations = [
   },
   // Config-only Prettier compatibility, never the Prettier execution plugin.
   ...forFiles(prettier, lintedFiles),
+  {
+    name: "cake/explicit-blocks",
+    files: lintedFiles,
+    // The all-braces variant is compatible with Prettier; restore the explicit-block policy.
+    rules: { curly: ["warn", "all"] },
+  },
 ];
 
 // Warnings fail CI via --max-warnings 0; there is no changed-lines loophole.

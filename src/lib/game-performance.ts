@@ -40,7 +40,7 @@ export function beginGamePerformance(): void {
   if (recordingId() !== null) return;
   lastReport = null;
   const initial = useGameStore.getState();
-  const supportsLongTasks = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask") === true;
+  const supportsLongTasks = typeof PerformanceObserver !== "undefined" && (PerformanceObserver as Partial<typeof PerformanceObserver>).supportedEntryTypes?.includes("longtask") === true;
   const id = startRecording({
     build: import.meta.url, renderer: diagnostics.renderer, profile: diagnostics.profile,
     graphics: diagnostics.graphics, speculation: diagnostics.speculationEnabled,
@@ -92,7 +92,8 @@ export function beginGamePerformance(): void {
   window.addEventListener("pagehide", lifecycle, options);
   window.addEventListener("pageshow", lifecycle, options);
   window.addEventListener("resize", () => { recordCount("window.resize"); browserSnapshot("resize"); }, options);
-  navigator.serviceWorker?.addEventListener("controllerchange", () => recordBreadcrumb("serviceWorker.controllerchange", { state: navigator.serviceWorker.controller?.state ?? null }), options);
+  const serviceWorker = (navigator as Partial<Navigator>).serviceWorker;
+  serviceWorker?.addEventListener("controllerchange", () => recordBreadcrumb("serviceWorker.controllerchange", { state: serviceWorker.controller?.state ?? null }), options);
   window.addEventListener("error", event => recordBreadcrumb("error", { message: event.message }), options);
   window.addEventListener("unhandledrejection", () => recordBreadcrumb("unhandledrejection"), options);
   let observer: PerformanceObserver | null = null;
@@ -128,8 +129,9 @@ export function releasePerformanceReport(report: string): void { if (lastReport 
 /** Call directly from the toggle's user gesture, before awaiting anything.
  * No rendered report. Retain the report for a retry if permission is denied. */
 export async function copyPerformanceReport(report: string): Promise<void> {
-  if (navigator.clipboard?.writeText !== undefined) {
-    await navigator.clipboard.writeText(report);
+  const clipboard = (navigator as { clipboard?: Partial<Clipboard> }).clipboard;
+  if (clipboard?.writeText !== undefined) {
+    await clipboard.writeText(report);
     return;
   }
   // Old browsers without Clipboard API: temporary offscreen selection only.

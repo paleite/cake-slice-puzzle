@@ -138,6 +138,8 @@ export function createResolverClient(
             recordBreadcrumb("worker.batch", { requestId: metrics.requestId, slices: metrics.slices, executionMs: Math.round(metrics.executionMs * 1000) / 1000, planIterations: metrics.search.planIterations, refillIterations: metrics.search.refillIterations, planMs: Math.round(metrics.search.planElapsedMs * 1000) / 1000, refillMs: Math.round(metrics.search.refillElapsedMs * 1000) / 1000, peakVisited: metrics.search.peakVisitedStates, complete: metrics.complete });
             return;
           }
+          // Worker messages cross a runtime boundary; the static reply union is not a runtime validator.
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Retain the unknown-discriminant guard; revalidate if a runtime protocol parser is introduced.
           if (event.data.type === "resolved") deliver(event.data);
         });
         worker.addEventListener("error", () => fail(owner));

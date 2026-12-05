@@ -16,7 +16,7 @@ export async function loadFlightSpriteArt() {
   await image.decode();
   if (image.naturalWidth !== FLIGHT_ATLAS_WIDTH || image.naturalHeight !== FLIGHT_ATLAS_HEIGHT) throw new Error("Unexpected flight atlas size");
   const atlas = Texture.from(image, true);
-  const frames = Array.from({ length: 2 }, (_, row) => Array.from({ length: FLIGHT_ATLAS_FRAMES }, (_, column) =>
+  const frames = Array.from({ length: 2 }, (_rowValue, row) => Array.from({ length: FLIGHT_ATLAS_FRAMES }, (_columnValue, column) =>
     new Texture({ source: atlas.source, frame: new Rectangle(column * FLIGHT_ATLAS_CELL, row * FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_CELL) }),
   ));
   const root = new Container();
@@ -31,7 +31,7 @@ export async function loadFlightSpriteArt() {
       const frame = flightSpriteFrame(flavor, rotation);
       if (frame === null || used >= maximumSprites) return false;
       const texture = frames[frame.row][frame.column];
-      let sprite = pool[used];
+      let sprite = pool[used] as Sprite | undefined;
       if (sprite === undefined) {
         sprite = new Sprite(texture);
         sprite.anchor.set(.5);
