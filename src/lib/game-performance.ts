@@ -1,14 +1,14 @@
+import { useGameStore } from "../store/game-store";
 import { diagnostics } from "./diagnostics";
 import { isPageSuspended } from "./page-lifecycle";
-import { useGameStore } from "../store/game-store";
-import { recordBreadcrumb, recordCount, recordDuration, recordGauge, recordPhase, recordingId, startRecording, stopRecording, type WorkPhase } from "./performance-recorder";
+import { recordBreadcrumb, recordCount, recordDuration, recordGauge, recordingId, recordPhase, startRecording, stopRecording, type WorkPhase } from "./performance-recorder";
 
 type State = ReturnType<typeof useGameStore.getState>;
 function phase(state: State): WorkPhase {
-  if (isPageSuspended()) return "hidden";
-  if (state.pendingPlacement !== null) return "resolving";
-  if (state.presentation !== null) return "presenting";
-  if (state.placementQueue.length !== 0) return "queued";
+  if (isPageSuspended()) { return "hidden"; }
+  if (state.pendingPlacement !== null) { return "resolving"; }
+  if (state.presentation !== null) { return "presenting"; }
+  if (state.placementQueue.length !== 0) { return "queued"; }
   return "idle";
 }
 function snapshot(state: State): void {
@@ -37,10 +37,10 @@ let cleanup: (() => void) | null = null;
 let lastReport: string | null = null;
 
 export function beginGamePerformance(): void {
-  if (recordingId() !== null) return;
+  if (recordingId() !== null) { return; }
   lastReport = null;
   const initial = useGameStore.getState();
-  const supportsLongTasks = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask") === true;
+  const supportsLongTasks = typeof PerformanceObserver !== "undefined" && (PerformanceObserver as Partial<typeof PerformanceObserver>).supportedEntryTypes?.includes("longtask") === true;
   const id = startRecording({
     build: import.meta.url, renderer: diagnostics.renderer, profile: diagnostics.profile,
     graphics: diagnostics.graphics, speculation: diagnostics.speculationEnabled,
@@ -67,19 +67,19 @@ export function beginGamePerformance(): void {
       status: current.game.status,
       });
     }
-    if (current.presentation !== previous.presentation) recordBreadcrumb("presentation", {
+    if (current.presentation !== previous.presentation) {recordBreadcrumb("presentation", {
       id: current.presentation?.id ?? null, phase: current.presentation?.phase ?? "complete",
       index: current.presentation?.index ?? null, steps: current.presentation?.steps.length ?? 0,
-    });
-    if (current.pendingPlacement !== previous.pendingPlacement) recordBreadcrumb("resolution", {
+    });}
+    if (current.pendingPlacement !== previous.pendingPlacement) {recordBreadcrumb("resolution", {
       target: current.pendingPlacement?.targetSlotId ?? null, pending: current.pendingPlacement !== null,
-    });
-    if (current.placementQueue !== previous.placementQueue) recordBreadcrumb("queue", {
+    });}
+    if (current.placementQueue !== previous.placementQueue) {recordBreadcrumb("queue", {
       length: current.placementQueue.length, targets: current.placementQueue.map(command => command.targetSlotId).join(","),
-    });
+    });}
     if (current.placementRejections !== previous.placementRejections && current.placementRejections.length > 0) {
       const rejection = current.placementRejections.at(-1);
-      if (rejection !== undefined) recordBreadcrumb("rejection", { target: rejection.command.targetSlotId, reason: rejection.reason });
+      if (rejection !== undefined) { recordBreadcrumb("rejection", { target: rejection.command.targetSlotId, reason: rejection.reason }); }
     }
   });
   const lifetime = new AbortController();
@@ -92,12 +92,13 @@ export function beginGamePerformance(): void {
   window.addEventListener("pagehide", lifecycle, options);
   window.addEventListener("pageshow", lifecycle, options);
   window.addEventListener("resize", () => { recordCount("window.resize"); browserSnapshot("resize"); }, options);
-  navigator.serviceWorker?.addEventListener("controllerchange", () => recordBreadcrumb("serviceWorker.controllerchange", { state: navigator.serviceWorker.controller?.state ?? null }), options);
+  const serviceWorker = (navigator as Partial<Navigator>).serviceWorker;
+  serviceWorker?.addEventListener("controllerchange", () => recordBreadcrumb("serviceWorker.controllerchange", { state: serviceWorker.controller?.state ?? null }), options);
   window.addEventListener("error", event => recordBreadcrumb("error", { message: event.message }), options);
   window.addEventListener("unhandledrejection", () => recordBreadcrumb("unhandledrejection"), options);
   let observer: PerformanceObserver | null = null;
   function collect(entries: readonly PerformanceEntry[]): void {
-    for (const entry of entries) recordDuration("browser.longTask", entry.duration, id);
+    for (const entry of entries) { recordDuration("browser.longTask", entry.duration, id); }
   }
   if (supportsLongTasks) {
     try {
@@ -123,13 +124,14 @@ export function finishGamePerformance(): string | null {
   return lastReport;
 }
 export function lastPerformanceReport(): string | null { return lastReport; }
-export function releasePerformanceReport(report: string): void { if (lastReport === report) lastReport = null; }
+export function releasePerformanceReport(report: string): void { if (lastReport === report) {lastReport = null;} }
 
 /** Call directly from the toggle's user gesture, before awaiting anything.
  * No rendered report. Retain the report for a retry if permission is denied. */
 export async function copyPerformanceReport(report: string): Promise<void> {
-  if (navigator.clipboard?.writeText !== undefined) {
-    await navigator.clipboard.writeText(report);
+  const clipboard = (navigator as { clipboard?: Partial<Clipboard> }).clipboard;
+  if (clipboard?.writeText !== undefined) {
+    await clipboard.writeText(report);
     return;
   }
   // Old browsers without Clipboard API: temporary offscreen selection only.
@@ -139,6 +141,6 @@ export async function copyPerformanceReport(report: string): Promise<void> {
   document.body.append(input);
   try {
     input.select();
-    if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+    if (!document.execCommand("copy")) { throw new Error("Clipboard unavailable"); }
   } finally { input.remove(); }
 }

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { createNewGame, preparePlacement } from "../game/game";
-import { generateSurvivableTray } from "../game/survivable-generator";
 import { resolvePlacement } from "../game/placement";
-import { planResolution } from "../game/resolver";
 import type { ResolutionRequest } from "../game/resolution-request";
+import { planResolution } from "../game/resolver";
+import { generateSurvivableTray } from "../game/survivable-generator";
 import { createResolverClient } from "./resolution-client";
 import type { ResolverCommand, ResolverReply } from "./resolution-scheduler";
 
@@ -21,7 +22,7 @@ function fixture(): ResolutionRequest {
   const game = createNewGame(1);
   const targetSlotId = "a0";
   const startState = preparePlacement(game, game.tray[0].id, targetSlotId);
-  if (startState === null) throw new Error("Invalid fixture");
+  if (startState === null) { throw new Error("Invalid fixture"); }
   return { startState, targetSlotId };
 }
 

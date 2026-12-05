@@ -10,7 +10,7 @@ export type PlacementResult = {
 };
 
 export function preparePlacement(state: GameState, plateId: string, targetSlotId: SlotId): GameState | null {
-  if (state.status !== "playing") return null;
+  if (state.status !== "playing") { return null; }
   const plate = state.tray.find((candidate) => candidate.id === plateId);
   const targetSlot = state.slots.find((slot) => slot.id === targetSlotId);
   if (plate === undefined || targetSlot === undefined || targetSlot.plate !== null) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import { isCompletePlate } from "./completion";
 import { createNewGame, placePlate } from "./game";
-
 import { generateTray } from "./generator";
 import { planResolution } from "./resolver";
 
@@ -36,17 +36,17 @@ describe("new game opening invariants", () => {
       expect(game.status).toBe("playing");
       expect(createNewGame(seed)).toEqual(game);
       for (const slot of occupied) {
-        if (slot.plate === null) throw new Error("Expected opening plate");
+        if (slot.plate === null) { throw new Error("Expected opening plate"); }
         expect(isCompletePlate(slot.plate)).toBe(false);
         for (const neighbor of occupied) {
           // Independent coordinate check; do not share the layout's adjacency helper.
-          if (Math.abs(slot.row - neighbor.row) + Math.abs(slot.column - neighbor.column) !== 1) continue;
+          if (Math.abs(slot.row - neighbor.row) + Math.abs(slot.column - neighbor.column) !== 1) { continue; }
           const neighborTypes = new Set(neighbor.plate?.slices.map((slice) => slice.cakeTypeId));
           expect(slot.plate.slices.some((slice) => neighborTypes.has(slice.cakeTypeId))).toBe(false);
         }
       }
-      if (occupied.some((slot) => slot.id === "b2")) compactCount++;
-      else separatedCount++;
+      if (occupied.some((slot) => slot.id === "b2")) { compactCount++; }
+      else { separatedCount++; }
     }
     expect(compactCount).toBeGreaterThan(0);
     expect(separatedCount).toBeGreaterThan(0);
@@ -61,12 +61,12 @@ describe("placePlate resolution invariants", () => {
       for (let move = 0; move < 150 && game.status === "playing"; move += 1) {
         const targetSlot = game.slots.find((slot) => slot.plate === null);
         const plate = game.tray[0];
-        if (targetSlot === undefined || plate === undefined) break;
+        if (targetSlot === undefined || plate === undefined) { break; }
 
         game = placePlate(game, plate.id, targetSlot.id).state;
 
         for (const slot of game.slots) {
-          if (slot.plate === null) continue;
+          if (slot.plate === null) { continue; }
           expect(slot.plate.slices.length).toBeLessThanOrEqual(6);
           expect(isCompletePlate(slot.plate)).toBe(false);
         }

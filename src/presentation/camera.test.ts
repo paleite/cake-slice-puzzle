@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+
 import { SLOT_LAYOUT } from "../game/geometry";
+import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, visibleCutFaces,visibleOuterArcs } from "./cake-geometry";
 import {
   ART_ORIGIN, BOARD_VIEWBOX, CAMERA_DISTANCE, CAMERA_ELEVATION_DEGREES,
-  CENTER_WORLD_POSITION, COLUMN_PITCH, ROW_PITCH, TABLE_HEIGHT, createObjectProjection,
-  getBoardPosition, getCellPolygon, getCellTarget, getViewingElevation, getSlotWorldPosition,
-  interpolateWorldPosition, projectBoard, projectWorld,
-} from "./camera";
-import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, visibleOuterArcs, visibleCutFaces } from "./cake-geometry";
+  CENTER_WORLD_POSITION, COLUMN_PITCH, createObjectProjection,
+  getBoardPosition, getCellPolygon, getCellTarget, getSlotWorldPosition,
+getViewingElevation,   interpolateWorldPosition, projectBoard, projectWorld,
+ROW_PITCH, TABLE_HEIGHT, } from "./camera";
 
 describe("shared perspective camera", () => {
   it("projects the center with unit scale and rejects points behind the camera", () => {
@@ -25,18 +26,20 @@ describe("shared perspective camera", () => {
   });
 
   it("shares exact projected boundaries between neighboring cell targets", () => {
+    for (const slot of SLOT_LAYOUT.filter(candidateSlot => candidateSlot.column < 3)) {
+      const corners = getCellPolygon(getSlotWorldPosition(slot.id));
+      const right = getCellPolygon(getBoardPosition(slot.row, slot.column + 1));
+      expect(corners[1]).toEqual(right[0]);
+      expect(corners[2]).toEqual(right[3]);
+    }
+    for (const slot of SLOT_LAYOUT.filter(candidateSlot => candidateSlot.row < 4)) {
+      const corners = getCellPolygon(getSlotWorldPosition(slot.id));
+      const below = getCellPolygon(getBoardPosition(slot.row + 1, slot.column));
+      expect(corners[2]).toEqual(below[1]);
+      expect(corners[3]).toEqual(below[0]);
+    }
     for (const slot of SLOT_LAYOUT) {
       const corners = getCellPolygon(getSlotWorldPosition(slot.id));
-      if (slot.column < 3) {
-        const right = getCellPolygon(getBoardPosition(slot.row, slot.column + 1));
-        expect(corners[1]).toEqual(right[0]);
-        expect(corners[2]).toEqual(right[3]);
-      }
-      if (slot.row < 4) {
-        const below = getCellPolygon(getBoardPosition(slot.row + 1, slot.column));
-        expect(corners[2]).toEqual(below[1]);
-        expect(corners[3]).toEqual(below[0]);
-      }
       expect(getCellTarget(getSlotWorldPosition(slot.id)).clipPath).toMatch(/^polygon\(/);
       for (const point of corners) {
         expect(point.x).toBeGreaterThan(0);

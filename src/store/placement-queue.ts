@@ -1,5 +1,5 @@
-import type { GameState, Plate, SlotId } from "../game/types";
 import type { ResolutionRequest } from "../game/resolution-request";
+import type { GameState, Plate, SlotId } from "../game/types";
 import type { Presentation } from "../presentation/model";
 
 export type PlacementCommand = Readonly<{ id: number; plateId: string; targetSlotId: SlotId }>;
@@ -25,16 +25,16 @@ export function canSelectPlate(state: QueueView, plateId: string): boolean {
 }
 
 export function nextAvailablePlate(state: QueueView, preferred: string | null): string | null {
-  if (preferred !== null && canSelectPlate(state, preferred)) return preferred;
+  if (preferred !== null && canSelectPlate(state, preferred)) { return preferred; }
   return visibleTray(state).find(plate => canSelectPlate(state, plate.id))?.id ?? null;
 }
 
 /** Only at execution: never call this to decide whether to enqueue. */
 export function rejectionReason(game: GameState, command: PlacementCommand): PlacementRejection["reason"] | null {
-  if (game.status !== "playing") return "game-over";
-  if (!game.tray.some(plate => plate.id === command.plateId)) return "plate-unavailable";
+  if (game.status !== "playing") { return "game-over"; }
+  if (!game.tray.some(plate => plate.id === command.plateId)) { return "plate-unavailable"; }
   const target = game.slots.find(slot => slot.id === command.targetSlotId);
-  if (target === undefined) return "invalid-destination";
+  if (target === undefined) { return "invalid-destination"; }
   return target.plate === null ? null : "occupied";
 }
 

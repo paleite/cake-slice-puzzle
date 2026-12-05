@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { createEmptySlots } from "../game/geometry";
 import type { ClearEvent, GameEvent, GameState, ResolveStep, TransferEvent } from "../game/types";
 import { buildHudView, buildTrayView, getComboCelebration } from "./hud-view";

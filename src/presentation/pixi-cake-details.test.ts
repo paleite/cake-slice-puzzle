@@ -1,9 +1,10 @@
 import { Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
-import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES, type ArtShape } from "./cake-details";
-import { drawArtShapes } from "./pixi-cake-details";
+
+import { type ArtShape,COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
 import { CAKE_HEIGHT } from "./cake-geometry";
 import { getBoardPosition, projectBoard } from "./camera";
+import { drawArtShapes } from "./pixi-cake-details";
 
 function boundsOf(shapes: readonly ArtShape[], x: number, y: number, scale: number) {
   const graphics = new Graphics();

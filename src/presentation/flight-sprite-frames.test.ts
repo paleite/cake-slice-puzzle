@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { flightSpriteFrame } from "./flight-sprite-frames";
 
 describe("concept flight sprite selection", () => {
@@ -11,7 +12,7 @@ describe("concept flight sprite selection", () => {
     expect(flightSpriteFrame("strawberry", 450)).toEqual({ row: 0, column: 1 });
   });
   it("leaves unillustrated flavors on the existing renderer", () => {
-    for (const flavor of ["mint", "lemon", "blueberry", "orange"] as const) expect(flightSpriteFrame(flavor, 90)).toBeNull();
+    for (const flavor of ["mint", "lemon", "blueberry", "orange"] as const) { expect(flightSpriteFrame(flavor, 90)).toBeNull(); }
     expect(flightSpriteFrame("strawberry", NaN)).toBeNull();
   });
 });

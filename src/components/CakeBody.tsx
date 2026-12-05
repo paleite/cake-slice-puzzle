@@ -1,14 +1,15 @@
-import { debugCount } from "../lib/performance-debug";
 import { useId } from "react";
-import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
+
 import type { CakeTypeId } from "../game/types";
+import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
+import { debugCount } from "../lib/performance-debug";
+import type { CakeSector, SECTOR_COUNT } from "../presentation/cake-geometry";
 import {
-  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, SECTOR_COUNT, createCakeGeometry,
-  positionedSectors, positionedSegments, sectorsTouch, visibleCutFaces, visibleOuterArcs,
-  type CakeSector,
+  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, createCakeGeometry,
+  FROSTING_BOTTOM, positionedSectors, positionedSegments, sectorsTouch, visibleCutFaces, visibleOuterArcs,
 } from "../presentation/cake-geometry";
-import type { ObjectProjection } from "../presentation/camera";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
+import type { ObjectProjection } from "../presentation/camera";
 import { CakeTopping } from "./CakeTopping";
 
 // Each boundary is a fixed part of the cake, independent of its rotation.
@@ -41,7 +42,7 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
     return { flavor, index, ...point };
   }).sort((left, right) => right.depth - left.depth);
 
-  if (intervals.length === 0) return null;
+  if (intervals.length === 0) { return null; }
 
   return (
     <g aria-hidden="true">
@@ -132,7 +133,7 @@ export function CakeBody({ sectors, rotation, projection, lift = 0, sectorOffset
         {wedges.map((wedge, position) => {
           const { flavor, index } = wedge;
           const previous = wedges[(position + wedges.length - 1) % wedges.length];
-          if (previous.flavor !== flavor || !sectorsTouch(previous, wedge)) return null;
+          if (previous.flavor !== flavor || !sectorsTouch(previous, wedge)) { return null; }
           const seamRotation = rotation + (sectorOffsets?.[index] ?? 0);
           return (
             <g key={SECTOR_BOUNDARY_IDS[index]} fill="none">

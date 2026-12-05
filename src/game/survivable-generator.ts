@@ -23,7 +23,7 @@ export function* searchSurvivableTray(game: GameState, policy: SurvivalPolicy = 
     throw new RangeError("Refill requires a live board and exhausted tray");
   }
   if (!Number.isSafeInteger(policy.maximumCandidates) || policy.maximumCandidates < 1
-      || !Number.isSafeInteger(policy.maximumWork) || policy.maximumWork < 0) throw new RangeError("Invalid tray generation policy");
+      || !Number.isSafeInteger(policy.maximumWork) || policy.maximumWork < 0) {throw new RangeError("Invalid tray generation policy");}
   const original = generateTray(game.randomSeed, game.cakesCleared);
   let generated = original;
   let firstStatus: TraySurvivalResult["status"] = "budget-exhausted";
@@ -31,8 +31,8 @@ export function* searchSurvivableTray(game: GameState, policy: SurvivalPolicy = 
   for (let attempt = 1; attempt <= policy.maximumCandidates; attempt++) {
     const result = yield* searchTraySurvival({ ...game, tray: generated.tray }, policy.maximumWork);
     work += result.work;
-    if (attempt === 1) firstStatus = result.status;
-    if (result.status === "solvable") return { generated, status: "certified", firstStatus, attempts: attempt, work, certificate: result };
+    if (attempt === 1) { firstStatus = result.status; }
+    if (result.status === "solvable") { return { generated, status: "certified", firstStatus, attempts: attempt, work, certificate: result }; }
     if (attempt < policy.maximumCandidates) {
       // Also yield between candidate attempts even when the search budget is zero.
       yield work;
@@ -45,6 +45,6 @@ export function* searchSurvivableTray(game: GameState, policy: SurvivalPolicy = 
 export function generateSurvivableTray(game: GameState, policy: SurvivalPolicy = SURVIVAL_POLICY): TrayGenerationResult {
   const search = searchSurvivableTray(game, policy);
   let next = search.next();
-  while (!next.done) next = search.next();
+  while (!next.done) { next = search.next(); }
   return next.value;
 }

@@ -21,7 +21,7 @@ export function debugIssue(code: string, detail: string): void {
 const pendingFrames = new Map<number, number>();
 export function requestOwnedFrame(callback: FrameRequestCallback): number {
   const id = recordingId();
-  if (id === null) return requestAnimationFrame(callback);
+  if (id === null) { return requestAnimationFrame(callback); }
   const handle = requestAnimationFrame(now => {
     pendingFrames.delete(handle);
     recordCount("raf.executed", 1, id);
@@ -32,7 +32,7 @@ export function requestOwnedFrame(callback: FrameRequestCallback): number {
   if (pendingFrames.size < 256) {
     pendingFrames.set(handle, id);
     recordGauge("raf.trackedPending", pendingFrames.size, id);
-  } else recordCount("raf.trackingOverflow", 1, id);
+  } else { recordCount("raf.trackingOverflow", 1, id); }
   recordCount("raf.requested", 1, id);
   return handle;
 }

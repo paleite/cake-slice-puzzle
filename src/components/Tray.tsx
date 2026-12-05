@@ -1,22 +1,21 @@
-import { useCommitCount } from "./use-commit-count";
 import { memo } from "react";
+
 import trayDivider from "../assets/cake/tray-divider.svg";
 import traySurface from "../assets/cake/tray-surface.svg";
 import compatibleTraySurface from "../assets/cake/tray-surface-compatible.svg";
-import flatTraySurface from "../assets/cake/tray-surface-flat.svg";
 import flatCompatibleTraySurface from "../assets/cake/tray-surface-compatible-flat.svg";
+import flatTraySurface from "../assets/cake/tray-surface-flat.svg";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
-
-
 import { buildTrayView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
 import { Plate } from "./Plate";
+import { useCommitCount } from "./use-commit-count";
 
 const traySurfaceAsset = diagnostics.noGradients
   ? (enhancedGraphics ? flatTraySurface : flatCompatibleTraySurface)
   : (enhancedGraphics ? traySurface : compatibleTraySurface);
 
-export const Tray = memo(function Tray() {
+export const Tray = memo(function TrayComponent() {
   useCommitCount("Tray");
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
   const placementQueue = useGameStore((state) => state.placementQueue);

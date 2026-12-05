@@ -28,7 +28,7 @@ export function generateTray(seed: number, cakesCleared: number): { tray: Plate[
       if (previousType !== null && sliceIndex > 0) {
         const repeatResult = randomInteger(currentSeed, 0, 99);
         currentSeed = repeatResult.seed;
-        if (repeatResult.value < difficulty.repetitionBiasPercent) cakeTypeId = previousType;
+        if (repeatResult.value < difficulty.repetitionBiasPercent) { cakeTypeId = previousType; }
       }
 
       slices.push({ cakeTypeId });

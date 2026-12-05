@@ -29,22 +29,22 @@ function getFreeCapacity(state: GameState, slotId: SlotId): number {
  * Component membership is a search constraint, never a transfer permission.
  */
 export function getTransferCapacity(state: GameState, sourceSlotId: SlotId, targetSlotId: SlotId, cakeTypeId: CakeTypeId): number {
-  if (!getAdjacentSlotIds(sourceSlotId).includes(targetSlotId)) return 0;
-  if (countType(state, targetSlotId, cakeTypeId) === 0) return 0;
+  if (!getAdjacentSlotIds(sourceSlotId).includes(targetSlotId)) { return 0; }
+  if (countType(state, targetSlotId, cakeTypeId) === 0) { return 0; }
   return Math.max(0, Math.min(countType(state, sourceSlotId, cakeTypeId), getFreeCapacity(state, targetSlotId)));
 }
 
 export function getMatchingComponentSlotIds(state: GameState, originSlotId: SlotId, cakeTypeId: CakeTypeId): SlotId[] {
-  if (countType(state, originSlotId, cakeTypeId) === 0) return [];
+  if (countType(state, originSlotId, cakeTypeId) === 0) { return []; }
   const visited = new Set<SlotId>();
   const pending: SlotId[] = [originSlotId];
 
   while (pending.length > 0) {
     const current = pending.shift();
-    if (current === undefined || visited.has(current)) continue;
+    if (current === undefined || visited.has(current)) { continue; }
     visited.add(current);
     for (const adjacent of getAdjacentSlotIds(current)) {
-      if (!visited.has(adjacent) && countType(state, adjacent, cakeTypeId) > 0) pending.push(adjacent);
+      if (!visited.has(adjacent) && countType(state, adjacent, cakeTypeId) > 0) { pending.push(adjacent); }
     }
   }
   return [...visited];
@@ -56,12 +56,12 @@ export function* enumerateMergeCandidates(state: GameState, originSlotId: SlotId
   const { board, geometry } = encodeBoard(state, originSlotId);
   for (const candidate of enumeratePackedCandidates(board, geometry)) {
     const decoded = decodeCandidate(candidate, geometry);
-    if (!excludedCakeTypeIds.has(decoded.cakeTypeId)) yield decoded;
+    if (!excludedCakeTypeIds.has(decoded.cakeTypeId)) { yield decoded; }
   }
 }
 
 export function findMergeCandidate(state: GameState, originSlotId: SlotId, excludedCakeTypeIds: ReadonlySet<CakeTypeId>): MergeCandidate | null {
-  for (const candidate of enumerateMergeCandidates(state, originSlotId, excludedCakeTypeIds)) return candidate;
+  for (const candidate of enumerateMergeCandidates(state, originSlotId, excludedCakeTypeIds)) { return candidate; }
   return null;
 }
 
@@ -71,8 +71,8 @@ export function applyTransfer(state: GameState, transfer: TransferEvent): GameSt
     throw new RangeError(`Illegal transfer: ${transfer.sourceSlotId} → ${transfer.targetSlotId}, ${transfer.sliceCount} ${transfer.cakeTypeId} slices (capacity ${capacity})`);
   }
   const slots = state.slots.map((slot) => {
-    if (slot.id !== transfer.sourceSlotId && slot.id !== transfer.targetSlotId) return slot;
-    if (slot.plate === null) return slot;
+    if (slot.id !== transfer.sourceSlotId && slot.id !== transfer.targetSlotId) { return slot; }
+    if (slot.plate === null) { return slot; }
     if (slot.id === transfer.sourceSlotId) {
       let remaining = transfer.sliceCount;
       const slices = slot.plate.slices.filter((slice) => {

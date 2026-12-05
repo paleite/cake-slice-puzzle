@@ -1,5 +1,5 @@
-import { diagnostics } from "../lib/diagnostics";
 import type { CakeTypeId } from "../game/types";
+import { diagnostics } from "../lib/diagnostics";
 import { TOPPING_SHAPES } from "../presentation/cake-details";
 import { SvgArtShapes } from "./SvgArtShapes";
 

@@ -14,7 +14,7 @@ const metadata = new Map<number, PlateInfo>();
 
 export function plateInfo(encoded: number): PlateInfo {
   const cached = metadata.get(encoded);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) { return cached; }
   const counts = units.map((_, index) => (encoded >>> (3 * index)) & 7);
   let total = 0;
   let squares = 0;
@@ -22,7 +22,7 @@ export function plateInfo(encoded: number): PlateInfo {
   for (const count of counts) {
     total += count;
     squares += count * count;
-    if (count > 0) flavors++;
+    if (count > 0) { flavors++; }
   }
   const info = { counts, total, squares, pure: flavors === 1 };
   metadata.set(encoded, info);
@@ -60,10 +60,10 @@ export function packedKey(board: PackedBoard): string {
 // The board has 20 slots, so a 32-bit mask can describe every component.
 export function matchingMasks(board: PackedBoard, geometry: BoardGeometry): readonly number[] {
   const masks = Array<number>(CAKE_TYPES.length).fill(0);
-  if (geometry.origin < 0 || board[geometry.origin] === 0) return masks;
+  if (geometry.origin < 0 || board[geometry.origin] === 0) { return masks; }
   const originCounts = plateInfo(board[geometry.origin]).counts;
   for (let flavor = 0; flavor < CAKE_TYPES.length; flavor++) {
-    if (originCounts[flavor] === 0) continue;
+    if (originCounts[flavor] === 0) { continue; }
     let mask = 1 << geometry.origin;
     const pending = [geometry.origin];
     for (let index = 0; index < pending.length; index++) {
@@ -107,23 +107,23 @@ export function* enumeratePackedCandidates(board: PackedBoard, geometry: BoardGe
   const targets: Target[] = [];
   for (const flavor of flavorOrder) {
     const mask = masks[flavor];
-    if (mask === 0) continue;
+    if (mask === 0) { continue; }
     for (let target = 0; target < board.length; target++) {
-      if ((mask & (1 << target)) === 0) continue;
+      if ((mask & (1 << target)) === 0) { continue; }
       const info = plateInfo(board[target]);
       const free = capacity - info.total;
-      if (free <= 0) continue;
+      if (free <= 0) { continue; }
       const donors: Donor[] = [];
       let available = 0;
       for (const source of geometry.adjacency[target]) {
-        if ((mask & (1 << source)) === 0) continue;
+        if ((mask & (1 << source)) === 0) { continue; }
         const quantity = plateInfo(board[source]).counts[flavor];
         if (quantity > 0) {
           donors.push([source, quantity]);
           available += quantity;
         }
       }
-      if (available === 0) continue;
+      if (available === 0) { continue; }
       targets.push({ flavor, target, existing: info.counts[flavor], free, pure: info.pure,
         maximum: Math.min(free, available), donors });
     }
@@ -135,14 +135,14 @@ export function* enumeratePackedCandidates(board: PackedBoard, geometry: BoardGe
   for (const target of targets) {
     const { donors, maximum } = target;
     const suffix = Array<number>(donors.length + 1).fill(0);
-    for (let index = donors.length - 1; index >= 0; index--) suffix[index] = suffix[index + 1] + donors[index][1];
+    for (let index = donors.length - 1; index >= 0; index--) { suffix[index] = suffix[index + 1] + donors[index][1]; }
     function* allocate(index: number, remaining: number, transfers: readonly Donor[]): Generator<readonly Donor[]> {
       if (remaining === 0) {
         yield transfers;
         return;
       }
-      const donor = donors[index];
-      if (donor === undefined) return;
+      const donor = donors[index] as Donor | undefined;
+      if (donor === undefined) { return; }
       const [source, available] = donor;
       for (let quantity = Math.min(available, remaining); quantity >= Math.max(0, remaining - suffix[index + 1]); quantity--) {
         yield* allocate(index + 1, remaining - quantity, quantity === 0 ? transfers : [...transfers, [source, quantity]]);
@@ -160,7 +160,7 @@ export function* enumeratePackedCandidates(board: PackedBoard, geometry: BoardGe
 export function applyPackedCandidate(board: PackedBoard, candidate: PackedCandidate): PackedBoard {
   const next = board.slice();
   const unit = units[candidate.flavor];
-  for (const [source, quantity] of candidate.transfers) next[source] -= quantity * unit;
+  for (const [source, quantity] of candidate.transfers) { next[source] -= quantity * unit; }
   next[candidate.target] = candidate.completesCake ? 0 : next[candidate.target] + candidate.total * unit;
   return next;
 }

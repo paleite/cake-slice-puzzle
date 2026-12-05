@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { sampleClearPose } from "./clear-motion";
 
 describe("Pixi plate clear motion", () => {

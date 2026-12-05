@@ -1,12 +1,13 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { debugCount } from "../lib/performance-debug";
+
+import atlasUrl from "../assets/cake/experimental-flight-atlas.png?url";
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
 import type { CakeTypeId } from "../game/types";
-import type { ObjectProjection } from "./camera";
+import { debugCount } from "../lib/performance-debug";
 import { CAKE_HEIGHT, CAKE_RADIUS, sectorBoundary } from "./cake-geometry";
+import type { ObjectProjection } from "./camera";
 import { FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_FRAMES, FLIGHT_ATLAS_HEIGHT, FLIGHT_ATLAS_WIDTH, flightSpriteFrame } from "./flight-sprite-frames";
-import atlasUrl from "../assets/cake/experimental-flight-atlas.png?url";
 
 /** Owned by one Pixi board, loaded only behind the URL flag.
  * No runtime rasterization, no per-frame texture construction. */
@@ -14,9 +15,9 @@ export async function loadFlightSpriteArt() {
   const image = new Image();
   image.src = atlasUrl;
   await image.decode();
-  if (image.naturalWidth !== FLIGHT_ATLAS_WIDTH || image.naturalHeight !== FLIGHT_ATLAS_HEIGHT) throw new Error("Unexpected flight atlas size");
+  if (image.naturalWidth !== FLIGHT_ATLAS_WIDTH || image.naturalHeight !== FLIGHT_ATLAS_HEIGHT) { throw new Error("Unexpected flight atlas size"); }
   const atlas = Texture.from(image, true);
-  const frames = Array.from({ length: 2 }, (_, row) => Array.from({ length: FLIGHT_ATLAS_FRAMES }, (_, column) =>
+  const frames = Array.from({ length: 2 }, (_rowValue, row) => Array.from({ length: FLIGHT_ATLAS_FRAMES }, (_columnValue, column) =>
     new Texture({ source: atlas.source, frame: new Rectangle(column * FLIGHT_ATLAS_CELL, row * FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_CELL) }),
   ));
   const root = new Container();
@@ -29,9 +30,9 @@ export async function loadFlightSpriteArt() {
     reset() { used = 0; },
     draw(flavor: CakeTypeId, rotation: number, projection: ObjectProjection, lift: number): boolean {
       const frame = flightSpriteFrame(flavor, rotation);
-      if (frame === null || used >= maximumSprites) return false;
+      if (frame === null || used >= maximumSprites) { return false; }
       const texture = frames[frame.row][frame.column];
-      let sprite = pool[used];
+      let sprite = pool[used] as Sprite | undefined;
       if (sprite === undefined) {
         sprite = new Sprite(texture);
         sprite.anchor.set(.5);
@@ -51,11 +52,11 @@ export async function loadFlightSpriteArt() {
       return true;
     },
     finish() {
-      for (let index = used; index < pool.length; index++) pool[index].visible = false;
+      for (let index = used; index < pool.length; index++) { pool[index].visible = false; }
     },
     destroy() {
       root.destroy({ children: true });
-      for (const row of frames) for (const texture of row) texture.destroy(false);
+      for (const row of frames) {for (const texture of row) {texture.destroy(false);}}
       atlas.destroy(true);
     },
   };

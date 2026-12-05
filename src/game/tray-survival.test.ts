@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+
 import { finishPlacement, placePlate } from "./game";
 import { generateTray } from "./generator";
 import { createEmptySlots } from "./geometry";
 import { preparePlacement, resolvePlacement } from "./placement";
 import { planResolution } from "./resolver";
 import { generateSurvivableTray, searchSurvivableTray } from "./survivable-generator";
-import { certifyTraySurvival, searchTraySurvival, type Placement } from "./tray-survival";
+import { certifyTraySurvival, type Placement,searchTraySurvival } from "./tray-survival";
 import type { CakeTypeId, GameState, Plate, SlotId } from "./types";
 
 function plate(id: string, flavors: CakeTypeId[]): Plate {
@@ -22,7 +23,7 @@ function crowded(empty: readonly SlotId[], tray: Plate[] = []): GameState {
 
 function resolve(game: GameState, placement: Placement): GameState {
   const placed = preparePlacement(game, placement.plateId, placement.targetSlotId);
-  if (placed === null) throw new Error("Illegal witness placement");
+  if (placed === null) { throw new Error("Illegal witness placement"); }
   return resolvePlacement(placed, placement.targetSlotId, planResolution(placed, placement.targetSlotId).candidates).state;
 }
 
@@ -33,8 +34,8 @@ function replay(game: GameState, witness: readonly Placement[]): GameState {
 // Independent exhaustive traversal: no production ordering, memoization,
 // space shortcut, deduplication, or budget. Shares only actual game rules.
 function referenceSurvival(game: GameState): boolean {
-  if (game.status !== "playing" || game.slots.every((slot) => slot.plate !== null)) return false;
-  if (game.tray.length === 0) return true;
+  if (game.status !== "playing" || game.slots.every((slot) => slot.plate !== null)) { return false; }
+  if (game.tray.length === 0) { return true; }
   return game.tray.some((candidate) => game.slots.some((slot) =>
     slot.plate === null && referenceSurvival(resolve(game, { plateId: candidate.id, targetSlotId: slot.id }))));
 }
@@ -81,7 +82,7 @@ describe("tray survivability", () => {
     const game = crowded(["a0", "a1", "a2", "a3"], [plate("one", ["mint", "mint"]), plate("two", ["lemon", "lemon"]), plate("three", ["mint", "mint"])]);
     const result = certifyTraySurvival(game, 0);
     expect(result.status).toBe("solvable");
-    if (result.status !== "solvable") throw new Error("Expected witness");
+    if (result.status !== "solvable") { throw new Error("Expected witness"); }
     expect(result.work).toBe(0);
     expect(result.witness).toHaveLength(3);
     expect(new Set(result.witness.map((move) => move.targetSlotId)).size).toBe(3);
@@ -106,7 +107,7 @@ describe("tray survivability", () => {
     game.slots = game.slots.map((slot) => slot.id === "a1" ? { ...slot, plate: plate("four", Array<CakeTypeId>(4).fill("strawberry")) } : slot);
     const ordered = certifyTraySurvival(game);
     expect(ordered.status).toBe("solvable");
-    if (ordered.status !== "solvable") throw new Error("Expected witness");
+    if (ordered.status !== "solvable") { throw new Error("Expected witness"); }
     expect(ordered.witness[0].plateId).toBe("right");
     expect(replay(game, ordered.witness)).toMatchObject({ tray: [], status: "playing" });
     expect(referenceSurvival(game)).toBe(true);
@@ -120,7 +121,10 @@ describe("tray survivability", () => {
           game.slots = game.slots.map((slot) => slot.id === "a1" ? { ...slot, plate: plate("red-base", Array<CakeTypeId>(strawberryCount).fill("strawberry")) } : slot);
           const result = certifyTraySurvival(game);
           expect(result.status).toBe(referenceSurvival(game) ? "solvable" : "unsolvable");
-          if (result.status === "solvable") expect(replay(game, result.witness)).toMatchObject({ tray: [], status: "playing" });
+          if (result.status === "solvable") {
+            // eslint-disable-next-line vitest/no-conditional-expect -- The exhaustive reference assertion above also verifies unsolvable cases; only solvable results carry a witness.
+            expect(replay(game, result.witness)).toMatchObject({ tray: [], status: "playing" });
+          }
         }
       }
     }
@@ -130,7 +134,7 @@ describe("tray survivability", () => {
     const game = crowded(["a0", "a1"], generateTray(1, 0).tray);
     const search = searchTraySurvival(game);
     let next = search.next();
-    while (!next.done) next = search.next();
+    while (!next.done) { next = search.next(); }
     expect(next.value).toEqual(certifyTraySurvival(game));
   });
 });
@@ -162,11 +166,11 @@ describe("survivable generation", () => {
     expect(result).toMatchObject({ status: "certified", firstStatus: "unsolvable", attempts: 2 });
     expect(result.generated).toEqual(generateTray(original.seed, game.cakesCleared));
     expect(result.certificate?.status).toBe("solvable");
-    if (result.certificate?.status !== "solvable") throw new Error("Expected witness");
+    if (result.certificate?.status !== "solvable") { throw new Error("Expected witness"); }
     expect(replay({ ...game, tray: result.generated.tray }, result.certificate.witness)).toMatchObject({ tray: [], status: "playing" });
     const search = searchSurvivableTray(game);
     let next = search.next();
-    while (!next.done) next = search.next();
+    while (!next.done) { next = search.next(); }
     expect(next.value).toEqual(result);
   }, 30_000);
 
@@ -175,7 +179,7 @@ describe("survivable generation", () => {
     const result = placePlate(game, "last", "a0");
     expect(result.state).toMatchObject({ status: "game-over", tray: [], randomSeed: game.randomSeed });
     const prepared = preparePlacement(game, "last", "a0");
-    if (prepared === null) throw new Error("Invalid fixture");
+    if (prepared === null) { throw new Error("Invalid fixture"); }
     expect(finishPlacement(prepared, "a0", [])).toEqual(result);
   });
 });

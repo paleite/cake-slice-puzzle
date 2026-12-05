@@ -62,7 +62,7 @@ export function readDiagnostics(search: string, supportsFilters: boolean): Diagn
 /** Capability detection, not a GPU reliability test. No user-agent or GPU sniffing. */
 function supportsGraphicsFilters(): boolean {
   return typeof CSS !== "undefined"
-    && CSS.supports?.("filter", "drop-shadow(0 1px 1px #000)") === true
+    && (CSS as Partial<typeof CSS>).supports?.("filter", "drop-shadow(0 1px 1px #000)") === true
     && typeof SVGFEGaussianBlurElement !== "undefined";
 }
 

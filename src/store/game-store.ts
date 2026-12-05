@@ -1,25 +1,26 @@
-import { beginMeasure, endMeasure, recordBreadcrumb, recordDuration, recordingId } from "../lib/performance-recorder";
 import { create } from "zustand";
-import { debugCount } from "../lib/performance-debug";
-import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
+
 import { GAME_CONFIG } from "../game/config";
-import { SLOT_LAYOUT } from "../game/geometry";
 import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
+import { SLOT_LAYOUT } from "../game/geometry";
 import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
-import { createResolverClient } from "../worker/resolution-client";
 import type { GeneratedTray } from "../game/survivable-generator";
-import type { CachedPlan } from "../worker/resolution-scheduler";
 import type { GameEvent, GameState, SlotId } from "../game/types";
-import { prefersReducedMotion } from "../presentation/motion";
+import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
+import { debugCount } from "../lib/performance-debug";
+import { beginMeasure, endMeasure, recordBreadcrumb, recordDuration, recordingId } from "../lib/performance-recorder";
+import { loadGame, recordHighScore, saveGame } from "../lib/persistence";
 import {
   createPresentation,
   finishPresentationStep as advanceStep,
   type Presentation,
 } from "../presentation/model";
-import { loadGame, recordHighScore, saveGame } from "../lib/persistence";
+import { prefersReducedMotion } from "../presentation/motion";
+import { createResolverClient } from "../worker/resolution-client";
+import type { CachedPlan } from "../worker/resolution-scheduler";
 import {
-  canSelectPlate, nextAvailablePlate, rejectionReason,
-  type PlacementCommand, type PlacementRejection,
+  canSelectPlate, nextAvailablePlate,   type PlacementCommand, type PlacementRejection,
+rejectionReason,
 } from "./placement-queue";
 
 type HistoryEntry = {
@@ -60,15 +61,16 @@ export const useGameStore = create<GameStore>((set, get) => {
   let draining = false;
 
   function drainQueue(): void {
-    if (draining || isPageSuspended()) return;
+    if (draining || isPageSuspended()) { return; }
     draining = true;
     const drainSpan = beginMeasure();
     try {
       while (!isPageSuspended()) {
         const current = get();
-        if (current.pendingPlacement !== null || current.presentation !== null) return;
-        const [command, ...remaining] = current.placementQueue;
-        if (command === undefined) return;
+        if (current.pendingPlacement !== null || current.presentation !== null) { return; }
+        const [head, ...remaining] = current.placementQueue;
+        const command = head as (typeof current.placementQueue)[number] | undefined;
+        if (command === undefined) { return; }
         const reason = rejectionReason(current.game, command);
         const startState = reason === null ? preparePlacement(current.game, command.plateId, command.targetSlotId) : null;
         if (startState === null) {
@@ -111,18 +113,18 @@ export const useGameStore = create<GameStore>((set, get) => {
         debugCount("placement.staleIgnored");
         return;
       }
-      if (requestRecordingId !== null) recordDuration("game.requestWall", performance.now() - requestStartedAt, requestRecordingId);
+      if (requestRecordingId !== null) { recordDuration("game.requestWall", performance.now() - requestStartedAt, requestRecordingId); }
       const commitSpan = beginMeasure();
       const result = finishPlacement(startState, slotId, candidates, refill);
       endMeasure("game.finishPlacement", commitSpan);
-      if (recordingId() !== null) recordBreadcrumb("placement.result", { target: slotId, candidates: candidates.length, steps: result.steps.length, events: result.events.length, refill: startState.tray.length === 0, workerRefill: refill !== undefined, matching });
+      if (recordingId() !== null) { recordBreadcrumb("placement.result", { target: slotId, candidates: candidates.length, steps: result.steps.length, events: result.events.length, refill: startState.tray.length === 0, workerRefill: refill !== undefined, matching }); }
       const pendingStart = current.pendingActivationStartedAt;
       const presentation = result.steps.length > 0 && !prefersReducedMotion() && !isPageSuspended()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
         : null;
-      if (presentation !== null && presentation.phase === "activate" && pendingStart !== null) presentation.activationStartedAt = pendingStart;
+      if (presentation !== null && presentation.phase === "activate" && pendingStart !== null) { presentation.activationStartedAt = pendingStart; }
       debugCount("placement.committed");
-      if (activationStartedAt !== null) debugCount("placement.planElapsedMs", performance.now() - activationStartedAt);
+      if (activationStartedAt !== null) { debugCount("placement.planElapsedMs", performance.now() - activationStartedAt); }
 
       const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
       saveGame(result.state);
@@ -142,13 +144,13 @@ export const useGameStore = create<GameStore>((set, get) => {
           { game: currentStore.game, selectedPlateId: command.plateId },
         ].slice(-HISTORY_LIMIT),
       });
-      if (presentation === null) drainQueue();
+      if (presentation === null) { drainQueue(); }
     };
 
     const needsRefillSearch = startState.tray.length === 0
       && startState.slots.filter(slot => slot.plate === null).length <= GAME_CONFIG.traySize;
-    if (needsRefillSearch || matching) resolverClient.resolve(request, commit);
-    else commit([]);
+    if (needsRefillSearch || matching) { resolverClient.resolve(request, commit); }
+    else { commit([]); }
   }
 
   return {
@@ -168,21 +170,21 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     selectPlate(plateId) {
       const current = get();
-      if (isPageSuspended() || current.selectedPlateId === plateId || !canSelectPlate(current, plateId)) return;
-      if (recordingId() !== null) recordBreadcrumb("input.selectPlate");
+      if (isPageSuspended() || current.selectedPlateId === plateId || !canSelectPlate(current, plateId)) { return; }
+      if (recordingId() !== null) { recordBreadcrumb("input.selectPlate"); }
       set({ selectedPlateId: plateId, placementRejections: [] });
     },
 
     placeSelectedPlate(slotId) {
       const current = get();
       const plateId = current.selectedPlateId;
-      if (isPageSuspended() || plateId === null || !canSelectPlate(current, plateId)) return;
-      if (!SLOT_LAYOUT.some(slot => slot.id === slotId)) return;
+      if (isPageSuspended() || plateId === null || !canSelectPlate(current, plateId)) { return; }
+      if (!SLOT_LAYOUT.some(slot => slot.id === slotId)) { return; }
       // Do not inspect slot occupancy here. Even an occupied destination may
       // become empty by the time the predecessor's exact result is presented.
       const command: PlacementCommand = { id: current.nextCommandId, plateId, targetSlotId: slotId };
       const placementQueue = [...current.placementQueue, command];
-      if (recordingId() !== null) recordBreadcrumb("input.place", { target: slotId, command: command.id, queueLength: placementQueue.length });
+      if (recordingId() !== null) { recordBreadcrumb("input.place", { target: slotId, command: command.id, queueLength: placementQueue.length }); }
       const waitsForPredecessor = current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length > 0;
       set({
         placementQueue,
@@ -196,26 +198,26 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     finishPresentationStep() {
       const current = get();
-      if (isPageSuspended() || current.presentation === null) return;
+      if (isPageSuspended() || current.presentation === null) { return; }
       const presentation = advanceStep(current.presentation);
       set({
         presentation,
         selectedPlateId: nextAvailablePlate({ ...current, presentation }, current.selectedPlateId),
       });
-      if (presentation === null) drainQueue();
+      if (presentation === null) { drainQueue(); }
     },
 
     drainQueue,
 
     undo() {
       const currentStore = get();
-      if (currentStore.presentation !== null || currentStore.pendingPlacement !== null || currentStore.placementQueue.length !== 0) return;
+      if (currentStore.presentation !== null || currentStore.pendingPlacement !== null || currentStore.placementQueue.length !== 0) { return; }
       const previous = currentStore.history.at(-1);
-      if (previous === undefined) return;
+      if (previous === undefined) { return; }
       const selectedPlateId = previous.selectedPlateId !== null
         && previous.game.tray.some(plate => plate.id === previous.selectedPlateId)
         ? previous.selectedPlateId : previous.game.tray[0]?.id ?? null;
-      if (recordingId() !== null) recordBreadcrumb("input.undo");
+      if (recordingId() !== null) { recordBreadcrumb("input.undo"); }
       saveGame(previous.game);
       set({
         game: previous.game,
@@ -228,7 +230,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     restart() {
-      if (recordingId() !== null) recordBreadcrumb("input.restart");
+      if (recordingId() !== null) { recordBreadcrumb("input.restart"); }
       resolverClient.cancel();
       const game = createNewGame(Date.now() >>> 0);
       saveGame(game);
@@ -268,24 +270,24 @@ function suspendPage() {
   }
 }
 function resumePage() {
-  if (document.hidden) return;
+  if (document.hidden) { return; }
   setPageHidden(false);
   resolverClient.resume();
   useGameStore.getState().drainQueue();
   const current = useGameStore.getState();
-  if (current.pendingPlacement === null && current.placementQueue.length === 0) resolverClient.schedule(current.game, current.selectedPlateId);
+  if (current.pendingPlacement === null && current.placementQueue.length === 0) { resolverClient.schedule(current.game, current.selectedPlateId); }
 }
 function visibilityChanged() {
-  if (document.hidden) suspendPage();
-  else resumePage();
+  if (document.hidden) { suspendPage(); }
+  else { resumePage(); }
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", visibilityChanged);
   window.addEventListener("pagehide", suspendPage);
   window.addEventListener("pageshow", resumePage);
 }
-if (isPageSuspended()) suspendPage();
-else resolverClient.schedule(initialGame, useGameStore.getState().selectedPlateId);
+if (isPageSuspended()) { suspendPage(); }
+else { resolverClient.schedule(initialGame, useGameStore.getState().selectedPlateId); }
 import.meta.hot?.dispose(() => {
   unsubscribeResolution();
   resolverClient.dispose();
