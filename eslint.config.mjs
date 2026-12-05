@@ -1,13 +1,26 @@
 import { fileURLToPath } from "node:url";
+
 import eslint from "@eslint/js";
 import reactX from "@eslint-react/eslint-plugin";
-import reactHooks from "eslint-plugin-react-hooks";
+import vitest from "@vitest/eslint-plugin";
+import prettier from "eslint-config-prettier/flat";
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
+import { importX } from "eslint-plugin-import-x";
 import jsxA11yX from "eslint-plugin-jsx-a11y-x";
+import promise from "eslint-plugin-promise";
+import reactHooks from "eslint-plugin-react-hooks";
+import { reactRefresh } from "eslint-plugin-react-refresh";
+import simpleImportSort from "eslint-plugin-simple-import-sort";
+import unusedImports from "eslint-plugin-unused-imports";
+import globals from "globals";
 import typescriptEslint from "typescript-eslint";
 
-// Scope recommended configurations to the actual TypeScript projects.
-const typeScriptFiles = ["src/**/*.{ts,tsx}", "vite.config.ts"];
-const reactFiles = ["src/**/*.{ts,tsx}"];
+const applicationFiles = ["src/**/*.{ts,tsx}"];
+const testFiles = ["src/**/*.{test,spec}.{ts,tsx}"];
+const nodeTypeScriptFiles = ["vite.config.ts"];
+const nodeJavaScriptFiles = ["eslint.config.mjs", "scripts/**/*.mjs"];
+const typeScriptFiles = [...applicationFiles, ...nodeTypeScriptFiles];
+const lintedFiles = [...typeScriptFiles, ...nodeJavaScriptFiles];
 const rootDirectory = fileURLToPath(new URL("./", import.meta.url));
 
 function forFiles(configuration, files) {
@@ -17,9 +30,11 @@ function forFiles(configuration, files) {
 
 const configurations = [
   { ignores: ["dist/**", "coverage/**", "**/*.tsbuildinfo"] },
-  ...forFiles(eslint.configs.recommended, typeScriptFiles),
+  ...forFiles(eslint.configs.recommended, lintedFiles),
+  // Non-recommended preset registry: see docs/eslint-policy.md.
   ...forFiles(typescriptEslint.configs.recommendedTypeChecked, typeScriptFiles),
   {
+    name: "cake/typescript-projects",
     files: typeScriptFiles,
     languageOptions: {
       parserOptions: {
@@ -28,21 +43,151 @@ const configurations = [
       },
     },
   },
-  ...forFiles(reactX.configs["strict-type-checked"], reactFiles),
-  ...forFiles(reactHooks.configs.flat.recommended, reactFiles),
+  {
+    name: "cake/browser",
+    files: applicationFiles,
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    name: "cake/node-tooling",
+    files: [...nodeTypeScriptFiles, ...nodeJavaScriptFiles],
+    languageOptions: { globals: globals.nodeBuiltin },
+  },
+  ...forFiles(importX.flatConfigs.recommended, lintedFiles),
+  ...forFiles(importX.flatConfigs.typescript, typeScriptFiles),
+  {
+    name: "cake/import-resolution",
+    files: lintedFiles,
+    settings: {
+      "import-x/resolver-next": [
+        createTypeScriptImportResolver({
+          project: [
+            fileURLToPath(new URL("./tsconfig.app.json", import.meta.url)),
+            fileURLToPath(new URL("./tsconfig.node.json", import.meta.url)),
+          ],
+        }),
+      ],
+    },
+  },
+  ...forFiles(promise.configs["flat/recommended"], lintedFiles),
+  ...forFiles(reactX.configs["strict-type-checked"], applicationFiles),
+  ...forFiles(reactHooks.configs.flat.recommended, applicationFiles),
   ...forFiles(jsxA11yX.configs.recommended, ["src/**/*.tsx"]),
   {
-    files: reactFiles,
+    name: "cake/shared-correctness",
+    files: lintedFiles,
+    plugins: {
+      "simple-import-sort": simpleImportSort,
+      "unused-imports": unusedImports,
+    },
     rules: {
-      // Enable the experimental key check explicitly when this plugin version provides it.
+      // The unused-imports pair owns unused symbols, including import autofix.
+      "no-unused-vars": "off",
+      "unused-imports/no-unused-imports": "error",
+      "unused-imports/no-unused-vars": [
+        "error",
+        {
+          args: "all",
+          argsIgnorePattern: "^_",
+          caughtErrors: "all",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
+      "simple-import-sort/imports": "warn",
+      "simple-import-sort/exports": "warn",
+      // Sorting belongs to simple-import-sort, not import-x.
+      "import-x/order": "off",
+      "import-x/no-duplicates": "error",
+      eqeqeq: "error",
+      curly: ["warn", "all"],
+      "object-shorthand": "warn",
+    },
+  },
+  {
+    name: "cake/typescript-correctness",
+    files: typeScriptFiles,
+    rules: {
+      // Deduplicate with unused-imports/no-unused-vars (see policy compound).
+      "@typescript-eslint/no-unused-vars": "off",
+      "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+      "@typescript-eslint/consistent-type-imports": [
+        "warn",
+        {
+          prefer: "type-imports",
+          disallowTypeAnnotations: true,
+          fixStyle: "separate-type-imports",
+        },
+      ],
+      // The extension understands TypeScript's type and value namespaces.
+      "no-shadow": "off",
+      "@typescript-eslint/no-shadow": "error",
+      // The typed extension supersedes this obsolete core check.
+      "no-return-await": "off",
+      "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],
+      "import-x/extensions": [
+        "error",
+        "ignorePackages",
+        { ts: "never", tsx: "never", js: "never", jsx: "never", json: "always", css: "always", svg: "always", png: "always", woff2: "always" },
+      ],
+    },
+  },
+  {
+    name: "cake/application-types",
+    files: applicationFiles,
+    ignores: testFiles,
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/prefer-nullish-coalescing": "error",
+      "import-x/no-default-export": "warn",
+    },
+  },
+  {
+    name: "cake/react-correctness",
+    files: applicationFiles,
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       ...(reactX.rules["no-duplicate-key"] ? { "@eslint-react/no-duplicate-key": "warn" } : {}),
     },
   },
   {
-    files: typeScriptFiles,
+    name: "cake/vite-fast-refresh",
+    files: ["src/**/*.tsx"],
+    ignores: testFiles,
+    plugins: { "react-refresh": reactRefresh },
+    rules: {
+      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    },
+  },
+  {
+    ...vitest.configs.recommended,
+    name: "cake/vitest",
+    files: testFiles,
+    rules: {
+      ...vitest.configs.recommended.rules,
+      // Tests can intentionally exercise invalid input and mock foreign APIs.
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    name: "cake/vite-configuration",
+    files: nodeTypeScriptFiles,
+    rules: {
+      // Config interop is a different boundary from app/domain code.
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    files: lintedFiles,
     linterOptions: { reportUnusedDisableDirectives: "warn", reportUnusedInlineConfigs: "warn" },
   },
+  // Config-only Prettier compatibility, never the Prettier execution plugin.
+  ...forFiles(prettier, lintedFiles),
 ];
 
-// Preserve the severity and options from each preset. Warnings also fail CI via --max-warnings 0.
+// Warnings fail CI via --max-warnings 0; there is no changed-lines loophole.
 export default configurations;
