@@ -155,13 +155,10 @@ const configurations = [
     },
   },
   {
+    ...reactRefresh.configs.vite(),
     name: "cake/vite-fast-refresh",
     files: ["src/**/*.tsx"],
     ignores: testFiles,
-    plugins: { "react-refresh": reactRefresh },
-    rules: {
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-    },
   },
   {
     ...vitest.configs.recommended,
