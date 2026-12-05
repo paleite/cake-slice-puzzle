@@ -1,6 +1,6 @@
 # ESLint policy: Cake Slice Puzzle
 
-Status: migration candidate, awaiting final zero-warning CI. The supplied Agent Canonical Specification is the normative policy; Master Preference Specification provides rationale. The repository already uses ESLint 10 and Vite, not Next.js. The migration must not change game semantics, render behavior, scheduler ownership or service-worker behavior.
+Status: adopted by merged PR #36; follow-up hardening adds executable policy verification. The supplied Agent Canonical Specification is the normative policy; Master Preference Specification provides rationale. The repository already uses ESLint 10 and Vite, not Next.js. The migration must not change game semantics, render behavior, scheduler ownership or service-worker behavior.
 
 ## Preset registry
 
@@ -21,7 +21,9 @@ Owner for each block: repository maintainers. Revalidation: before merging this 
 | Category | Target | Reason / effect | Rollback or revalidation |
 | --- | --- | --- | --- |
 | tooling + zone | src/**/*.ts, src/**/*.tsx, vite.config.ts | Explicit, separate tsconfig.app.json and tsconfig.node.json provide typed linting; resolver-next uses their solution reference graph | Revisit when TS project boundaries change |
-| runtime + zone | src/**/*.{ts,tsx} | Browser application; existing React-X and hooks checks, hooks dependency severity stays warning | Retain hooks correctness; only escalate after maturity evidence |
+| runtime + zone | src/**/*.{ts,tsx}, except **/*.worker.ts for browser globals | Browser application; existing React-X and hooks checks, hooks dependency severity stays warning | Retain hooks correctness; only escalate after maturity evidence |
+| runtime + risk | src/**/*.worker.ts | Worker globals, no direct window/document/storage capabilities despite shared DOM typings | Revalidate if a separate worker TS project replaces these checks |
+| zone + risk | src/game/**/*.ts, src/worker/resolution-scheduler.ts, src/**/*.worker.ts | Forbid direct UI library imports into core logic and worker entrypoints | Revalidate if rendering ownership changes |
 | runtime + zone | vite.config.ts, eslint.config.mjs, scripts/**/*.mjs | Node globals; JS tools deliberately receive no type-aware rules; Vite default export is host configuration | Revisit if tooling becomes part of a typed project |
 | zone | src/**/*.{test,spec}.{ts,tsx} | Vitest recommended rules, explicit any allowed to exercise foreign/invalid inputs; retain other unsafe-type checks | Remove relaxation when fixtures no longer need it; do not broaden |
 | zone | vite.config.ts | Explicit any permitted only in framework configuration; named-export preference does not apply | Revisit if host contract changes or no interop remains |
@@ -45,7 +47,7 @@ The core no-shadow and no-return-await checks are superseded by their TypeScript
 
 ## Verification / merge gate
 
-The dependency graph resolved with strict peer checks and npm ci. The committed lockfile exactly matched the npm-generated Git blob hash. The initial typed lint reported 47 errors and 71 warnings; the first reviewed source migration reduced substantive errors to four, before the final test refinements, and revealed 374 braces warnings by explicitly restoring curly. Full tests and production build passed on that candidate. Main remains unchanged.
+The dependency graph resolved with strict peer checks and npm ci. The committed lockfile exactly matched the npm-generated Git blob hash. The initial typed lint reported 47 errors and 71 warnings; the first reviewed source migration reduced substantive errors to four, before the final test refinements, and revealed 374 braces warnings by explicitly restoring curly. Full tests and production build passed on that candidate. PR #36 subsequently passed normal CI and merged.
 
 1. Regenerate package-lock.json with Node 24, npm install --package-lock-only --strict-peer-deps, and run npm ci. Reject peer overrides or force flags.
 2. Run npm run lint; inspect effective ESLint configs for a game module, worker, TSX, Vitest test, vite.config.ts, JS config and service-worker verification script using eslint --print-config. Verify that every configured rule exists, the typed project matches each TS zone, and asset imports resolve. Check unused-symbol diagnostic deduplication in TS and JS.
@@ -56,3 +58,7 @@ The dependency graph resolved with strict peer checks and npm ci. The committed 
 Migration verification: GitHub Actions executed npm, lint, tests and build. Typed autofix API encountered a TypeScript internal error; a temporary syntax-only autofix pass applied only sorting, explicit blocks, shorthand and type-import/type-definition rules. On the first committed correctness batch, typed lint reported 0 errors and 444 warnings; the mechanical pass reduced that to 2 duplicate import errors and 0 warnings, with 185/185 tests, production build and service-worker verification passing. The remaining mixed type import was consolidated without weakening either rule. All 85 generated source blobs were checked against Git hashes, then exact single-line brace insertions were spaced and the final import corrected. The temporary workflow was removed; ordinary full typed lint remains the merge gate. Baseline npm audit reported 14 findings; the first candidate reported the same severity counts, not proof of identical vulnerabilities.
 
 Verification runs: [first reviewed source batch](https://github.com/paleite/cake-slice-puzzle/actions/runs/47461970472), [mechanical pass](https://github.com/paleite/cake-slice-puzzle/actions/runs/47462366435), [committed correctness baseline](https://github.com/paleite/cake-slice-puzzle/actions/runs/47462366416).
+
+## Executable policy verification
+
+Run `npm run lint:verify`. CI verifies effective rule severities, TypeScript project ownership, import resolution, unused-symbol deduplication, test and runtime scopes, and generated-file exclusions. Temporary real TypeScript fixtures must produce the expected diagnostics. This is a lint-policy regression check, not a substitute for application tests or full typed lint. Runtime import restrictions check direct dependencies; they do not prove transitive module purity.

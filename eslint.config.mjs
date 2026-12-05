@@ -17,6 +17,7 @@ import typescriptEslint from "typescript-eslint";
 
 const applicationFiles = ["src/**/*.{ts,tsx}"];
 const testFiles = ["src/**/*.{test,spec}.{ts,tsx}"];
+const workerEntrypoints = ["src/**/*.worker.ts"];
 const nodeTypeScriptFiles = ["vite.config.ts"];
 const nodeJavaScriptFiles = ["eslint.config.mjs", "scripts/**/*.mjs"];
 const typeScriptFiles = [...applicationFiles, ...nodeTypeScriptFiles];
@@ -46,7 +47,21 @@ const configurations = [
   {
     name: "cake/browser",
     files: applicationFiles,
+    ignores: workerEntrypoints,
     languageOptions: { globals: globals.browser },
+  },
+  {
+    name: "cake/worker",
+    files: workerEntrypoints,
+    languageOptions: { globals: globals.worker },
+    rules: {
+      // TypeScript shares DOM declarations with the app; forbid window-only capabilities in worker entrypoints.
+      "no-restricted-globals": ["error", {
+        globals: ["window", "document", "localStorage", "sessionStorage"],
+        checkGlobalObject: true,
+        globalObjects: ["self"],
+      }],
+    },
   },
   {
     name: "cake/node-tooling",
@@ -141,6 +156,16 @@ const configurations = [
       "@typescript-eslint/no-unnecessary-condition": "error",
       "@typescript-eslint/prefer-nullish-coalescing": "error",
       "import-x/no-default-export": "warn",
+    },
+  },
+  {
+    name: "cake/domain-renderer-boundary",
+    files: ["src/game/**/*.ts", "src/worker/resolution-scheduler.ts", ...workerEntrypoints],
+    rules: {
+      // Core game/search code and worker entrypoints do not own rendering or React lifecycles.
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["react", "react/*", "react-dom", "react-dom/*", "pixi.js", "pixi.js/*"], message: "Keep game and worker logic independent of UI/rendering libraries." }],
+      }],
     },
   },
   {

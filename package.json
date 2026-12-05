@@ -9,7 +9,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" vite.config.ts eslint.config.mjs \"scripts/**/*.mjs\" --max-warnings 0",
-    "lint:fix": "npm run lint -- --fix"
+    "lint:fix": "npm run lint -- --fix",
+    "lint:verify": "node scripts/verify-eslint-policy.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
