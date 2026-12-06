@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+
 import { recordCount } from "../lib/performance-recorder";
 
 /** Count committed component updates, not speculative React render attempts.

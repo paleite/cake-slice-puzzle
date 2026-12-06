@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { ART_ORIGIN, BOARD_VIEWBOX } from "../presentation/camera";
 
 /** Independent, bounded SVG root in the same board coordinate system.

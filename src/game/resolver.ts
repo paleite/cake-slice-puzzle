@@ -1,8 +1,8 @@
-import { GAME_CONFIG } from "./config";
-import { getClearScore } from "./scoring";
 import { isCompletePlate } from "./completion";
+import { GAME_CONFIG } from "./config";
+import { applyPackedCandidate, type BoardGeometry, decodeCandidate, encodeBoard, enumeratePackedCandidates, matchingMasks, type PackedBoard, type PackedCandidate,packedKey, plateInfo } from "./resolution-board";
+import { getClearScore } from "./scoring";
 import { applyMergeCandidate, getMatchingComponentSlotIds, type MergeCandidate } from "./transfers";
-import { applyPackedCandidate, decodeCandidate, encodeBoard, enumeratePackedCandidates, matchingMasks, packedKey, plateInfo, type BoardGeometry, type PackedBoard, type PackedCandidate } from "./resolution-board";
 import type { ClearEvent, GameState, ResolveResult, SlotId } from "./types";
 
 type Rank = readonly [clears: number, emptySlots: number, concentration: number];
@@ -28,7 +28,7 @@ function extendCost(node: SearchNode, candidate: PackedCandidate, origin: number
   const [beats, hops, mixedDestination, largerToSmaller, inbound] = node.cost;
   let uphill = 0;
   for (const [source, quantity] of candidate.transfers) {
-    if (plateInfo(node.board[source]).counts[candidate.flavor] > candidate.existing) uphill += quantity;
+    if (plateInfo(node.board[source]).counts[candidate.flavor] > candidate.existing) { uphill += quantity; }
   }
   const quantity = candidate.total;
   return [beats + 1, hops + quantity, mixedDestination + (candidate.pure ? 0 : quantity),
@@ -39,8 +39,8 @@ function rank(board: PackedBoard, clears: number, geometry: BoardGeometry): Rank
   let empty = geometry.slotCount - board.length;
   let concentration = 0;
   for (const encoded of board) {
-    if (encoded === 0) empty++;
-    else concentration += plateInfo(encoded).squares;
+    if (encoded === 0) { empty++; }
+    else { concentration += plateInfo(encoded).squares; }
   }
   return [clears, empty, concentration];
 }
@@ -60,13 +60,13 @@ function upperBound(board: PackedBoard, clears: number, geometry: BoardGeometry,
   let concentration = 0;
   const movable = Array<number>(masks.length).fill(0);
   for (let index = 0; index < board.length; index++) {
-    if (board[index] === 0) continue;
+    if (board[index] === 0) { continue; }
     const counts = plateInfo(board[index]).counts;
     const bit = 1 << index;
     let fixed = false;
     for (let flavor = 0; flavor < counts.length; flavor++) {
       const count = counts[flavor];
-      if (count === 0) continue;
+      if (count === 0) { continue; }
       const mask = masks[flavor];
       if ((mask & bit) !== 0 && (mask & (mask - 1)) !== 0) {
         movable[flavor] += count;
@@ -76,7 +76,7 @@ function upperBound(board: PackedBoard, clears: number, geometry: BoardGeometry,
         concentration += count * count;
       }
     }
-    if (fixed) fixedSlots++;
+    if (fixed) { fixedSlots++; }
   }
   let possibleClears = 0;
   let movableRemainder = 0;
@@ -97,7 +97,7 @@ function upperBound(board: PackedBoard, clears: number, geometry: BoardGeometry,
 function clearCompletedPlates(initialState: GameState, initialCleared: number, steps?: ResolveResult["steps"]): GameState {
   let state = initialState;
   for (const slot of state.slots) {
-    if (slot.plate === null || !isCompletePlate(slot.plate)) continue;
+    if (slot.plate === null || !isCompletePlate(slot.plate)) { continue; }
     const clearScore = getClearScore(state.cakesCleared - initialCleared);
     const event: ClearEvent = { type: "clear", slotId: slot.id, cakeTypeId: slot.plate.slices[0].cakeTypeId, score: clearScore };
     state = {
@@ -145,16 +145,16 @@ export function* searchResolution(initialState: GameState, originSlotId: SlotId)
     const nextFrontier: SearchNode[] = [];
     for (const node of frontier) {
       yield visited.size;
-      if (visited.get(node.key) !== node.cost || !canImproveFrom(node)) continue;
+      if (visited.get(node.key) !== node.cost || !canImproveFrom(node)) { continue; }
       expandedStates++;
       for (const candidate of enumeratePackedCandidates(node.board, geometry, node.masks)) {
         yield visited.size;
         const nextBoard = applyPackedCandidate(node.board, candidate);
         const key = packedKey(nextBoard);
         const previousCost = visited.get(key);
-        if (previousCost !== undefined && previousCost[0] < node.cost[0] + 1) continue;
+        if (previousCost !== undefined && previousCost[0] < node.cost[0] + 1) { continue; }
         const cost = extendCost(node, candidate, geometry.origin);
-        if (previousCost !== undefined && compareCosts(previousCost, cost) <= 0) continue;
+        if (previousCost !== undefined && compareCosts(previousCost, cost) <= 0) { continue; }
         visited.set(key, cost);
         const clears = node.clears + Number(candidate.completesCake);
         const childRank = rank(nextBoard, clears, geometry);
@@ -168,15 +168,15 @@ export function* searchResolution(initialState: GameState, originSlotId: SlotId)
           best = child;
           bestRank = childRank;
         }
-        if (canImproveFrom(child)) nextFrontier.push(child);
-        if (!canImproveFrom(node)) break;
+        if (canImproveFrom(child)) { nextFrontier.push(child); }
+        if (!canImproveFrom(node)) { break; }
       }
     }
     frontier = nextFrontier;
   }
 
   const candidates: MergeCandidate[] = [];
-  for (let path = best.path; path !== null; path = path.previous) candidates.push(decodeCandidate(path.candidate, geometry));
+  for (let path = best.path; path !== null; path = path.previous) { candidates.push(decodeCandidate(path.candidate, geometry)); }
   candidates.reverse();
   return { candidates, visitedStates: visited.size, expandedStates };
 }
@@ -184,7 +184,7 @@ export function* searchResolution(initialState: GameState, originSlotId: SlotId)
 export function planResolution(initialState: GameState, originSlotId: SlotId): ResolutionPlan {
   const search = searchResolution(initialState, originSlotId);
   let result = search.next();
-  while (!result.done) result = search.next();
+  while (!result.done) { result = search.next(); }
   return result.value;
 }
 

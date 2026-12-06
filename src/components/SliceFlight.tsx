@@ -1,12 +1,12 @@
 import type { SliceFlightView } from "../presentation/board-view";
 import { visibleSectors } from "../presentation/cake-geometry";
 import { createObjectProjection, interpolateWorldPosition, objectTransform } from "../presentation/camera";
+import { flightEase, flightLift } from "../presentation/flight-motion";
 import { prefersReducedMotion } from "../presentation/motion";
 import { STEP_TIMING } from "../presentation/timing";
-import { flightEase, flightLift } from "../presentation/flight-motion";
 import { CakeBody } from "./CakeBody";
-import { useFlightProgress } from "./use-cake-motion";
 import { SplitArt } from "./SplitArt";
+import { useFlightProgress } from "./use-cake-motion";
 
 export function SliceFlight({ flight, split = false }: { flight: SliceFlightView; split?: boolean }) {
   const { event, from, to, spinFrom, spinTo } = flight;

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { registerGameOffline, startOfflineRegistration } from "./offline-registration";
 
 function fixture(loaded = true, debug = true) {

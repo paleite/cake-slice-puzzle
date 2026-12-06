@@ -1,15 +1,16 @@
-import { useCommitCount } from "./use-commit-count";
 import type { CSSProperties } from "react";
+
+import type { ResolutionRequest } from "../game/resolution-request";
 import { buildActivationWave, buildPotentialActivationWave } from "../presentation/activation-wave";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { BOARD_VIEWBOX, getSlotWorldPosition, projectBoard } from "../presentation/camera";
-import type { ResolutionRequest } from "../game/resolution-request";
 import type { Presentation } from "../presentation/model";
+import { useCommitCount } from "./use-commit-count";
 
 export function ActivationWave({ presentation, pending }: { presentation: Presentation | null; pending?: ResolutionRequest }) {
   useCommitCount("ActivationWave");
   const marks = pending === undefined ? buildActivationWave(presentation) : buildPotentialActivationWave(pending);
-  if (marks.length === 0) return null;
+  if (marks.length === 0) { return null; }
   return (
     <div className="activation-wave" aria-hidden="true" data-phase={presentation?.phase ?? "pending"}>
       {marks.map((mark, index) => {

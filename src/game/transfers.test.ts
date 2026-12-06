@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+
+import { isCompletePlate } from "./completion";
 import { createEmptySlots } from "./geometry";
 import { applyMergeCandidate, applyTransfer, enumerateMergeCandidates, findMergeCandidate, getMatchingComponentSlotIds } from "./transfers";
-import { isCompletePlate } from "./completion";
 import type { CakeTypeId, GameState, Plate, SlotId, TransferEvent } from "./types";
 
 function plate(id: string, types: CakeTypeId[]): Plate { return { id, slices: types.map((cakeTypeId) => ({ cakeTypeId })) }; }
@@ -61,11 +62,9 @@ describe("findMergeCandidate", () => {
             const candidate = findMergeCandidate(gameState, "c2", new Set());
             const completionPossible = leftMatching + rightMatching >= 6 && (leftOther === 0 || rightOther === 0);
             expect(candidate?.completesCake === true).toBe(completionPossible);
-            if (candidate === null) {
-              expect(leftMatching + leftOther).toBe(6);
-              expect(rightMatching + rightOther).toBe(6);
-              continue;
-            }
+            expect(candidate !== null || leftMatching + leftOther === 6).toBe(true);
+            expect(candidate !== null || rightMatching + rightOther === 6).toBe(true);
+            if (candidate === null) { continue; }
             const result = applyMergeCandidate(gameState, candidate);
             expect(result.slots.flatMap((slot) => slot.plate?.slices.map((slice) => slice.cakeTypeId) ?? []).sort())
               .toEqual(gameState.slots.flatMap((slot) => slot.plate?.slices.map((slice) => slice.cakeTypeId) ?? []).sort());
@@ -116,7 +115,7 @@ describe("findMergeCandidate", () => {
       { ...valid, sliceCount: 1.5 },
       { ...valid, sliceCount: Number.NaN },
     ];
-    for (const transfer of illegal) expect(() => applyTransfer(gameState, transfer)).toThrow(RangeError);
+    for (const transfer of illegal) { expect(() => applyTransfer(gameState, transfer)).toThrow(RangeError); }
     expect(gameState).toEqual(original);
     expect(applyTransfer(gameState, valid).slots.find((slot) => slot.id === "a1")?.plate?.slices).toHaveLength(2);
   });

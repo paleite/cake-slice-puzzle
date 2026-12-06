@@ -4,7 +4,7 @@ import { normalizeAngle } from "./plate-geometry";
 export function flightSpinTo(spinFrom: number, arrivalAngle: number): number {
   const freeStart = normalizeAngle(arrivalAngle);
   let delta = ((freeStart - spinFrom + 540) % 360) - 180;
-  if (Math.abs(delta) < 45) delta += delta <= 0 ? -360 : 360;
+  if (Math.abs(delta) < 45) { delta += delta <= 0 ? -360 : 360; }
   return spinFrom + delta;
 }
 

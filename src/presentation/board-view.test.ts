@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+
 import { createEmptySlots } from "../game/geometry";
+import { resolveBoard } from "../game/resolver";
 import type { CakeTypeId, ClearEvent, GameState, Plate, ResolveStep, SlotId, TransferEvent } from "../game/types";
 import { buildBoardView, getSlotCenter } from "./board-view";
-import { resolveBoard } from "../game/resolver";
 import { positionedSectors, visibleSectors } from "./cake-geometry";
-import { interpolateSectorOffsets } from "./sector-motion";
-import { normalizeAngle, sortSlicesByType } from "./plate-geometry";
 import type { Presentation, PresentationPhase } from "./model";
+import { normalizeAngle, sortSlicesByType } from "./plate-geometry";
+import { interpolateSectorOffsets } from "./sector-motion";
 
 function plate(id: string, types: CakeTypeId[]): Plate {
   return { id, slices: types.map((cakeTypeId) => ({ cakeTypeId })) };
@@ -169,8 +170,8 @@ describe("board view", () => {
     const next = buildBoardView(start, { ...active, index: 1 });
     const source = view.slots.find((slot) => slot.id === "e0")?.plate;
     const remaining = next.slots.find((slot) => slot.id === "e0")?.plate;
-    if (!source || !remaining) throw new Error("Expected surviving source cake");
-    const positions = (wedges: ReturnType<typeof positionedSectors>) => wedges.map(({ flavor, start }) => [flavor, normalizeAngle(start)]);
+    if (!source || !remaining) { throw new Error("Expected surviving source cake"); }
+    const positions = (wedges: ReturnType<typeof positionedSectors>) => wedges.map(({ flavor, start: startAngle }) => [flavor, normalizeAngle(startAngle)]);
     expect(positions(positionedSectors(visibleSectors(sortSlicesByType(source.slices), view.hiddenSliceIndexes.get("e0")), rotation)))
       .toEqual(positions(positionedSectors(visibleSectors(sortSlicesByType(remaining.slices)), next.plateRotations.get("e0") ?? 0)));
   });
@@ -192,7 +193,7 @@ describe("board view", () => {
     const resolving = buildBoardView(after, { ...active, phase: "resolve" });
     const receivingMotion = rotating.sectorMotions.get("b1");
     const departingMotion = resolving.sectorMotions.get("b2");
-    if (!receivingMotion || !departingMotion) throw new Error("Expected both sector animations");
+    if (!receivingMotion || !departingMotion) { throw new Error("Expected both sector animations"); }
     expect(interpolateSectorOffsets(receivingMotion, 0)).toEqual([0, 0, -60, 0, 0, 0]);
     expect(interpolateSectorOffsets(receivingMotion, 1)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(resolving.hiddenSliceIndexes.get("b2")).toEqual(new Set([2]));

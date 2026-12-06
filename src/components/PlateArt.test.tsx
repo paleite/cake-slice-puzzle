@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createObjectProjection, getSlotWorldPosition } from "../presentation/camera";
+
 import { SLOT_LAYOUT } from "../game/geometry";
+import { createObjectProjection, getSlotWorldPosition } from "../presentation/camera";
 import { PlateArt } from "./PlateArt";
 
 describe("empty plate artwork", () => {

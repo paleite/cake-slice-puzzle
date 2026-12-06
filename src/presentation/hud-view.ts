@@ -1,11 +1,11 @@
-import { GAME_CONFIG } from "../game/config";
+import type { GAME_CONFIG } from "../game/config";
 import type { GameEvent, GameState, Plate, ResolveStep } from "../game/types";
 import {
+  type GamePhase,
   getGamePhase,
   getPresentationCakesCleared,
   getPresentationScore,
   getPresentationStep,
-  type GamePhase,
   type Presentation,
 } from "./model";
 
@@ -14,7 +14,7 @@ export type ComboCelebration = Readonly<{ count: number; points: number; label: 
 export function getComboCelebration(events: readonly GameEvent[]): ComboCelebration | null {
   const clears = events.filter((event) => event.type === "clear");
   const count = clears.length;
-  if (count < 2) return null;
+  if (count < 2) { return null; }
   const labels = ["Double", "Triple", "Quadruple", "Quintuple"];
   return { count, points: clears.reduce((sum, clear) => sum + clear.score, 0), label: (labels[count - 2] ?? `${count}× combo`) + "!" };
 }
@@ -47,7 +47,7 @@ function formatSliceCount(sliceCount: number): string {
 
 export function describeResolveStep(step: ResolveStep): string {
   const clear = step.events.find((event) => event.type === "clear");
-  if (clear !== undefined) return `Cake cleared +${clear.score}`;
+  if (clear !== undefined) { return `Cake cleared +${clear.score}`; }
   const sliceCount = step.events.reduce(
     (total, event) => total + (event.type === "transfer" ? event.sliceCount : 0),
     0,
@@ -57,18 +57,18 @@ export function describeResolveStep(step: ResolveStep): string {
 
 export function describeEvents(events: readonly GameEvent[]): string {
   const combo = getComboCelebration(events);
-  if (combo !== null) return `${combo.label} +${combo.points.toLocaleString()}`;
+  if (combo !== null) { return `${combo.label} +${combo.points.toLocaleString()}`; }
   const lastEvent = events.at(-1);
-  if (lastEvent === undefined) return DEFAULT_MESSAGE;
+  if (lastEvent === undefined) { return DEFAULT_MESSAGE; }
   return lastEvent.type === "clear"
     ? `Cake cleared +${lastEvent.score}`
     : formatSliceCount(lastEvent.sliceCount);
 }
 
 function describePresentation(presentation: Presentation, lastEvents: readonly GameEvent[]): string {
-  if (presentation.phase === "activate") return "Activating connected matching cakes…";
-  if (presentation.phase === "rotate") return "Aligning slices…";
-  if (presentation.phase === "settle") return describeEvents(lastEvents);
+  if (presentation.phase === "activate") { return "Activating connected matching cakes…"; }
+  if (presentation.phase === "rotate") { return "Aligning slices…"; }
+  if (presentation.phase === "settle") { return describeEvents(lastEvents); }
   const step = getPresentationStep(presentation);
   return step === undefined ? describeEvents(lastEvents) : describeResolveStep(step);
 }

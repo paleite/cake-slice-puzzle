@@ -1,17 +1,18 @@
-import { useState, type CSSProperties } from "react";
-import { diagnostics } from "../lib/diagnostics";
+import { type CSSProperties,useState } from "react";
+
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
-import { buildHudView } from "../presentation/hud-view";
+import { diagnostics } from "../lib/diagnostics";
 import { BOARD_VIEWBOX } from "../presentation/camera";
-import { rejectionMessage } from "../store/placement-queue";
+import { buildHudView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
+import { rejectionMessage } from "../store/placement-queue";
 import { GameBoard } from "./GameBoard";
 import { HudScores } from "./HudScores";
+import { PerformanceTracking } from "./PerformanceTracking";
 import { Plate } from "./Plate";
 import { Tray } from "./Tray";
-import { usePresentationDriver } from "./use-presentation-driver";
-import { PerformanceTracking } from "./PerformanceTracking";
 import { useCommitCount } from "./use-commit-count";
+import { usePresentationDriver } from "./use-presentation-driver";
 
 const HERO_PLATE: PlateType = {
   id: "hero",

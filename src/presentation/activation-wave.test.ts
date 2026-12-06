@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+
 import { createEmptySlots } from "../game/geometry";
 import { resolveBoard } from "../game/resolver";
 import type { CakeTypeId, GameState, SlotId } from "../game/types";
 import { buildActivationWave, buildPotentialActivationWave } from "./activation-wave";
 import { buildBoardView } from "./board-view";
 import { createPresentation, finishPresentationStep, getPresentationScore } from "./model";
-import { STEP_TIMING, getBeatDurationMs } from "./timing";
+import { getBeatDurationMs,STEP_TIMING } from "./timing";
 
 function state(plates: Partial<Record<SlotId, readonly CakeTypeId[]>>): GameState {
   return {

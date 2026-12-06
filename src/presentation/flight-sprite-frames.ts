@@ -1,7 +1,7 @@
 import type { CakeTypeId } from "../game/types";
-import { normalizeAngle } from "./plate-geometry";
 import { CAKE_HEIGHT, CAKE_RADIUS, sectorBoundary, SECTOR_DEGREES } from "./cake-geometry";
 import type { ObjectProjection } from "./camera";
+import { normalizeAngle } from "./plate-geometry";
 
 export const FLIGHT_ATLAS_CELL = 48;
 export const FLIGHT_ATLAS_WIDTH = 192;
@@ -23,6 +23,6 @@ export function flightSpriteAnchor(projection: ObjectProjection, rotation: numbe
  * Map the source angle labels to the nearest frame cyclically. */
 export function flightSpriteFrame(flavor: CakeTypeId, rotationDegrees: number): { row: number; column: number } | null {
   const row = flavor === "strawberry" ? 0 : flavor === "chocolate" ? 1 : null;
-  if (row === null || !Number.isFinite(rotationDegrees)) return null;
+  if (row === null || !Number.isFinite(rotationDegrees)) { return null; }
   return { row, column: nearestFlightFrameIndex(rotationDegrees, FLIGHT_ATLAS_FRAMES) };
 }

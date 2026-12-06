@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ResolutionScheduler, type ResolverCommand, type ResolverReply, type ResolverMetrics } from "./resolution-scheduler";
+import { ResolutionScheduler, type ResolverCommand, type ResolverMetrics,type ResolverReply } from "./resolution-scheduler";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const scheduler = new ResolutionScheduler((message: ResolverReply) => scope.postMessage(message));
@@ -11,9 +11,9 @@ let executionMs = 0;
 let maxSliceMs = 0;
 
 function flushMetrics(complete: boolean): void {
-  if (recordingId === null || slices === 0) return;
+  if (recordingId === null || slices === 0) { return; }
   const search = scheduler.takeMetrics();
-  if (search === null) return;
+  if (search === null) { return; }
   const message: ResolverMetrics = { type: "metrics", recordingId, requestId, slices, executionMs, maxSliceMs, search, cache: scheduler.stats, complete };
   scope.postMessage(message);
   slices = 0;
@@ -22,7 +22,7 @@ function flushMetrics(complete: boolean): void {
 }
 
 function scheduleWork(): void {
-  if (timer !== null) return;
+  if (timer !== null) { return; }
   timer = setTimeout(() => {
     timer = null;
     const started = performance.now();
@@ -33,9 +33,9 @@ function scheduleWork(): void {
       executionMs += elapsed;
       maxSliceMs = Math.max(maxSliceMs, elapsed);
       // Batch only during existing work; no extra timers or per-state messages.
-      if (!more || slices >= 64) flushMetrics(!more);
+      if (!more || slices >= 64) { flushMetrics(!more); }
     }
-    if (more) scheduleWork();
+    if (more) { scheduleWork(); }
   }, 0);
 }
 
@@ -46,7 +46,7 @@ scope.addEventListener("message", (event: MessageEvent<ResolverCommand & { recor
   scheduler.setMetricsEnabled(recordingId !== null);
   scheduler.dispatch(event.data);
   if (event.data.type === "cancel") {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) { clearTimeout(timer); }
     timer = null;
     return;
   }

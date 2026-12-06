@@ -3,7 +3,7 @@
 export function mountDiagnosticLauncher(): void {
   document.body.style.cssText = "margin:0;background:#fff7ed;color:#3d2926;font:16px/1.5 system-ui;";
   const root = document.getElementById("root");
-  if (root === null) return;
+  if (root === null) { return; }
   root.style.cssText = "max-width:28rem;margin:auto;padding:20px;box-sizing:border-box;";
   const heading = document.createElement("h1");
   heading.textContent = "Rendering options";
@@ -19,7 +19,7 @@ export function mountDiagnosticLauncher(): void {
     const link = document.createElement("a");
     const destination = new URL(window.location.href);
     destination.search = search;
-    if (new URLSearchParams(window.location.search).get("debug") === "1") destination.searchParams.set("debug", "1");
+    if (new URLSearchParams(window.location.search).get("debug") === "1") { destination.searchParams.set("debug", "1"); }
     destination.hash = "";
     link.href = destination.href;
     link.textContent = label;

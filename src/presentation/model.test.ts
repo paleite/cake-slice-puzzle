@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { createEmptySlots } from "../game/geometry";
 import type { ClearEvent, GameState, ResolveStep, TransferEvent } from "../game/types";
 import {

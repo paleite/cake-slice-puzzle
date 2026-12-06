@@ -1,11 +1,13 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { registerGameOffline } from "./lib/offline-registration";
-import { debugCount } from "./lib/performance-debug";
-import { isPageSuspended } from "./lib/page-lifecycle";
+import "./styles.css";
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
 import { App } from "./App";
 import { diagnostics } from "./lib/diagnostics";
-import "./styles.css";
+import { registerGameOffline } from "./lib/offline-registration";
+import { isPageSuspended } from "./lib/page-lifecycle";
+import { debugCount } from "./lib/performance-debug";
 
 // Set the CSS flags before the first React render.
 document.documentElement.dataset.renderProfile = diagnostics.profile;
@@ -21,9 +23,9 @@ document.documentElement.dataset.viewport = diagnostics.noViewportSync ? "css" :
 let lastAppHeight: number | undefined;
 function syncAppHeight() {
   debugCount("viewport.events");
-  if (isPageSuspended()) return;
+  if (isPageSuspended()) { return; }
   const height = Math.round(window.visualViewport?.height ?? window.innerHeight);
-  if (height === lastAppHeight) return;
+  if (height === lastAppHeight) { return; }
   lastAppHeight = height;
   document.documentElement.style.setProperty("--app-height", `${height}px`);
   debugCount("viewport.writes");
@@ -49,9 +51,9 @@ if (!diagnostics.noViewportSync) {
 const disposeOfflineRegistration = registerGameOffline(!diagnostics.noServiceWorker, diagnostics.debug);
 import.meta.hot?.dispose(disposeOfflineRegistration);
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
     <App />
-  </React.StrictMode>,
+  </StrictMode>,
 );
 

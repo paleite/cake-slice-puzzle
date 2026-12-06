@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { preparePlacement, finishPlacement, placePlate } from "../game/game";
+
+import { finishPlacement, placePlate,preparePlacement } from "../game/game";
 import { createEmptySlots } from "../game/geometry";
-import { prioritizePlacements, resolutionKey, hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
-import { generateSurvivableTray } from "../game/survivable-generator";
 import { resolvePlacement } from "../game/placement";
+import { hasMatchingNeighbor, prioritizePlacements, resolutionKey, type ResolutionRequest } from "../game/resolution-request";
 import { planResolution, searchResolution } from "../game/resolver";
+import { generateSurvivableTray } from "../game/survivable-generator";
 import type { CakeTypeId, GameState, Plate, SlotId } from "../game/types";
 import { ResolutionScheduler, type ResolverReply } from "./resolution-scheduler";
 
@@ -26,7 +27,7 @@ function fixture(): GameState {
 
 function request(game: GameState, plateId: string, targetSlotId: SlotId): ResolutionRequest {
   const startState = preparePlacement(game, plateId, targetSlotId);
-  if (startState === null) throw new Error("Invalid fixture");
+  if (startState === null) { throw new Error("Invalid fixture"); }
   return { startState, targetSlotId };
 }
 

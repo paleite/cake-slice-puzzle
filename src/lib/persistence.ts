@@ -1,9 +1,10 @@
-import { beginMeasure, endMeasure } from "./performance-recorder";
-import { debugCount } from "./performance-debug";
 import { z } from "zod";
+
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
 import { CAKE_TYPES, type GameState, type SlotId } from "../game/types";
+import { debugCount } from "./performance-debug";
+import { beginMeasure, endMeasure } from "./performance-recorder";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
 const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
@@ -30,9 +31,9 @@ const gameStateSchema = z.object({
 export function loadGame(): GameState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return null;
+    if (raw === null) { return null; }
     const result = gameStateSchema.safeParse(JSON.parse(raw));
-    if (!result.success) return null;
+    if (!result.success) { return null; }
     return { ...result.data, status: result.data.status === "resolving" ? "playing" : result.data.status };
   } catch {
     return null;
@@ -43,7 +44,7 @@ export function saveGame(state: GameState): void {
   const span = beginMeasure();
   try {
     const serialized = JSON.stringify(state);
-    if (localStorage.getItem(STORAGE_KEY) === serialized) return;
+    if (localStorage.getItem(STORAGE_KEY) === serialized) { return; }
     localStorage.setItem(STORAGE_KEY, serialized);
     debugCount("storage.gameWrites");
     debugCount("storage.gameCharacters", serialized.length);
@@ -55,7 +56,7 @@ export function saveGame(state: GameState): void {
 export function loadHighScore(): number {
   try {
     const raw = localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
-    if (raw === null) return 0;
+    if (raw === null) { return 0; }
     const result = gameStateSchema.shape.score.safeParse(JSON.parse(raw));
     return result.success ? result.data : 0;
   } catch {

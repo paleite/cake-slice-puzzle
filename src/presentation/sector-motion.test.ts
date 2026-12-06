@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import { CAKE_TYPES, type CakeTypeId, type Slice } from "../game/types";
 import { positionedSectors, positionedSegments, SECTOR_COUNT, SECTOR_DEGREES, visibleSectors } from "./cake-geometry";
-import { getArrivalMotion, getDepartureMotion, getOutgoingSectorIndexes, interpolateSectorOffsets } from "./sector-motion";
 import { sortSlicesByType } from "./plate-geometry";
+import { getArrivalMotion, getDepartureMotion, getOutgoingSectorIndexes, interpolateSectorOffsets } from "./sector-motion";
 
 function slices(types: readonly CakeTypeId[]): Slice[] {
   return sortSlicesByType(types.map((cakeTypeId) => ({ cakeTypeId })));

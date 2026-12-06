@@ -1,12 +1,12 @@
-import { beginMeasure, endMeasure, recordBreadcrumb, recordCount, recordGauge, recordingId } from "../lib/performance-recorder";
+import { resolvePlacement } from "../game/placement";
+import type { ResolutionRequest } from "../game/resolution-request";
+import { planResolution } from "../game/resolver";
+import { type GeneratedTray,generateSurvivableTray } from "../game/survivable-generator";
+import type { GameState } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
 import { debugCount, debugIssue } from "../lib/performance-debug";
-import { resolvePlacement } from "../game/placement";
-import { generateSurvivableTray, type GeneratedTray } from "../game/survivable-generator";
-import { planResolution } from "../game/resolver";
-import type { ResolutionRequest } from "../game/resolution-request";
-import type { GameState } from "../game/types";
-import { ResolutionScheduler, type CachedPlan, type ResolverCommand, type ResolverReply, type ResolverMetrics } from "./resolution-scheduler";
+import { beginMeasure, endMeasure, recordBreadcrumb, recordCount, recordGauge, recordingId } from "../lib/performance-recorder";
+import { type CachedPlan, ResolutionScheduler, type ResolverCommand, type ResolverMetrics,type ResolverReply } from "./resolution-scheduler";
 
 type Pending = {
   id: number;
@@ -46,7 +46,7 @@ export function createResolverClient(
       worker = null;
       debugCount("worker.terminated");
     }
-    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    if (fallbackTimer !== null) { clearTimeout(fallbackTimer); }
     fallbackTimer = null;
     fallbackScheduler = null;
   }
@@ -59,13 +59,13 @@ export function createResolverClient(
     }
     pending = null;
     debugCount("resolve.completed");
-    if (reply.refill === undefined) current.complete(reply.candidates);
-    else current.complete(reply.candidates, reply.refill);
+    if (reply.refill === undefined) { current.complete(reply.candidates); }
+    else { current.complete(reply.candidates, reply.refill); }
   }
 
   function fallback(): void {
     const current = pending;
-    if (current === null || suspended || disposed || fallbackScheduler !== null) return;
+    if (current === null || suspended || disposed || fallbackScheduler !== null) { return; }
     debugCount("resolve.fallback");
     // Pure Node callers retain synchronous semantics. In a browser the same
     // scheduler yields between quanta, and can be cancelled or suspended.
@@ -85,7 +85,7 @@ export function createResolverClient(
     scheduler.setMetricsEnabled(fallbackRecordingId !== null);
     const run = () => {
       fallbackTimer = null;
-      if (suspended || disposed || owner !== generation || fallbackScheduler !== scheduler) return;
+      if (suspended || disposed || owner !== generation || fallbackScheduler !== scheduler) { return; }
       const started = performance.now();
       const more = scheduler.runSlice(256, () => performance.now() >= started + 4);
       debugCount("fallback.slices");
@@ -95,20 +95,20 @@ export function createResolverClient(
         const metrics = scheduler.takeMetrics();
         if (metrics !== null) {
           for (const [name, value] of Object.entries(metrics)) {
-            if (name === "peakVisitedStates") recordGauge("fallback." + name, value);
-            else recordCount("fallback." + name, value);
+            if (name === "peakVisitedStates") { recordGauge("fallback." + name, value); }
+            else { recordCount("fallback." + name, value); }
           }
         }
       }
-      if (owner !== generation || fallbackScheduler !== scheduler) return;
-      if (more) fallbackTimer = setTimeout(run, 0);
-      else fallbackScheduler = null;
+      if (owner !== generation || fallbackScheduler !== scheduler) { return; }
+      if (more) { fallbackTimer = setTimeout(run, 0); }
+      else { fallbackScheduler = null; }
     };
     fallbackTimer = setTimeout(run, 0);
   }
 
   function fail(owner: number): void {
-    if (owner !== generation || disposed || suspended) return;
+    if (owner !== generation || disposed || suspended) { return; }
     unavailable = true;
     debugIssue("WORKER_FAILURE", "Resolution worker failed; using exact cooperative fallback.");
     stopTransport();
@@ -116,29 +116,31 @@ export function createResolverClient(
   }
 
   function send(command: ResolverCommand): boolean {
-    if (unavailable || suspended || disposed || typeof Worker === "undefined") return false;
+    if (unavailable || suspended || disposed || typeof Worker === "undefined") { return false; }
     try {
       if (worker === null) {
         const owner = ++generation;
         worker = createWorker();
         debugCount("worker.started");
         worker.addEventListener("message", (event: MessageEvent<ResolverReply | ResolverMetrics>) => {
-          if (owner !== generation || suspended || disposed) return;
+          if (owner !== generation || suspended || disposed) { return; }
           if (event.data.type === "metrics") {
             const metrics = event.data;
-            if (recordingId() !== metrics.recordingId) return;
+            if (recordingId() !== metrics.recordingId) { return; }
             recordCount("worker.slices", metrics.slices, metrics.recordingId, "worker");
             recordCount("worker.executionMs", metrics.executionMs, metrics.recordingId, "worker");
             recordGauge("worker.maxSliceMs", metrics.maxSliceMs, metrics.recordingId, "worker");
             for (const [name, value] of Object.entries(metrics.search)) {
-              if (name === "peakVisitedStates") recordGauge("worker." + name, value, metrics.recordingId, "worker");
-              else recordCount("worker." + name, value, metrics.recordingId, "worker");
+              if (name === "peakVisitedStates") { recordGauge("worker." + name, value, metrics.recordingId, "worker"); }
+              else { recordCount("worker." + name, value, metrics.recordingId, "worker"); }
             }
-            for (const [name, value] of Object.entries(metrics.cache)) recordGauge("worker.cache." + name, value, metrics.recordingId, "worker");
+            for (const [name, value] of Object.entries(metrics.cache)) { recordGauge("worker.cache." + name, value, metrics.recordingId, "worker"); }
             recordBreadcrumb("worker.batch", { requestId: metrics.requestId, slices: metrics.slices, executionMs: Math.round(metrics.executionMs * 1000) / 1000, planIterations: metrics.search.planIterations, refillIterations: metrics.search.refillIterations, planMs: Math.round(metrics.search.planElapsedMs * 1000) / 1000, refillMs: Math.round(metrics.search.refillElapsedMs * 1000) / 1000, peakVisited: metrics.search.peakVisitedStates, complete: metrics.complete });
             return;
           }
-          if (event.data.type === "resolved") deliver(event.data);
+          // Worker messages cross a runtime boundary; the static reply union is not a runtime validator.
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Retain the unknown-discriminant guard; revalidate if a runtime protocol parser is introduced.
+          if (event.data.type === "resolved") { deliver(event.data); }
         });
         worker.addEventListener("error", () => fail(owner));
         worker.addEventListener("messageerror", () => fail(owner));
@@ -156,41 +158,41 @@ export function createResolverClient(
   }
 
   function startPending(): void {
-    if (pending === null || suspended || disposed) return;
-    if (!send({ type: "resolve", id: pending.id, request: pending.request })) fallback();
+    if (pending === null || suspended || disposed) { return; }
+    if (!send({ type: "resolve", id: pending.id, request: pending.request })) { fallback(); }
   }
 
   return {
     schedule(game, selectedPlateId) {
-      if (!speculationEnabled || suspended || disposed) return;
+      if (!speculationEnabled || suspended || disposed) { return; }
       send({ type: "schedule", game, selectedPlateId });
     },
     resolve(request, complete) {
-      if (disposed) return;
-      if (pending !== null) stopTransport();
+      if (disposed) { return; }
+      if (pending !== null) { stopTransport(); }
       pending = { id: ++nextId, request, complete };
       debugCount("resolve.requested");
       startPending();
     },
     cancel() {
-      if (pending !== null) debugCount("resolve.cancelled");
+      if (pending !== null) { debugCount("resolve.cancelled"); }
       pending = null;
       stopTransport();
     },
     suspend() {
-      if (suspended || disposed) return;
+      if (suspended || disposed) { return; }
       suspended = true;
       debugCount("lifecycle.suspended");
       stopTransport();
     },
     resume() {
-      if (!suspended || disposed) return;
+      if (!suspended || disposed) { return; }
       suspended = false;
       debugCount("lifecycle.resumed");
       startPending();
     },
     dispose() {
-      if (disposed) return;
+      if (disposed) { return; }
       disposed = true;
       pending = null;
       stopTransport();

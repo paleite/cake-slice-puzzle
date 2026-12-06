@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
+
 import { getAdjacentSlotIds, SLOT_LAYOUT } from "../game/geometry";
 import { CAKE_TYPES } from "../game/types";
+import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, sectorBoundary, SECTOR_DEGREES } from "./cake-geometry";
 import { BOARD_VIEWBOX, CENTER_WORLD_POSITION, createObjectProjection, getSlotWorldPosition, interpolateWorldPosition, type ObjectProjection } from "./camera";
-import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, SECTOR_DEGREES, sectorBoundary } from "./cake-geometry";
 import { flightEase, flightLift, flightSpinTo } from "./flight-motion";
 import { flightSpriteAnchor, nearestFlightFrameIndex } from "./flight-sprite-frames";
 import { getDirectionDegrees, normalizeAngle } from "./plate-geometry";
@@ -50,7 +51,7 @@ function residuals(reference: readonly Point[], approximation: readonly Point[])
 }
 function maxLength(points: readonly Point[]): number {
   let maximumSquared = 0;
-  for (const { x, y } of points) maximumSquared = Math.max(maximumSquared, x * x + y * y);
+  for (const { x, y } of points) { maximumSquared = Math.max(maximumSquared, x * x + y * y); }
   return Math.sqrt(maximumSquared);
 }
 function maxDifference(left: readonly Point[], right: readonly Point[]): number {
@@ -74,7 +75,7 @@ function convexHull(points: readonly Point[]): Point[] {
   function half(sequence: readonly Point[]): Point[] {
     const result: Point[] = [];
     for (const point of sequence) {
-      while (result.length >= 2 && cross(result[result.length - 2], result[result.length - 1], point) <= 0) result.pop();
+      while (result.length >= 2 && cross(result[result.length - 2], result[result.length - 1], point) <= 0) { result.pop(); }
       result.push(point);
     }
     return result;
@@ -103,7 +104,7 @@ function intersectConvex(subject: readonly Point[], clip: readonly Point[]): Poi
         const fraction = previousDistance / (previousDistance - distance);
         output.push({ x: previous.x + (point.x - previous.x) * fraction, y: previous.y + (point.y - previous.y) * fraction });
       }
-      if (inside) output.push(point);
+      if (inside) { output.push(point); }
       previous = point;
       previousDistance = distance;
     }
@@ -167,7 +168,7 @@ function calibrate(frameCounts: readonly number[], trajectoryStride = 1) {
         normalizeAngle(getDirectionDegrees(to, getSlotWorldPosition(donor)) - SECTOR_DEGREES / 2 + offset))))].sort((left, right) => left - right);
       const anglePairs = starts.flatMap(start => ends.map(end => ({ start, end: flightSpinTo(start, end) })));
       for (const [trajectoryIndex, { start, end }] of anglePairs.entries()) {
-        if (trajectoryIndex % trajectoryStride !== 0) continue;
+        if (trajectoryIndex % trajectoryStride !== 0) { continue; }
         trajectories++;
         maxSpinDegrees = Math.max(maxSpinDegrees, Math.abs(end - start));
         const previous = new Map<number, Point[]>();
@@ -185,7 +186,7 @@ function calibrate(frameCounts: readonly number[], trajectoryStride = 1) {
           // Deterministic silhouette subset; body error and jump metrics use
           // every pose. Sample every 12th trajectory and ninth time sample.
           const referenceHull = trajectoryIndex % 12 === 0 && sampleIndex % 9 === 0 ? convexHull(exact.points) : null;
-          if (referenceHull !== null) silhouetteSamples++;
+          if (referenceHull !== null) { silhouetteSamples++; }
           for (const item of candidates) {
             const frameIndex = nearestFlightFrameIndex(rotation, item.frameCount);
             const quantizedRotation = frameIndex * 360 / item.frameCount;
@@ -205,13 +206,13 @@ function calibrate(frameCounts: readonly number[], trajectoryStride = 1) {
               item.fixedEndpointError.push(fixedError);
             }
             const prior = previous.get(item.frameCount);
-            if (prior !== undefined) item.residualJump120.push(maxDifference(residual, prior));
+            if (prior !== undefined) { item.residualJump120.push(maxDifference(residual, prior)); }
             previous.set(item.frameCount, residual);
             // Every other 120Hz sample, plus the exact endpoint, gives the
             // corresponding ideal 60Hz cadence. Residual jump excludes true motion.
             if (sampleIndex % 2 === 0 || sampleIndex === timeSamples.length - 1) {
               const prior60 = previous60.get(item.frameCount);
-              if (prior60 !== undefined) item.residualJump60.push(maxDifference(residual, prior60));
+              if (prior60 !== undefined) { item.residualJump60.push(maxDifference(residual, prior60)); }
               previous60.set(item.frameCount, residual);
             }
             if (referenceHull !== null) {
@@ -228,7 +229,7 @@ function calibrate(frameCounts: readonly number[], trajectoryStride = 1) {
   for (let rotation = 0; rotation < 360; rotation++) {
     const frame = relativeBody(centerProjection, rotation, 0);
     minCenterScale = Math.min(minCenterScale, frame.scale);
-    for (const point of frame.points) bodyHalfExtent = Math.max(bodyHalfExtent, Math.abs(point.x), Math.abs(point.y));
+    for (const point of frame.points) { bodyHalfExtent = Math.max(bodyHalfExtent, Math.abs(point.x), Math.abs(point.y)); }
   }
   const rows = candidates.map(item => ({
     frames: item.frameCount,
@@ -309,9 +310,12 @@ describe("flight atlas calibration", () => {
     expect(result.poses).toBe(200880);
     expect(result.silhouetteSamples).toBe(1860);
     expect(result.maxSpinDegrees).toBe(390);
-    const baseline = result.rows.find(row => row.frames === 4)!;
-    const phone = result.rows.find(row => row.frames === 120)!;
-    const desktop = result.rows.find(row => row.frames === 360)!;
+    const baseline = result.rows.find(row => row.frames === 4);
+    assert(baseline !== undefined);
+    const phone = result.rows.find(row => row.frames === 120);
+    assert(phone !== undefined);
+    const desktop = result.rows.find(row => row.frames === 360);
+    assert(desktop !== undefined);
     expect(baseline.angular.max).toBeGreaterThan(15);
     expect(phone.angular.max * 780 / BOARD_VIEWBOX.width).toBeLessThan(1);
     expect(desktop.angular.max * 1700 / BOARD_VIEWBOX.width).toBeLessThan(1);

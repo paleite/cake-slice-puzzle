@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { GAME_CONFIG } from "./config";
+
 import { isCompletePlate } from "./completion";
-import { createEmptySlots } from "./geometry";
+import { GAME_CONFIG } from "./config";
 import { createNewGame, finishPlacement, preparePlacement } from "./game";
+import { createEmptySlots } from "./geometry";
+import { randomInteger } from "./random";
 import { planResolution, replayResolution, resolveBoard } from "./resolver";
 import { CAKE_TYPES, type CakeTypeId, type GameState, type Plate, type SlotId } from "./types";
-import { randomInteger } from "./random";
 
 function plate(id: string, flavors: readonly CakeTypeId[]): Plate {
   return { id, slices: flavors.map((cakeTypeId) => ({ cakeTypeId })) };
@@ -29,7 +30,7 @@ function objective(game: GameState): readonly [number, number, number] {
 
 function compare(left: readonly number[], right: readonly number[]): number {
   for (let index = 0; index < left.length; index++) {
-    if (left[index] !== right[index]) return left[index] - right[index];
+    if (left[index] !== right[index]) { return left[index] - right[index]; }
   }
   return 0;
 }
@@ -74,7 +75,7 @@ function referenceSearch(initial: GameState, origin: SlotId) {
         total += quantity;
         concentration += quantity * quantity;
       }
-      if (total === 0) empty++;
+      if (total === 0) { empty++; }
     }
     return [clears, empty, concentration];
   }
@@ -89,34 +90,34 @@ function referenceSearch(initial: GameState, origin: SlotId) {
   while (frontier.length > 0) {
     const nextFrontier: ReferenceNode[] = [];
     for (const { board, clears, cost, key: currentKey } of frontier) {
-      if (visited.get(currentKey) !== cost) continue;
+      if (visited.get(currentKey) !== cost) { continue; }
       const score = measure(board, clears);
       if (compare(score, best) > 0 || (compare(score, best) === 0 && compare(cost, bestCost) < 0)) {
         best = score;
         bestCost = cost;
       }
-      if (originIndex < 0) continue;
+      if (originIndex < 0) { continue; }
       const totals = occupied.map((_, slot) => {
         let total = 0;
-        for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) total += board[slot * flavorCountPerSlot + flavor];
+        for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) { total += board[slot * flavorCountPerSlot + flavor]; }
         return total;
       });
       for (let flavor = 0; flavor < flavorCountPerSlot; flavor++) {
         const count = (slot: number) => board[slot * flavorCountPerSlot + flavor];
-        if (count(originIndex) === 0) continue;
+        if (count(originIndex) === 0) { continue; }
         const component = [originIndex];
         for (const member of component) {
           for (const neighbor of neighbors[member]) {
-            if (!component.includes(neighbor) && count(neighbor) > 0) component.push(neighbor);
+            if (!component.includes(neighbor) && count(neighbor) > 0) { component.push(neighbor); }
           }
         }
         for (const target of component) {
           const capacity = 6 - totals[target];
-          if (capacity === 0) continue;
+          if (capacity === 0) { continue; }
           const matching = count(target);
           const pure = matching === totals[target];
           const donors = neighbors[target].filter((source) => component.includes(source));
-          if (donors.length === 0) continue;
+          if (donors.length === 0) { continue; }
           const next = board.slice();
           const targetOffset = target * flavorCountPerSlot + flavor;
           // Enumerate the Cartesian product of donor quantities, rejecting
@@ -133,7 +134,7 @@ function referenceSearch(initial: GameState, origin: SlotId) {
               next[offset] = available;
               return;
             }
-            if (quantity === 0) return;
+            if (quantity === 0) { return; }
             const completed = pure && matching + quantity === 6;
             next[targetOffset] = completed ? 0 : matching + quantity;
             const nextKey = boardKey(next);
@@ -165,16 +166,16 @@ function replayCost(initial: GameState, result: ReturnType<typeof resolveBoard>,
   let before = initial;
   for (const step of result.steps) {
     const transfers = step.events.filter((event) => event.type === "transfer");
-    if (transfers.length > 0) cost[0]++;
+    if (transfers.length > 0) { cost[0]++; }
     for (const event of transfers) {
       const source = before.slots.find((slot) => slot.id === event.sourceSlotId);
       const target = before.slots.find((slot) => slot.id === event.targetSlotId);
-      if (source === undefined || target === undefined || target.plate === null) throw new Error("Missing transfer endpoint");
+      if (source === undefined || target === undefined || target.plate === null) { throw new Error("Missing transfer endpoint"); }
       const matching = flavorCount(target, event.cakeTypeId);
       cost[1] += event.sliceCount;
-      if (matching !== target.plate.slices.length) cost[2] += event.sliceCount;
-      if (flavorCount(source, event.cakeTypeId) > matching) cost[3] += event.sliceCount;
-      if (target.id === origin) cost[4] += event.sliceCount;
+      if (matching !== target.plate.slices.length) { cost[2] += event.sliceCount; }
+      if (flavorCount(source, event.cakeTypeId) > matching) { cost[3] += event.sliceCount; }
+      if (target.id === origin) { cost[4] += event.sliceCount; }
     }
     before = step.state;
   }
@@ -187,7 +188,7 @@ describe("optimal resolution search", () => {
     const compositions: CakeTypeId[][] = [];
     for (let orange = 0; orange <= 6; orange++) {
       for (let mint = 0; mint <= 6 - orange; mint++) {
-        if (orange + mint === 0) continue;
+        if (orange + mint === 0) { continue; }
         compositions.push([...Array<CakeTypeId>(orange).fill("orange"), ...Array<CakeTypeId>(mint).fill("mint")]);
       }
     }
@@ -308,7 +309,7 @@ describe("optimal resolution search", () => {
         selectionSeed = trayChoice.seed;
         const target = empty[slotChoice.value];
         const placed = preparePlacement(game, game.tray[trayChoice.value].id, target.id);
-        if (placed === null) throw new Error("Invalid seeded placement");
+        if (placed === null) { throw new Error("Invalid seeded placement"); }
         const started = performance.now();
         const plan = planResolution(placed, target.id);
         const duration = performance.now() - started;
@@ -323,16 +324,16 @@ describe("optimal resolution search", () => {
         for (const step of result.steps) {
           const transferred = new Map<SlotId, number>();
           for (const event of step.events) {
-            if (event.type !== "transfer") continue;
+            if (event.type !== "transfer") { continue; }
             const source = before.slots.find((slot) => slot.id === event.sourceSlotId);
-            const target = before.slots.find((slot) => slot.id === event.targetSlotId);
-            if (source === undefined || target === undefined || target.plate === null) throw new Error("Missing transfer endpoint");
-            expect(adjacent(source, target)).toBe(true);
+            const transferTarget = before.slots.find((slot) => slot.id === event.targetSlotId);
+            if (source === undefined || transferTarget === undefined || transferTarget.plate === null) { throw new Error("Missing transfer endpoint"); }
+            expect(adjacent(source, transferTarget)).toBe(true);
             expect(flavorCount(source, event.cakeTypeId)).toBeGreaterThanOrEqual(event.sliceCount);
-            expect(flavorCount(target, event.cakeTypeId)).toBeGreaterThan(0);
-            const received = (transferred.get(target.id) ?? 0) + event.sliceCount;
-            transferred.set(target.id, received);
-            expect(target.plate.slices.length + received).toBeLessThanOrEqual(6);
+            expect(flavorCount(transferTarget, event.cakeTypeId)).toBeGreaterThan(0);
+            const received = (transferred.get(transferTarget.id) ?? 0) + event.sliceCount;
+            transferred.set(transferTarget.id, received);
+            expect(transferTarget.plate.slices.length + received).toBeLessThanOrEqual(6);
           }
           for (const flavor of CAKE_TYPES) {
             const count = (value: GameState) => value.slots.reduce((total, slot) =>

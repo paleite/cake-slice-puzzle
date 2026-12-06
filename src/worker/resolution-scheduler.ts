@@ -1,7 +1,7 @@
-import { prioritizePlacements, resolutionKey, type ResolutionRequest } from "../game/resolution-request";
-import { searchResolution, type ResolutionPlan } from "../game/resolver";
 import { resolvePlacement } from "../game/placement";
-import { searchSurvivableTray, SURVIVAL_POLICY, type GeneratedTray } from "../game/survivable-generator";
+import { prioritizePlacements, resolutionKey, type ResolutionRequest } from "../game/resolution-request";
+import { type ResolutionPlan,searchResolution } from "../game/resolver";
+import { type GeneratedTray,searchSurvivableTray, SURVIVAL_POLICY } from "../game/survivable-generator";
 import type { MergeCandidate } from "../game/transfers";
 import type { GameState } from "../game/types";
 
@@ -33,7 +33,7 @@ function refillKey(request: ResolutionRequest): string {
 
 function* searchRefill(request: ResolutionRequest, candidates: CachedPlan): Generator<number, GeneratedTray | null, void> {
   const { state } = resolvePlacement(request.startState, request.targetSlotId, candidates);
-  if (state.status !== 'playing') return null;
+  if (state.status !== 'playing') { return null; }
   return (yield* searchSurvivableTray(state)).generated;
 }
 
@@ -70,7 +70,7 @@ export class ResolutionScheduler {
   }
   takeMetrics(): SearchMetrics | null {
     const result = this.metrics;
-    if (result !== null) this.setMetricsEnabled(true);
+    if (result !== null) { this.setMetricsEnabled(true); }
     return result;
   }
 
@@ -109,7 +109,7 @@ export class ResolutionScheduler {
   }
 
   private nextRequest(): ScheduledRequest | undefined {
-    if (this.urgent !== null) return this.urgent;
+    if (this.urgent !== null) { return this.urgent; }
     return this.speculative.find(({ key }) => !this.finishedSpeculation.has(key));
   }
 
@@ -119,7 +119,7 @@ export class ResolutionScheduler {
 
   private readCache(key: string): CachedPlan | undefined {
     const entry = this.completed.get(key);
-    if (entry === undefined) return undefined;
+    if (entry === undefined) { return undefined; }
     this.completed.delete(key);
     this.completed.set(key, entry);
     return entry.candidates;
@@ -132,11 +132,11 @@ export class ResolutionScheduler {
       this.completedWeight -= existing.weight;
       this.completed.delete(key);
     }
-    if (weight > this.limits.completedWeight || this.limits.completedPlans === 0) return;
+    if (weight > this.limits.completedWeight || this.limits.completedPlans === 0) { return; }
     this.completed.set(key, { candidates, weight });
     this.completedWeight += weight;
     for (const [oldKey, entry] of this.completed) {
-      if (this.completed.size <= this.limits.completedPlans && this.completedWeight <= this.limits.completedWeight) break;
+      if (this.completed.size <= this.limits.completedPlans && this.completedWeight <= this.limits.completedWeight) { break; }
       this.completed.delete(oldKey);
       this.completedWeight -= entry.weight;
     }
@@ -147,7 +147,7 @@ export class ResolutionScheduler {
     let count = suspended.length;
     let states = suspended.reduce((sum, [, checkpoint]) => sum + checkpoint.visited, 0);
     for (const [key, checkpoint] of suspended) {
-      if (count <= this.limits.suspendedSearches && states <= this.limits.suspendedStates) break;
+      if (count <= this.limits.suspendedSearches && states <= this.limits.suspendedStates) { break; }
       checkpoint.search.return({ candidates: [], visitedStates: 0, expandedStates: 0 });
       this.checkpoints.delete(key);
       count--;
@@ -192,9 +192,9 @@ export class ResolutionScheduler {
     let timedPhase: "planElapsedMs" | "refillElapsedMs" | null = null;
     let phaseStarted = 0;
     function timePhase(next: typeof timedPhase): void {
-      if (metrics === null || timedPhase === next) return;
+      if (metrics === null || timedPhase === next) { return; }
       const at = performance.now();
-      if (timedPhase !== null) metrics[timedPhase] += at - phaseStarted;
+      if (timedPhase !== null) { metrics[timedPhase] += at - phaseStarted; }
       timedPhase = next;
       phaseStarted = at;
     }
@@ -213,14 +213,14 @@ export class ResolutionScheduler {
           const checkpoint = this.refillCheckpoint;
           const result = checkpoint.search.next();
           iterations++;
-          if (this.metrics !== null) this.metrics.refillIterations++;
+          if (this.metrics !== null) { this.metrics.refillIterations++; }
           if (result.done) {
             this.refillCheckpoint = null;
             const capacity = Math.min(20, this.limits.completedPlans);
             if (capacity > 0) {
               this.refills.set(checkpoint.key, result.value);
               for (const oldKey of this.refills.keys()) {
-                if (this.refills.size <= capacity) break;
+                if (this.refills.size <= capacity) { break; }
                 this.refills.delete(oldKey);
               }
             }
@@ -231,15 +231,13 @@ export class ResolutionScheduler {
         timePhase("planElapsedMs");
         const cached = this.readCache(key);
         if (cached !== undefined) {
-          if (this.metrics !== null) this.metrics.planCacheHits++;
+          if (this.metrics !== null) { this.metrics.planCacheHits++; }
           this.completePlan(scheduled, cached);
           iterations++;
           continue;
         }
         let checkpoint = this.checkpoints.get(key);
-        if (checkpoint === undefined) {
-          checkpoint = { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
-        }
+        checkpoint ??= { search: this.createSearch(request.startState, request.targetSlotId), visited: 0 };
         // Map insertion order is the LRU order for suspended searches.
         this.checkpoints.delete(key);
         this.checkpoints.set(key, checkpoint);

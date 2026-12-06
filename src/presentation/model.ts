@@ -20,7 +20,7 @@ export function createPresentation(
   startState: GameState,
   steps: readonly ResolveStep[],
 ): Presentation | null {
-  if (steps.length === 0) return null;
+  if (steps.length === 0) { return null; }
   return {
     id,
     placedSlotId,
@@ -32,11 +32,11 @@ export function createPresentation(
 }
 
 export function finishPresentationStep(presentation: Presentation): Presentation | null {
-  if (presentation.phase === "activate") return { ...presentation, phase: "rotate" };
+  if (presentation.phase === "activate") { return { ...presentation, phase: "rotate" }; }
   if (presentation.phase === "rotate") {
     return { ...presentation, phase: "resolve" };
   }
-  if (presentation.phase === "settle") return null;
+  if (presentation.phase === "settle") { return null; }
 
   const nextIndex = presentation.index + 1;
   if (nextIndex >= presentation.steps.length) {
@@ -59,13 +59,13 @@ export function getPresentationFrame(presentation: Presentation): GameState {
   if (presentation.phase === "settle") {
     return presentation.steps.at(-1)?.state ?? presentation.startState;
   }
-  if (presentation.index === 0) return presentation.startState;
+  if (presentation.index === 0) { return presentation.startState; }
   return presentation.steps[presentation.index - 1]?.state ?? presentation.startState;
 }
 
 function getResolvedStepCount(presentation: Presentation): number {
-  if (presentation.phase === "resolve") return presentation.index + 1;
-  if (presentation.phase === "settle") return presentation.steps.length;
+  if (presentation.phase === "resolve") { return presentation.index + 1; }
+  if (presentation.phase === "settle") { return presentation.steps.length; }
   return presentation.index;
 }
 
@@ -88,6 +88,6 @@ export function getGamePhase(
   status: GameState["status"],
   presentation: Presentation | null,
 ): GamePhase {
-  if (presentation !== null) return "presenting";
+  if (presentation !== null) { return "presenting"; }
   return status === "game-over" ? "complete" : "idle";
 }

@@ -1,28 +1,29 @@
-import { beginMeasure, endMeasure } from "../lib/performance-recorder";
 import { Container, Graphics } from "pixi.js";
-import { debugCount } from "../lib/performance-debug";
+
+import { isCompletePlate } from "../game/completion";
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
-import { isCompletePlate } from "../game/completion";
-import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
-import { drawArtShapes } from "./pixi-cake-details";
-import { sampleClearPose } from "./clear-motion";
-import { ART_ORIGIN, createObjectProjection, getBoardPosition, interpolateWorldPosition, type ObjectProjection } from "../presentation/camera";
+import type { SlotId } from "../game/types";
+import { debugCount } from "../lib/performance-debug";
+import { beginMeasure, endMeasure } from "../lib/performance-recorder";
 import { boardPath } from "../presentation/board-tabletop";
 import type { BoardView } from "../presentation/board-view";
 import {
-  CAKE_HEIGHT, CAKE_RADIUS, CREAM_BOTTOM, CREAM_TOP, FROSTING_BOTTOM, createCakeGeometry,
-  positionedSectors, positionedSegments, visibleCutFaces, visibleOuterArcs, visibleSectors,
-  sectorsTouch, type CakeSector,
+  CAKE_HEIGHT, CAKE_RADIUS, type CakeSector,
+CREAM_BOTTOM, CREAM_TOP, createCakeGeometry,
+FROSTING_BOTTOM,   positionedSectors, positionedSegments,   sectorsTouch, visibleCutFaces, visibleOuterArcs, visibleSectors,
 } from "../presentation/cake-geometry";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
+import { ART_ORIGIN, createObjectProjection, getBoardPosition, interpolateWorldPosition, type ObjectProjection } from "../presentation/camera";
+import type { Presentation } from "../presentation/model";
 import { getRotationDelta, sortSlicesByType } from "../presentation/plate-geometry";
 import { interpolateSectorOffsets } from "../presentation/sector-motion";
-import type { Presentation } from "../presentation/model";
-import type { SlotId } from "../game/types";
 import { STEP_TIMING } from "../presentation/timing";
-import type { FlightSpriteArt } from "./pixi-flight-sprites";
+import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
+import { sampleClearPose } from "./clear-motion";
 import { flightEase, flightLift } from "./flight-motion";
+import { drawArtShapes } from "./pixi-cake-details";
+import type { FlightSpriteArt } from "./pixi-flight-sprites";
 
 type Paint = Readonly<{ color: string; alpha?: number }>;
 
@@ -32,8 +33,8 @@ function path(graphics: Graphics, data: string, fill?: Paint, stroke?: Paint & {
   const closed = data.trimEnd().endsWith("Z");
   const coordinates = data.replace(/[MLZ]/g, " ").trim().split(/\s+/).map(Number);
   graphics.poly(coordinates, closed);
-  if (fill !== undefined) graphics.fill(fill);
-  if (stroke !== undefined) graphics.stroke(stroke);
+  if (fill !== undefined) { graphics.fill(fill); }
+  if (stroke !== undefined) { graphics.stroke(stroke); }
 }
 
 const FULL_CIRCLE = { start: 0, end: 360 };
@@ -113,7 +114,7 @@ export function createPixiBoardArt(flightSprites?: FlightSpriteArt) {
   path(tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
   debugCount("pixi.tabletopBuilds");
   root.addChild(tabletop, ...slots, flights);
-  if (flightSprites !== undefined) root.addChild(flightSprites.root);
+  if (flightSprites !== undefined) { root.addChild(flightSprites.root); }
   const ordered = SLOT_LAYOUT.map(slot => ({
     id: slot.id,
     projection: boardProjection(createObjectProjection(getBoardPosition(slot.row, slot.column))),
@@ -141,7 +142,7 @@ export function drawPixiBoard(
   const byId = new Map(view.slots.map(slot => [slot.id, slot]));
   for (const [index, { id, projection }] of art.ordered.entries()) {
     const slot = byId.get(id);
-    if (slot === undefined) continue;
+    if (slot === undefined) { continue; }
     const graphics = art.slots[index];
     const target = view.plateRotations.get(id) ?? 0;
     const previous = previousRotations.get(id) ?? 0;
@@ -211,15 +212,15 @@ export function drawPixiBoard(
         const spriteSpan = beginMeasure();
         const rendered = art.flightSprites.draw(flight.event.cakeTypeId, rotation, projection, lift);
         endMeasure("pixi.flightSprite", spriteSpan);
-        if (rendered) continue;
+        if (rendered) { continue; }
       }
       proceduralFlights++;
       cake(art.flights, projection, visibleSectors([{ cakeTypeId: flight.event.cakeTypeId }]), rotation, undefined, lift);
     }
     art.flightSprites?.finish();
     endMeasure(art.flightSprites === undefined ? "pixi.flightGeometry" : "pixi.flightHybridPreparation", span);
-    if (art.flightSprites === undefined || proceduralFlights > 0) debugCount("pixi.flightGeometryBuilds");
-    if (art.flightSprites !== undefined) debugCount("pixi.flightProceduralSamples", proceduralFlights);
+    if (art.flightSprites === undefined || proceduralFlights > 0) { debugCount("pixi.flightGeometryBuilds"); }
+    if (art.flightSprites !== undefined) { debugCount("pixi.flightProceduralSamples", proceduralFlights); }
     dirty = true;
   }
   return dirty;

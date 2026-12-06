@@ -1,14 +1,14 @@
-import { getSlotWorldPosition, type WorldPosition } from "./camera";
 import type { BoardSlot, CakeTypeId, GameState, SlotId, TransferEvent } from "../game/types";
+import { getSlotWorldPosition, type WorldPosition } from "./camera";
+import { flightSpinTo } from "./flight-motion";
 import { getPresentationFrame, getPresentationStep, type Presentation } from "./model";
 import {
-  getIncomingRotation,
   getDirectionDegrees,
-  normalizeSignedAngle,
+  getIncomingRotation,
   normalizeAngle,
+  normalizeSignedAngle,
   sortSlicesByType,
 } from "./plate-geometry";
-import { flightSpinTo } from "./flight-motion";
 import { getArrivalMotion, getDepartureMotion, getOutgoingSectorIndexes, hasSectorMotion, type SectorMotion } from "./sector-motion";
 
 export type SlotCenter = WorldPosition;
@@ -46,12 +46,12 @@ export const getSlotCenter = getSlotWorldPosition;
 
 function getIncomingWedges(presentation: Presentation, stepIndex: number): ReadonlyMap<SlotId, IncomingWedge> {
   const incoming = new Map<SlotId, IncomingWedge>();
-  const step = presentation.steps[stepIndex];
-  if (step === undefined) return incoming;
+  const step = presentation.steps[stepIndex] as Presentation["steps"][number] | undefined;
+  if (step === undefined) { return incoming; }
 
   const counts = new Map<SlotId, { cakeTypeId: CakeTypeId; count: number }>();
   for (const event of step.events) {
-    if (event.type !== "transfer") continue;
+    if (event.type !== "transfer") { continue; }
     const existing = counts.get(event.targetSlotId);
     if (existing === undefined) {
       counts.set(event.targetSlotId, { cakeTypeId: event.cakeTypeId, count: event.sliceCount });
@@ -63,11 +63,11 @@ function getIncomingWedges(presentation: Presentation, stepIndex: number): Reado
   const postSlots = new Map(step.state.slots.map((slot) => [slot.id, slot]));
   for (const [targetSlotId, { cakeTypeId, count }] of counts) {
     const postPlate = postSlots.get(targetSlotId)?.plate;
-    if (postPlate === null || postPlate === undefined) continue;
+    if (postPlate === null || postPlate === undefined) { continue; }
     const sorted = sortSlicesByType(postPlate.slices);
     const indexes: number[] = [];
     for (let index = sorted.length - 1; index >= 0 && indexes.length < count; index -= 1) {
-      if (sorted[index].cakeTypeId === cakeTypeId) indexes.push(index);
+      if (sorted[index].cakeTypeId === cakeTypeId) { indexes.push(index); }
     }
     incoming.set(targetSlotId, { cakeTypeId, indexes: indexes.reverse() });
   }
@@ -80,37 +80,37 @@ function getDisplaySlots(
 ): readonly BoardSlot[] {
   const frameSlots = getPresentationFrame(presentation).slots;
   const step = getPresentationStep(presentation);
-  if (step === undefined) return frameSlots;
+  if (step === undefined) { return frameSlots; }
 
   const postStepSlots = new Map(step.state.slots.map((slot) => [slot.id, slot]));
   return frameSlots.map((slot) => {
-    if (incoming.has(slot.id)) return postStepSlots.get(slot.id) ?? slot;
+    if (incoming.has(slot.id)) { return postStepSlots.get(slot.id) ?? slot; }
     return slot;
   });
 }
 
 function getArrivedSlotIds(presentation: Presentation): ReadonlySet<SlotId> {
   const arrivedSlotIds = new Set<SlotId>();
-  if (presentation.index === 0) return arrivedSlotIds;
+  if (presentation.index === 0) { return arrivedSlotIds; }
 
-  const previousStep = presentation.steps[presentation.index - 1];
+  const previousStep = presentation.steps[presentation.index - 1] as Presentation["steps"][number] | undefined;
   for (const event of previousStep?.events ?? []) {
-    if (event.type === "transfer") arrivedSlotIds.add(event.targetSlotId);
+    if (event.type === "transfer") { arrivedSlotIds.add(event.targetSlotId); }
   }
   return arrivedSlotIds;
 }
 
 function getStepRotations(presentation: Presentation, stepIndex: number): ReadonlyMap<SlotId, number> {
   const rotations = new Map<SlotId, number>();
-  const step = presentation.steps[stepIndex];
-  if (step === undefined) return rotations;
+  const step = presentation.steps[stepIndex] as Presentation["steps"][number] | undefined;
+  if (step === undefined) { return rotations; }
 
   const frame = stepIndex === 0 ? presentation.startState : presentation.steps[stepIndex - 1].state;
   const plates = new Map(frame.slots.map((slot) => [slot.id, slot.plate]));
   const incoming = getIncomingWedges(presentation, stepIndex);
 
   for (const event of step.events) {
-    if (event.type !== "transfer") continue;
+    if (event.type !== "transfer") { continue; }
     const source = getSlotCenter(event.sourceSlotId);
     const target = getSlotCenter(event.targetSlotId);
     const sourcePlate = plates.get(event.sourceSlotId);
@@ -138,9 +138,9 @@ function getFlights(
   presentation: Presentation,
   incoming: ReadonlyMap<SlotId, IncomingWedge>,
 ): readonly SliceFlightView[] {
-  if (presentation.phase !== "resolve") return [];
+  if (presentation.phase !== "resolve") { return []; }
   const step = getPresentationStep(presentation);
-  if (step === undefined) return [];
+  if (step === undefined) { return []; }
 
   const frame = presentation.index === 0
     ? presentation.startState
@@ -151,9 +151,9 @@ function getFlights(
   const flights: SliceFlightView[] = [];
 
   for (const event of step.events) {
-    if (event.type !== "transfer") continue;
+    if (event.type !== "transfer") { continue; }
     const sourcePlate = plates.get(event.sourceSlotId);
-    if (sourcePlate === null || sourcePlate === undefined) continue;
+    if (sourcePlate === null || sourcePlate === undefined) { continue; }
 
     const from = getSlotCenter(event.sourceSlotId);
     const to = getSlotCenter(event.targetSlotId);
@@ -164,9 +164,9 @@ function getFlights(
 
     for (const outgoingIndex of outgoingIndexes) {
       const consumedCount = consumed.get(event.targetSlotId) ?? 0;
-      const incomingIndex = incomingIndexes[consumedCount];
+      const incomingIndex = incomingIndexes[consumedCount] as number | undefined;
       consumed.set(event.targetSlotId, consumedCount + 1);
-      if (incomingIndex === undefined) continue;
+      if (incomingIndex === undefined) { continue; }
 
       const spinFrom = normalizeAngle(outgoingIndex * 60 + sourceRotation);
       const spinTo = flightSpinTo(spinFrom, incomingIndex * 60 + targetRotation);
@@ -185,7 +185,7 @@ function getFlights(
 
 function getPlateRotations(presentation: Presentation): ReadonlyMap<SlotId, number> {
   const rotations = new Map<SlotId, number>();
-  if (presentation.phase === "settle") return rotations;
+  if (presentation.phase === "settle") { return rotations; }
 
   for (let stepIndex = 0; stepIndex <= presentation.index; stepIndex += 1) {
     for (const [slotId, angle] of getStepRotations(presentation, stepIndex)) {
@@ -200,7 +200,7 @@ function getHiddenSliceIndexes(
   incoming: ReadonlyMap<SlotId, IncomingWedge>,
 ): ReadonlyMap<SlotId, ReadonlySet<number>> {
   const hidden = new Map<SlotId, ReadonlySet<number>>();
-  if (presentation.phase === "settle") return hidden;
+  if (presentation.phase === "settle") { return hidden; }
   for (const [slotId, wedge] of incoming) {
     hidden.set(slotId, new Set(wedge.indexes));
   }
@@ -209,9 +209,9 @@ function getHiddenSliceIndexes(
     const step = getPresentationStep(presentation);
     const frame = getPresentationFrame(presentation);
     for (const event of step?.events ?? []) {
-      if (event.type !== "transfer") continue;
+      if (event.type !== "transfer") { continue; }
       const source = frame.slots.find((slot) => slot.id === event.sourceSlotId)?.plate;
-      if (source == null) continue;
+      if (source == null) { continue; }
       const outgoing = new Set(hidden.get(event.sourceSlotId));
       for (const index of getOutgoingSectorIndexes(source.slices, event.cakeTypeId, event.sliceCount)) {
         outgoing.add(index);
@@ -230,16 +230,16 @@ function getSectorMotions(
 ): ReadonlyMap<SlotId, SectorMotion> {
   const motions = new Map<SlotId, SectorMotion>();
   for (const slot of slots) {
-    if (slot.plate === null) continue;
+    if (slot.plate === null) { continue; }
     const incomingWedge = incoming.get(slot.id);
     let motion: SectorMotion | undefined;
     if (presentation.phase === "rotate" && incomingWedge !== undefined) {
       motion = getArrivalMotion(slot.plate.slices.length, new Set(incomingWedge.indexes));
     } else if (presentation.phase === "resolve" && incomingWedge === undefined) {
       const outgoing = hidden.get(slot.id);
-      if (outgoing !== undefined) motion = getDepartureMotion(slot.plate.slices.length, outgoing);
+      if (outgoing !== undefined) { motion = getDepartureMotion(slot.plate.slices.length, outgoing); }
     }
-    if (motion !== undefined && hasSectorMotion(motion)) motions.set(slot.id, motion);
+    if (motion !== undefined && hasSectorMotion(motion)) { motions.set(slot.id, motion); }
   }
   return motions;
 }
@@ -275,7 +275,7 @@ export function buildBoardView(state: Pick<GameState, "slots">, presentation: Pr
     : getIncomingWedges(presentation, presentation.index);
   const clearingSlotIds = new Set<SlotId>();
   for (const event of presentation.phase === "resolve" ? step?.events ?? [] : []) {
-    if (event.type === "clear") clearingSlotIds.add(event.slotId);
+    if (event.type === "clear") { clearingSlotIds.add(event.slotId); }
   }
 
   const slots = getDisplaySlots(presentation, incoming);
