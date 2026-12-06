@@ -1,5 +1,6 @@
 import type { BoardSlot, CakeTypeId, GameState, SlotId, TransferEvent } from "../game/types";
 import { getSlotWorldPosition, type WorldPosition } from "./camera";
+import { flightSpinTo } from "./flight-motion";
 import { getPresentationFrame, getPresentationStep, type Presentation } from "./model";
 import {
   getDirectionDegrees,
@@ -168,16 +169,14 @@ function getFlights(
       if (incomingIndex === undefined) { continue; }
 
       const spinFrom = normalizeAngle(outgoingIndex * 60 + sourceRotation);
-      const freeStart = normalizeAngle(incomingIndex * 60 + targetRotation);
-      let delta = ((freeStart - spinFrom + 540) % 360) - 180;
-      if (Math.abs(delta) < 45) { delta += delta <= 0 ? -360 : 360; }
+      const spinTo = flightSpinTo(spinFrom, incomingIndex * 60 + targetRotation);
       flights.push({
         targetSectorIndex: incomingIndex,
         event,
         from,
         to,
         spinFrom,
-        spinTo: spinFrom + delta,
+        spinTo,
       });
     }
   }

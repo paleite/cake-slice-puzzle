@@ -9,7 +9,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" vite.config.ts eslint.config.mjs \"scripts/**/*.mjs\" --max-warnings 0",
-    "lint:fix": "npm run lint -- --fix"
+    "lint:fix": "npm run lint -- --fix",
+    "calibrate:flight-atlas": "vitest run src/presentation/flight-atlas-calibration.test.ts --mode atlas-calibration --reporter=verbose"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

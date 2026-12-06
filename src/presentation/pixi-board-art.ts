@@ -21,6 +21,7 @@ import { interpolateSectorOffsets } from "../presentation/sector-motion";
 import { STEP_TIMING } from "../presentation/timing";
 import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
 import { sampleClearPose } from "./clear-motion";
+import { flightEase, flightLift } from "./flight-motion";
 import { drawArtShapes } from "./pixi-cake-details";
 import type { FlightSpriteArt } from "./pixi-flight-sprites";
 
@@ -203,10 +204,10 @@ export function drawPixiBoard(
     art.flightSprites?.reset();
     let proceduralFlights = 0;
     for (const flight of view.flights) {
-      const flightEase = ease(flightProgress);
-      const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
-      const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase;
-      const lift = 12 * Math.sin(flightProgress * Math.PI);
+      const eased = flightEase(flightProgress);
+      const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, eased)));
+      const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * eased;
+      const lift = flightLift(flightProgress);
       if (art.flightSprites !== undefined) {
         const spriteSpan = beginMeasure();
         const rendered = art.flightSprites.draw(flight.event.cakeTypeId, rotation, projection, lift);

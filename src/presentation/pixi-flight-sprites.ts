@@ -5,9 +5,9 @@ import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
 import type { CakeTypeId } from "../game/types";
 import { debugCount } from "../lib/performance-debug";
-import { CAKE_HEIGHT, CAKE_RADIUS, sectorBoundary } from "./cake-geometry";
+import { CAKE_RADIUS } from "./cake-geometry";
 import type { ObjectProjection } from "./camera";
-import { FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_FRAMES, FLIGHT_ATLAS_HEIGHT, FLIGHT_ATLAS_WIDTH, flightSpriteFrame } from "./flight-sprite-frames";
+import { FLIGHT_ATLAS_CELL, FLIGHT_ATLAS_FRAMES, FLIGHT_ATLAS_HEIGHT, FLIGHT_ATLAS_WIDTH, flightSpriteAnchor, flightSpriteFrame } from "./flight-sprite-frames";
 
 /** Owned by one Pixi board, loaded only behind the URL flag.
  * No runtime rasterization, no per-frame texture construction. */
@@ -43,8 +43,7 @@ export async function loadFlightSpriteArt() {
       sprite.texture = texture;
       // Match the original wedge midpoint and lift. Concept art proportions
       // and viewing angle are intentionally approximate, not pixel-parity.
-      const midpoint = (sectorBoundary(0, rotation) + 30) * Math.PI / 180;
-      const point = projection.project(Math.cos(midpoint) * CAKE_RADIUS * .55, Math.sin(midpoint) * CAKE_RADIUS * .55, CAKE_HEIGHT / 2 + lift);
+      const point = flightSpriteAnchor(projection, rotation, lift);
       sprite.position.set(point.x, point.y);
       sprite.scale.set((CAKE_RADIUS * 1.25 / FLIGHT_ATLAS_CELL) * point.scale);
       sprite.visible = true;
