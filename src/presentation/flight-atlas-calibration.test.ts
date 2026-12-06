@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { getAdjacentSlotIds, SLOT_LAYOUT } from "../game/geometry";
 import { CAKE_TYPES } from "../game/types";
-import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, sectorBoundary, SECTOR_DEGREES } from "./cake-geometry";
+import { CAKE_HEIGHT, CAKE_RADIUS, createCakeGeometry, SECTOR_DEGREES, sectorBoundary } from "./cake-geometry";
 import { BOARD_VIEWBOX, CENTER_WORLD_POSITION, createObjectProjection, getSlotWorldPosition, interpolateWorldPosition, type ObjectProjection } from "./camera";
 import { flightEase, flightLift, flightSpinTo } from "./flight-motion";
 import { flightSpriteAnchor, nearestFlightFrameIndex } from "./flight-sprite-frames";

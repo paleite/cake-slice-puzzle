@@ -1,5 +1,5 @@
 import type { CakeTypeId } from "../game/types";
-import { CAKE_HEIGHT, CAKE_RADIUS, sectorBoundary, SECTOR_DEGREES } from "./cake-geometry";
+import { CAKE_HEIGHT, CAKE_RADIUS, SECTOR_DEGREES, sectorBoundary } from "./cake-geometry";
 import type { ObjectProjection } from "./camera";
 import { normalizeAngle } from "./plate-geometry";
 
