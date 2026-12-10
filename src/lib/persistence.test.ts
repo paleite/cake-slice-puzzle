@@ -33,6 +33,14 @@ describe("game persistence", () => {
     expect(loadGame()).toEqual(game);
   });
 
+  it("preserves bomb charges and rejects invalid inventory counts", () => {
+    const game = { ...createNewGame(42), bombCharges: 7 };
+    saveGame(game);
+    expect(loadGame()).toEqual(game);
+    stored.set(STORAGE_KEY, JSON.stringify({ ...game, bombCharges: 11 }));
+    expect(loadGame()).toBeNull();
+  });
+
   it("rejects an incompatible save without throwing", () => {
     stored.set(STORAGE_KEY, JSON.stringify({ slots: [], tray: [] }));
     expect(loadGame()).toBeNull();

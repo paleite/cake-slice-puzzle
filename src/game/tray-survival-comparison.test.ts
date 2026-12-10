@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { detonateBomb } from "./bombs";
 import { createNewGame, placePlate } from "./game";
 import { generateTray } from "./generator";
 import { preparePlacement, resolvePlacement } from "./placement";
@@ -115,7 +116,7 @@ it("compares production refill against unfiltered generation on paired seeds and
   const rows = [];
   for (const [empty, stratum] of samples) {
     expect(stratum).toHaveLength(20);
-    const row = { empty, boards: stratum.length, originalUnsolvable: 0, filteredUnsolvable: 0, unknown: 0, replacements: 0, fallbacks: 0, random: [0, 0], greedy: [0, 0], planning: [0, 0] };
+    const row = { empty, bombCertified: 0, boards: stratum.length, originalUnsolvable: 0, filteredUnsolvable: 0, unknown: 0, replacements: 0, fallbacks: 0, random: [0, 0], greedy: [0, 0], planning: [0, 0] };
     for (const { game, seed } of stratum) {
       const original = originalRefill(game);
       const started = performance.now();
@@ -123,21 +124,19 @@ it("compares production refill against unfiltered generation on paired seeds and
       timings.push(performance.now() - started);
       const replacement = { ...game, tray: result.generated.tray, randomSeed: result.generated.seed };
       row.originalUnsolvable += Number(result.firstStatus === "unsolvable");
-      row.filteredUnsolvable += Number(certifyTraySurvival(replacement).status === "unsolvable");
+      const certifiedStart = result.bombTargetSlotId === undefined ? replacement : detonateBomb(replacement, result.bombTargetSlotId);
+      if (certifiedStart === null) { throw new Error("Invalid bomb certificate"); }
+      row.bombCertified += Number(result.bombTargetSlotId !== undefined);
+      row.filteredUnsolvable += Number(certifyTraySurvival(certifiedStart).status === "unsolvable");
       row.unknown += Number(result.firstStatus === "budget-exhausted");
       row.replacements += Number(result.attempts > 1 && result.status === "certified");
       row.fallbacks += Number(result.status === "fallback");
       for (const strategy of ["random", "greedy", "planning"] as const) {
         row[strategy][0] += Number(survives(original, strategy, seed));
-        row[strategy][1] += Number(survives(replacement, strategy, seed));
+        row[strategy][1] += Number(survives(strategy === "planning" ? certifiedStart : replacement, strategy, seed));
       }
-      if (result.status === "certified") {
-        // Only a certified result promises a solvable certificate and witness.
-        // eslint-disable-next-line vitest/no-conditional-expect -- Exhaustive comparison also covers fallback and budget exhaustion.
-        expect(result.certificate?.status).toBe("solvable");
-        // eslint-disable-next-line vitest/no-conditional-expect -- Planning success is the certified branch invariant.
-        expect(survives(replacement, "planning", seed)).toBe(true);
-      }
+      // Every issued tray has a witness, including bomb and emergency fallback.
+      expect(result.certificate.witness.reduce(resolve, certifiedStart)).toMatchObject({ status: "playing", tray: [] });
     }
     expect(row.filteredUnsolvable).toBeLessThanOrEqual(row.originalUnsolvable);
     rows.push(row);

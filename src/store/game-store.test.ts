@@ -389,3 +389,36 @@ it("allows repeated destinations in the queue, validates them independently, and
   expect(useGameStore.getState().pendingPlacement).toBeNull();
   expect(useGameStore.getState().placementRejections).toEqual([]);
 });
+
+it("uses an earned bomb atomically and restores the exact board and inventory with undo", async () => {
+  const { useGameStore } = await import("./game-store");
+  const game = { ...createNewGame(42), bombCharges: 6 };
+  useGameStore.setState({ game, selectedPlateId: game.tray[0].id });
+  const occupied = game.slots.find(slot => slot.plate !== null);
+  if (occupied === undefined) { throw new Error("Expected opening plate"); }
+  useGameStore.getState().toggleBomb();
+  expect(useGameStore.getState().bombArmed).toBe(true);
+  useGameStore.getState().placeSelectedPlate(occupied.id);
+  const blasted = useGameStore.getState().game;
+  expect(blasted.bombCharges).toBe(1);
+  expect(blasted.slots.find(slot => slot.id === occupied.id)?.plate).toBeNull();
+  expect(blasted.tray).toEqual(game.tray);
+  expect(blasted.score).toBe(game.score);
+  expect(JSON.parse(stored.get(STORAGE_KEY) ?? "null")).toEqual(blasted);
+  expect(useGameStore.getState().bombArmed).toBe(false);
+  expect(useGameStore.getState().placementQueue).toEqual([]);
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().game).toEqual(game);
+  expect(useGameStore.getState().bombBlast).toBeNull();
+  useGameStore.getState().restart();
+  expect(useGameStore.getState().game.bombCharges ?? 0).toBe(0);
+});
+
+it("cannot arm a bomb after game over even with a full inventory", async () => {
+  const { useGameStore } = await import("./game-store");
+  const game: GameState = { ...createNewGame(42), status: "game-over", bombCharges: 10 };
+  useGameStore.setState({ game });
+  useGameStore.getState().toggleBomb();
+  expect(useGameStore.getState().bombArmed).toBe(false);
+  expect(useGameStore.getState().game).toBe(game);
+});

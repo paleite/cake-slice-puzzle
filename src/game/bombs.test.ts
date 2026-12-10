@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { awardComboCharges, bombInventory, detonateBomb } from "./bombs";
+import { placePlate } from "./game";
 import { createEmptySlots } from "./geometry";
 import { preparePlacement, resolvePlacement } from "./placement";
 import { planResolution } from "./resolver";
@@ -40,6 +41,13 @@ describe("earned bombs", () => {
     expect(detonateBomb({ ...game, status: "game-over" }, "c1")).toBeNull();
     expect(detonateBomb({ ...game, bombCharges: 4 }, "c1")).toBeNull();
     expect(detonateBomb({ ...game, slots: createEmptySlots() }, "c1")).toBeNull();
+  });
+
+  it("ends the game on a full board even with unused bombs", () => {
+    const game = { ...crowded(), tray: [{ id: "last", slices: [{ cakeTypeId: "mint" as const }] }] };
+    const result = placePlate(game, "last", "a0");
+    expect(result.state).toMatchObject({ status: "game-over", bombCharges: 5 });
+    expect(detonateBomb(result.state, "c1")).toBeNull();
   });
 
   it("certifies the original candidate with an owned bomb without spending it", () => {
