@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_BOMB_CHARGES } from "../game/bombs";
 import { GAME_CONFIG } from "../game/config";
 import { SLOT_LAYOUT } from "../game/geometry";
 import { CAKE_TYPES, type GameState, type SlotId } from "../game/types";
@@ -24,6 +25,7 @@ const gameStateSchema = z.object({
   tray: z.array(plateSchema).max(GAME_CONFIG.traySize),
   score: z.number().int().nonnegative(),
   cakesCleared: z.number().int().nonnegative(),
+  bombCharges: z.number().int().min(0).max(MAX_BOMB_CHARGES).optional(),
   status: z.enum(["playing", "resolving", "game-over"]),
   randomSeed: z.number().int().nonnegative(),
 });

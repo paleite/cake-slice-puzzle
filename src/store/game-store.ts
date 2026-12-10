@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { blastSlots, bombInventory, detonateBomb } from "../game/bombs";
 import { GAME_CONFIG } from "../game/config";
 import { createNewGame, finishPlacement, preparePlacement } from "../game/game";
 import { SLOT_LAYOUT } from "../game/geometry";
@@ -42,6 +43,9 @@ type GameStore = {
   placementRejections: readonly PlacementRejection[];
   nextCommandId: number;
   history: HistoryEntry[];
+  bombArmed: boolean;
+  bombBlast: { id: number; slotIds: readonly SlotId[] } | null;
+  toggleBomb: () => void;
   selectPlate: (plateId: string) => void;
   placeSelectedPlate: (slotId: SlotId) => void;
   finishPresentationStep: () => void;
@@ -167,16 +171,41 @@ export const useGameStore = create<GameStore>((set, get) => {
     placementRejections: [],
     nextCommandId: 1,
     history: [],
+    bombArmed: false,
+    bombBlast: null,
+
+    toggleBomb() {
+      const current = get();
+      if (isPageSuspended() || current.game.status !== "playing" || bombInventory(current.game).bombs === 0
+        || current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length !== 0) { return; }
+      set({ bombArmed: !current.bombArmed });
+    },
 
     selectPlate(plateId) {
       const current = get();
-      if (isPageSuspended() || current.selectedPlateId === plateId || !canSelectPlate(current, plateId)) { return; }
+      if (isPageSuspended() || (current.selectedPlateId === plateId && !current.bombArmed) || !canSelectPlate(current, plateId)) { return; }
       if (recordingId() !== null) { recordBreadcrumb("input.selectPlate"); }
-      set({ selectedPlateId: plateId, placementRejections: [] });
+      set({ selectedPlateId: plateId, placementRejections: [], bombArmed: false });
     },
 
     placeSelectedPlate(slotId) {
       const current = get();
+      if (current.bombArmed) {
+        if (isPageSuspended() || current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length !== 0) { return; }
+        const game = detonateBomb(current.game, slotId);
+        if (game === null) { return; }
+        const affected = blastSlots(slotId);
+        const slotIds = current.game.slots.filter(slot => slot.plate !== null && affected.includes(slot.id)).map(slot => slot.id);
+        saveGame(game);
+        set({
+          game, bombArmed: false, lastEvents: [], placementRejections: [],
+          highScoreBeforePlacement: current.highScore,
+          bombBlast: prefersReducedMotion() ? null : { id: current.nextPresentationId, slotIds },
+          nextPresentationId: current.nextPresentationId + 1,
+          history: [...current.history, { game: current.game, selectedPlateId: current.selectedPlateId }].slice(-HISTORY_LIMIT),
+        });
+        return;
+      }
       const plateId = current.selectedPlateId;
       if (isPageSuspended() || plateId === null || !canSelectPlate(current, plateId)) { return; }
       if (!SLOT_LAYOUT.some(slot => slot.id === slotId)) { return; }
@@ -188,6 +217,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const waitsForPredecessor = current.pendingPlacement !== null || current.presentation !== null || current.placementQueue.length > 0;
       set({
         placementQueue,
+        bombBlast: null,
         nextCommandId: command.id + 1,
         selectedPlateId: waitsForPredecessor ? nextAvailablePlate({ ...current, placementQueue }, null) : plateId,
         placementRejections: [],
@@ -221,6 +251,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       saveGame(previous.game);
       set({
         game: previous.game,
+        bombArmed: false,
+        bombBlast: null,
         selectedPlateId,
         lastEvents: [],
         presentation: null,
@@ -236,6 +268,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       saveGame(game);
       set({
         game,
+        bombArmed: false,
+        bombBlast: null,
         selectedPlateId: game.tray[0]?.id ?? null,
         lastEvents: [],
         presentation: null,

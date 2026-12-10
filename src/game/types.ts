@@ -32,6 +32,8 @@ export type GameState = {
   tray: Plate[];
   score: number;
   cakesCleared: number;
+  /** Total stored charges (0–10); absent in legacy saves means zero. */
+  bombCharges?: number;
   status: GameStatus;
   randomSeed: number;
 };

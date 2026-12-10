@@ -1,3 +1,4 @@
+import { awardComboCharges } from "./bombs";
 import { replayResolution } from "./resolver";
 import type { MergeCandidate } from "./transfers";
 import type { GameEvent, GameState, ResolveStep, SlotId } from "./types";
@@ -28,7 +29,8 @@ export function preparePlacement(state: GameState, plateId: string, targetSlotId
  * tray is an internal intermediate state, not a committed playing game. */
 export function resolvePlacement(placedState: GameState, targetSlotId: SlotId, candidates: readonly MergeCandidate[]): PlacementResult {
   const resolved = replayResolution(placedState, targetSlotId, candidates);
-  const state = resolved.state.slots.every((slot) => slot.plate !== null)
-    ? { ...resolved.state, status: "game-over" as const } : resolved.state;
+  const rewarded = awardComboCharges(resolved.state, resolved.state.cakesCleared - placedState.cakesCleared);
+  const state = rewarded.slots.every((slot) => slot.plate !== null)
+    ? { ...rewarded, status: "game-over" as const } : rewarded;
   return { state, events: resolved.events, steps: resolved.steps, startState: placedState };
 }

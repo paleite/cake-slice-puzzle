@@ -1,6 +1,8 @@
+import { detonateBomb } from "./bombs";
+import { GAME_CONFIG } from "./config";
 import { generateTray } from "./generator";
 import { DEFAULT_SURVIVAL_WORK, searchTraySurvival, type TraySurvivalResult } from "./tray-survival";
-import type { GameState } from "./types";
+import type { GameState, SlotId } from "./types";
 
 export type GeneratedTray = ReturnType<typeof generateTray>;
 export const SURVIVAL_POLICY = { maximumCandidates: 8, maximumWork: DEFAULT_SURVIVAL_WORK } as const;
@@ -11,13 +13,15 @@ export type TrayGenerationResult = Readonly<{
   firstStatus: TraySurvivalResult["status"];
   attempts: number;
   work: number;
-  certificate: TraySurvivalResult | null;
+  certificate: Extract<TraySurvivalResult, { status: "solvable" }>;
+  /** If present, detonate this owned bomb before replaying the placement witness. */
+  bombTargetSlotId?: SlotId;
 }>;
 
 /** Caller owns the resolved board; we own only the next tray and RNG stream.
  * Unknown candidates may be skipped in search of a certificate but are
- * never called impossible. If all attempts fail, retain the first tray
- * while advancing the RNG through every sampled candidate. */
+ * never called impossible. After normal attempts, certify using an owned
+ * bomb or construct a guaranteed emergency tray. No uncertified draw escapes. */
 export function* searchSurvivableTray(game: GameState, policy: SurvivalPolicy = SURVIVAL_POLICY): Generator<number, TrayGenerationResult, void> {
   if (game.status !== "playing" || game.tray.length !== 0 || game.slots.every((slot) => slot.plate !== null)) {
     throw new RangeError("Refill requires a live board and exhausted tray");
@@ -39,7 +43,33 @@ export function* searchSurvivableTray(game: GameState, policy: SurvivalPolicy = 
       generated = generateTray(generated.seed, game.cakesCleared);
     }
   }
-  return { generated: { tray: original.tray, seed: generated.seed }, status: "fallback", firstStatus, attempts: policy.maximumCandidates, work, certificate: null };
+  const attempts = policy.maximumCandidates;
+  // An interior blast frees five slots regardless of their prior contents.
+  // A bomb is only a witness action; generation never spends inventory.
+  const bombTargetSlotId = "c1";
+  const blasted = detonateBomb(game, bombTargetSlotId);
+  if (blasted !== null) {
+    const empty = blasted.slots.filter(slot => slot.plate === null);
+    return {
+      generated: { tray: original.tray, seed: generated.seed }, status: "certified", firstStatus, attempts, work, bombTargetSlotId,
+      certificate: { status: "solvable", work: 0, witness: original.tray.map((plate, index) => ({ plateId: plate.id, targetSlotId: empty[index].id })) },
+    };
+  }
+  // Complete homogeneous cakes clear themselves immediately. Use the
+  // minimum number needed to preserve at least one free slot at refill.
+  const empty = game.slots.filter(slot => slot.plate === null);
+  const rescueCount = Math.max(0, GAME_CONFIG.traySize + 1 - empty.length);
+  const tray = original.tray.map((plate, index) => index < rescueCount ? {
+    ...plate, slices: Array.from({ length: GAME_CONFIG.plateCapacity }, () => ({ cakeTypeId: plate.slices[0].cakeTypeId })),
+  } : plate);
+  const witness = tray.map((plate, index) => ({
+    plateId: plate.id,
+    targetSlotId: empty[index < rescueCount ? 0 : index - rescueCount].id,
+  }));
+  return {
+    generated: { tray, seed: generated.seed }, status: "fallback", firstStatus, attempts, work,
+    certificate: { status: "solvable", work: 0, witness },
+  };
 }
 
 export function generateSurvivableTray(game: GameState, policy: SurvivalPolicy = SURVIVAL_POLICY): TrayGenerationResult {

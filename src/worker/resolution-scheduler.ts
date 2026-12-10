@@ -28,6 +28,7 @@ type RefillCheckpoint = { key: string; candidates: CachedPlan; search: Generator
 
 function refillKey(request: ResolutionRequest): string {
   return resolutionKey(request) + ':' + request.startState.randomSeed + ':' + request.startState.cakesCleared
+    + ':' + (request.startState.bombCharges ?? 0)
     + ':' + SURVIVAL_POLICY.maximumCandidates + ':' + SURVIVAL_POLICY.maximumWork;
 }
 

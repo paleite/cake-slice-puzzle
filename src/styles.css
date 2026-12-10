@@ -809,3 +809,21 @@ button:focus-visible {
 }
 .performance-tracking[aria-checked="true"] .performance-tracking__switch { background: #639674; }
 .performance-tracking[aria-checked="true"] .performance-tracking__switch::before { margin-left: auto; }
+
+/* Finite, renderer-independent rescue effects. No idle animation or timers. */
+.hud__control.bomb-control { display: grid; align-content: center; gap: 2px; padding: 3px; }
+.bomb-control__inventory { display: flex; align-items: center; justify-content: center; }
+.bomb-control__inventory img { width: 19px; height: 22px; object-fit: contain; }
+.bomb-control__empty { opacity: .24; filter: grayscale(1); }
+.bomb-control__charges { display: flex; justify-content: center; gap: 2px; }
+.bomb-control__charges span { width: 5px; height: 4px; border-radius: 2px; background: #d9bca9; }
+.bomb-control__charges span[data-filled="true"] { background: #d79544; }
+.hud__control.bomb-control[aria-pressed="true"] { outline: 2px solid #c17b32; background: #ffedcb; }
+.board-slot--bomb:enabled { background: rgb(226 161 79 / 15%); cursor: crosshair; }
+.board-slot--bomb:enabled:hover, .board-slot--bomb:enabled:focus-visible { background: rgb(226 161 79 / 32%); }
+.bomb-blast { position: absolute; z-index: 4; pointer-events: none; display: grid; place-items: center; }
+.bomb-blast::before { content: ""; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff5ca 0 12%, #ffc270 34%, #ec8596 58%, transparent 70%); animation: bomb-blast-pop 360ms ease-out both; }
+.bomb-blast::after { content: ""; position: absolute; width: 42%; aspect-ratio: 1; border: 3px solid #ed9e57; border-radius: 50%; animation: bomb-blast-ring 440ms ease-out both; }
+@keyframes bomb-blast-pop { from { transform: scale(.35); opacity: .95; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes bomb-blast-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bomb-blast { display: none; } }
