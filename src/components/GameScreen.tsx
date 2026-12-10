@@ -1,5 +1,7 @@
 import { type CSSProperties,useState } from "react";
 
+import bombAsset from "../assets/cake/bomb.svg";
+import { bombInventory, CHARGES_PER_BOMB, MAX_BOMBS } from "../game/bombs";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
 import { BOARD_VIEWBOX } from "../presentation/camera";
@@ -23,6 +25,10 @@ export function GameScreen() {
   useCommitCount("GameScreen");
   usePresentationDriver();
   const [menuOpen, setMenuOpen] = useState(false);
+  const bombCharges = useGameStore((state) => state.game.bombCharges);
+  const bombArmed = useGameStore((state) => state.bombArmed);
+  const toggleBomb = useGameStore((state) => state.toggleBomb);
+  const { bombs, charges } = bombInventory({ bombCharges });
   const score = useGameStore((state) => state.game.score);
   const highScore = useGameStore((state) => state.highScore);
   const highScoreBeforePlacement = useGameStore((state) => state.highScoreBeforePlacement);
@@ -52,6 +58,17 @@ export function GameScreen() {
         {diagnostics.noHud ? <div className="diagnostic-hud-placeholder" aria-hidden="true"/> : <header className="hud">
           <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
           <div className="hud__actions">
+            <button type="button" className="hud__control bomb-control" aria-pressed={bombArmed}
+              aria-label={`${bombs} of ${MAX_BOMBS} bombs; ${charges} of ${CHARGES_PER_BOMB} charges. Select bomb`}
+              disabled={bombs === 0 || status !== "playing" || pending || presentation !== null || placementQueue.length > 0}
+              onClick={toggleBomb}>
+              <span className="bomb-control__inventory" aria-hidden="true">
+                {Array.from({ length: MAX_BOMBS }, (_, index) => <img key={index} src={bombAsset} alt="" className={index < bombs ? "bomb-control__ready" : "bomb-control__empty"} draggable={false}/>) }
+              </span>
+              <span className="bomb-control__charges" aria-hidden="true">
+                {Array.from({ length: CHARGES_PER_BOMB }, (_, index) => <span key={index} data-filled={index < charges || bombs === MAX_BOMBS}/>) }
+              </span>
+            </button>
             <button
               type="button"
               className="hud__control"
@@ -80,7 +97,7 @@ export function GameScreen() {
             <div className="game-menu" aria-label="Game settings">
               <details>
                 <summary>How to play</summary>
-                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
+                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Double clears earn one bomb charge, triples earn three, and larger combos earn five. Five charges earn a bomb (maximum two). Select a bomb and tap a slot to destroy it and its orthogonal neighbors before the board fills. Destroyed plates do not score. An entirely full board still ends the game. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
               </details>
               <button
                 type="button"
@@ -98,7 +115,7 @@ export function GameScreen() {
           )}
         </header>}
 
-        <div className="visually-hidden" role="status">{placementQueue.length > 0 ? `${placementQueue.length} queued placement${placementQueue.length === 1 ? "" : "s"}. ` : ""}{pending ? "Activating matching cakes and resolving placement…" : hud.message}</div>
+        <div className="visually-hidden" role="status">{placementQueue.length > 0 ? `${placementQueue.length} queued placement${placementQueue.length === 1 ? "" : "s"}. ` : ""}{pending ? "Activating matching cakes and resolving placement…" : bombArmed ? "Bomb selected. Choose a slot to detonate." : hud.message}</div>
         <div className="board-frame">
           <GameBoard />
           {placementRejections.length > 0 && <div className="placement-rejections" role="status">

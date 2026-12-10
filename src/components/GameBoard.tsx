@@ -1,5 +1,6 @@
 import { type CSSProperties,lazy, memo, Suspense, useMemo, useState } from "react";
 
+import { canDetonate } from "../game/bombs";
 import { SLOT_LAYOUT } from "../game/geometry";
 import { diagnostics, enhancedGraphics } from "../lib/diagnostics";
 import { boardPath } from "../presentation/board-tabletop";
@@ -30,6 +31,9 @@ const staticSlots = new Map(SLOT_LAYOUT.map(slot => {
 
 export const GameBoard = memo(function GameBoardComponent() {
   useCommitCount("GameBoard");
+  const bombArmed = useGameStore((state) => state.bombArmed);
+  const bombBlast = useGameStore((state) => state.bombBlast);
+  const game = useGameStore((state) => state.game);
   const slots = useGameStore((state) => state.pendingPlacement?.startState.slots ?? state.game.slots);
   const pendingPlacement = useGameStore((state) => state.pendingPlacement);
   const pendingActivation = useGameStore((state) => state.pendingActivationStartedAt !== null);
@@ -47,8 +51,9 @@ export const GameBoard = memo(function GameBoardComponent() {
     const { position, projection, target } = staticSlots.get(slot.id)!;
     const hidden = view.hiddenSliceIndexes.get(slot.id);
     // While a predecessor is active, occupancy is not an input-time fact.
-    const available = (!pixi || pixiReady) && selectedPlateId !== null
-      && (pending || view.isAnimating || placementQueue.length > 0 || slot.plate === null);
+    const available = (!pixi || pixiReady) && (bombArmed
+      ? canDetonate(game, slot.id)
+      : selectedPlateId !== null && (pending || view.isAnimating || placementQueue.length > 0 || slot.plate === null));
     const visibleCount = slot.plate === null ? 0 : slot.plate.slices.length - (hidden?.size ?? 0);
     const classNames = ["board-scene__plate"];
     if (view.clearingSlotIds.has(slot.id)) { classNames.push("board-scene__plate--clearing"); }
@@ -140,6 +145,9 @@ export const GameBoard = memo(function GameBoardComponent() {
         </>
       )}
       {!diagnostics.noBoard && (presentation !== null || (pendingActivation && pendingPlacement !== null)) && <ActivationWave key={presentation?.id ?? nextPresentationId} presentation={presentation} pending={pendingActivation ? pendingPlacement ?? undefined : undefined}/>}
+      {!diagnostics.noBoard && bombBlast !== null && bombBlast.slotIds.map(slotId => (
+        <span key={`${bombBlast.id}:${slotId}`} className="bomb-blast" style={staticSlots.get(slotId)?.target} aria-hidden="true"/>
+      ))}
       {!diagnostics.noBoard && sceneSlots.map(({ slot, target, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const queuedPositions = placementQueue.flatMap((command, index) => command.targetSlotId === slot.id ? [index + 1] : []);
@@ -149,11 +157,11 @@ export const GameBoard = memo(function GameBoardComponent() {
           <button
             key={slot.id}
             type="button"
-            className="board-slot"
+            className={`board-slot${bombArmed ? " board-slot--bomb" : ""}`}
             style={target}
             disabled={!available}
             onClick={() => placeSelectedPlate(slot.id)}
-            aria-label={label}
+            aria-label={bombArmed ? `Detonate bomb at ${slotName}` : label}
             data-slot-id={slot.id}
             data-queued={queuedPositions.length || undefined}
           >

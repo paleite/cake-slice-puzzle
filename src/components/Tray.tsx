@@ -17,6 +17,7 @@ const traySurfaceAsset = diagnostics.noGradients
 
 export const Tray = memo(function TrayComponent() {
   useCommitCount("Tray");
+  const bombArmed = useGameStore((state) => state.bombArmed);
   const tray = useGameStore((state) => state.pendingPlacement?.startState.tray ?? state.game.tray);
   const placementQueue = useGameStore((state) => state.placementQueue);
   const selectedPlateId = useGameStore((state) => state.selectedPlateId);
@@ -38,10 +39,10 @@ export const Tray = memo(function TrayComponent() {
               <button
                 type="button"
                 key={plate.id}
-                className={`tray-plate${selectedPlateId === plate.id ? " tray-plate--selected" : ""}${reserved ? " tray-plate--queued" : ""}`}
+                className={`tray-plate${!bombArmed && selectedPlateId === plate.id ? " tray-plate--selected" : ""}${reserved ? " tray-plate--queued" : ""}`}
                 disabled={reserved}
                 onClick={() => selectPlate(plate.id)}
-                aria-pressed={selectedPlateId === plate.id}
+                aria-pressed={!bombArmed && selectedPlateId === plate.id}
                 aria-label={reserved ? `Queued plate ${queueIndex + 1}, ${plate.slices.length} slices` : `Select plate with ${plate.slices.length} slices`}
                 data-plate-id={plate.id}
               >

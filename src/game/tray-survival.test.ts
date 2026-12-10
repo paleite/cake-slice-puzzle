@@ -146,12 +146,14 @@ describe("survivable generation", () => {
     expect(generateSurvivableTray(game)).toMatchObject({ generated: original, status: "certified", attempts: 1, work: 0 });
   });
 
-  it("retains the original candidate but advances the RNG across bounded failed attempts", () => {
+  it("constructs a certified emergency tray and advances the RNG across bounded failed attempts", () => {
     const game = crowded(["a0"]);
     const first = generateTray(game.randomSeed, game.cakesCleared);
     const second = generateTray(first.seed, game.cakesCleared);
     const result = generateSurvivableTray(game, { maximumCandidates: 2, maximumWork: 0 });
-    expect(result).toEqual({ generated: { tray: first.tray, seed: second.seed }, status: "fallback", firstStatus: "budget-exhausted", attempts: 2, work: 0, certificate: null });
+    expect(result).toMatchObject({ generated: { seed: second.seed }, status: "fallback", firstStatus: "budget-exhausted", attempts: 2, work: 0 });
+    expect(result.generated.tray.map(candidate => candidate.slices.length)).toEqual([6, 6, 6]);
+    expect(replay({ ...game, tray: result.generated.tray }, result.certificate.witness)).toMatchObject({ status: "playing", tray: [] });
     expect(generateSurvivableTray(game, { maximumCandidates: 2, maximumWork: 0 })).toEqual(result);
     expect(generateSurvivableTray(game, { maximumCandidates: 2, maximumWork: 30_000 }).firstStatus).toBe("unsolvable");
   });
