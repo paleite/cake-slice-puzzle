@@ -392,7 +392,7 @@ it("allows repeated destinations in the queue, validates them independently, and
 
 it("uses an earned bomb atomically and restores the exact board and inventory with undo", async () => {
   const { useGameStore } = await import("./game-store");
-  const game = { ...createNewGame(42), bombCharges: 6 };
+  const game = { ...createNewGame(42), bombCharges: 10 };
   useGameStore.setState({ game, selectedPlateId: game.tray[0].id });
   const occupied = game.slots.find(slot => slot.plate !== null);
   if (occupied === undefined) { throw new Error("Expected opening plate"); }
@@ -400,7 +400,7 @@ it("uses an earned bomb atomically and restores the exact board and inventory wi
   expect(useGameStore.getState().bombArmed).toBe(true);
   useGameStore.getState().placeSelectedPlate(occupied.id);
   const blasted = useGameStore.getState().game;
-  expect(blasted.bombCharges).toBe(1);
+  expect(blasted.bombCharges).toBe(0);
   expect(blasted.slots.find(slot => slot.id === occupied.id)?.plate).toBeNull();
   expect(blasted.tray).toEqual(game.tray);
   expect(blasted.score).toBe(game.score);

@@ -1,8 +1,8 @@
 import { getAdjacentSlotIds, SLOT_LAYOUT } from "./geometry";
 import type { GameState, SlotId } from "./types";
 
-export const CHARGES_PER_BOMB = 5;
-export const MAX_BOMBS = 2;
+export const CHARGES_PER_BOMB = 10;
+export const MAX_BOMBS = 1;
 export const MAX_BOMB_CHARGES = CHARGES_PER_BOMB * MAX_BOMBS;
 
 export function bombInventory(game: Pick<GameState, "bombCharges">) {

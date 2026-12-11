@@ -37,6 +37,9 @@ describe("game persistence", () => {
     const game = { ...createNewGame(42), bombCharges: 7 };
     saveGame(game);
     expect(loadGame()).toEqual(game);
+    const full = { ...game, bombCharges: 10 };
+    saveGame(full);
+    expect(loadGame()).toEqual(full);
     stored.set(STORAGE_KEY, JSON.stringify({ ...game, bombCharges: 11 }));
     expect(loadGame()).toBeNull();
   });
