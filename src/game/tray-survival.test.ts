@@ -159,7 +159,9 @@ describe("survivable generation", () => {
   });
 
   it("replaces the historical seed 101 dead tray fixture and replays the certified witness", () => {
-    const game = seededDeadTray();
+    // The historical draw used five flavors and at most four slices. The
+    // accelerated progression now reaches that generator configuration at 10–14 clears.
+    const game = { ...seededDeadTray(), cakesCleared: 14 };
     expect(game.tray).toEqual([]);
     expect(game.slots.filter((slot) => slot.plate === null)).toHaveLength(1);
     const original = generateTray(game.randomSeed, game.cakesCleared);
@@ -175,6 +177,14 @@ describe("survivable generation", () => {
     while (!next.done) { next = search.next(); }
     expect(next.value).toEqual(result);
   }, 30_000);
+
+  it("retains the historical board's now-solvable first draw under accelerated progression", () => {
+    const game = seededDeadTray();
+    const original = generateTray(game.randomSeed, game.cakesCleared);
+    const result = generateSurvivableTray(game);
+    expect(result).toMatchObject({ generated: original, status: "certified", firstStatus: "solvable", attempts: 1 });
+    expect(replay({ ...game, tray: result.generated.tray }, result.certificate.witness)).toMatchObject({ tray: [], status: "playing" });
+  });
 
   it("does not draw a tray or advance the seed after a game-ending last placement", () => {
     const game = crowded(["a0"], [plate("last", ["mint", "mint"])]);

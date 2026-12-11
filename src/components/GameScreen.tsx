@@ -2,6 +2,7 @@ import { type CSSProperties,useState } from "react";
 
 import bombAsset from "../assets/cake/bomb.svg";
 import { bombInventory, CHARGES_PER_BOMB, MAX_BOMBS } from "../game/bombs";
+import { GAME_CONFIG } from "../game/config";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
 import { BOARD_VIEWBOX } from "../presentation/camera";
@@ -18,7 +19,7 @@ import { usePresentationDriver } from "./use-presentation-driver";
 
 const HERO_PLATE: PlateType = {
   id: "hero",
-  slices: CAKE_TYPES.map((cakeTypeId) => ({ cakeTypeId })),
+  slices: CAKE_TYPES.slice(0, GAME_CONFIG.plateCapacity).map((cakeTypeId) => ({ cakeTypeId })),
 };
 
 export function GameScreen() {
@@ -97,7 +98,7 @@ export function GameScreen() {
             <div className="game-menu" aria-label="Game settings">
               <details>
                 <summary>How to play</summary>
-                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Double clears earn one bomb charge, triples earn three, and larger combos earn five. Ten charges earn a bomb (maximum one). Select a bomb and tap a slot to destroy it and its orthogonal neighbors before the board fills. Destroyed plates do not score. An entirely full board still ends the game. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
+                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. New flavors unlock as you complete cakes, up to eight flavors. Double clears earn one bomb charge, triples earn three, and larger combos earn five. Ten charges earn a bomb (maximum one). Select a bomb and tap a slot to destroy it and its orthogonal neighbors before the board fills. Destroyed plates do not score. An entirely full board still ends the game. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
               </details>
               <button
                 type="button"

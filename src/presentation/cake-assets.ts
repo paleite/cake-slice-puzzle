@@ -4,7 +4,9 @@ import lemon from "../assets/cake/lemon.svg";
 import mint from "../assets/cake/mint.svg";
 import orange from "../assets/cake/orange.svg";
 import plate from "../assets/cake/plate.svg";
+import redVelvet from "../assets/cake/red-velvet.svg";
 import strawberry from "../assets/cake/strawberry.svg";
+import vanilla from "../assets/cake/vanilla.svg";
 import type { CakeTypeId } from "../game/types";
 
 export const CAKE_SLICE_ASSETS: Record<CakeTypeId, string> = {
@@ -14,6 +16,8 @@ export const CAKE_SLICE_ASSETS: Record<CakeTypeId, string> = {
   blueberry,
   chocolate,
   orange,
+  vanilla,
+  "red-velvet": redVelvet,
 };
 
 export const CAKE_PLATE_ASSET = plate;

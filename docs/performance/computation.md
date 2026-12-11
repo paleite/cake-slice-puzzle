@@ -112,3 +112,7 @@ All above are proposed/backlog/deferred; no runtime optimization is implemented 
 ## 2026-12-01 grouped implementation
 
 See [batch evidence](evidence/2026-12-01-demand-driven.md). RES-01, RES-02, RES-03, RES-09, TRAY-01 have implementation coverage in this batch (some partial). They remain unchecked pending verification and remaining acceptance criteria; no device-energy claims. Existing prospective descriptions are the original baseline/design, not current runtime claims after this change.
+
+## Eight-flavor progression follow-up
+
+[Decision record and exploratory paired-seed evidence](../eight-flavor-progression.md): TRAY-04/TRAY-05 selected progression with vanilla at 65 and red velvet at 110 cakes. Existing six flavors accelerate to 5/10/15. RES-07/RES-08: packed metadata composition bound expands to 3,003; verify the existing exact representation and monitor actual latency. No roadmap items checked off; human/device verification and post-implementation matched measurement remain pending. Retain previous experimental decisions and limitations.

@@ -33,6 +33,13 @@ describe("game persistence", () => {
     expect(loadGame()).toEqual(game);
   });
 
+  it("round-trips new flavors on the board and tray", () => {
+    const initial = createNewGame(42);
+    const game = { ...initial, cakesCleared: 110, slots: initial.slots.map((slot) => slot.id === "a0" ? { ...slot, plate: { id: "vanilla", slices: [{ cakeTypeId: "vanilla" as const }] } } : slot), tray: [{ id: "red-velvet", slices: [{ cakeTypeId: "red-velvet" as const }] }] };
+    saveGame(game);
+    expect(loadGame()).toEqual(game);
+  });
+
   it("preserves bomb charges and rejects invalid inventory counts", () => {
     const game = { ...createNewGame(42), bombCharges: 7 };
     saveGame(game);
