@@ -9,8 +9,9 @@ import { CAKE_TYPES, type GameState, type Plate } from "./types";
 
 describe("difficulty progression", () => {
   it.each([
-    [0, 3, 3], [4, 3, 3], [5, 4, 3], [9, 4, 3], [10, 4, 4],
-    [19, 4, 4], [20, 5, 4], [34, 5, 4], [35, 6, 4], [100, 6, 4],
+    [0, 3, 3], [4, 3, 3], [5, 4, 3], [9, 4, 3], [10, 5, 4],
+    [14, 5, 4], [15, 6, 4], [64, 6, 4], [65, 7, 4], [109, 7, 4],
+    [110, 8, 4], [1000, 8, 4],
   ])("at %i clears uses %i flavors and at most %i slices", (clears, flavors, maximum) => {
     expect(getDifficulty(clears)).toEqual({ flavorCount: flavors, maximumSlices: maximum, repetitionBiasPercent: 45 });
     const observed = new Set<string>();

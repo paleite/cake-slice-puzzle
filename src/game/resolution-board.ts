@@ -4,7 +4,9 @@ import type { MergeCandidate } from "./transfers";
 import { CAKE_TYPES, type GameState, type SlotId } from "./types";
 
 // Three bits per flavor suffice for counts 0–6. Only legal plate compositions
-// are cached (at most C(12, 6) = 924, including the empty plate).
+// are cached (at most C(14, 6) = 3,003 with eight flavors, including empty).
+// Keep the packed fields within 32 bits; a new flavor must not alias an existing one.
+if (3 * CAKE_TYPES.length > 32) { throw new RangeError("Too many flavors for packed plate counts"); }
 const capacity = GAME_CONFIG.plateCapacity;
 const units = CAKE_TYPES.map((_, index) => 1 << (3 * index));
 const flavorOrder = CAKE_TYPES.map((_, index) => index)

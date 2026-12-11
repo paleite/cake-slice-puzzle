@@ -56,6 +56,17 @@ export const TOPPING_SHAPES: Readonly<Record<CakeTypeId, readonly ArtShape[]>> =
     path("M-4.3-5h8.5M0-5v7M-4.3-1.5h8.5", { stroke: "#bd8b70", strokeWidth: .8, rotate: 13 }),
     path("M-4.5-4.8h3.6", { stroke: "#d6a78b", strokeWidth: 1, rotate: 13 }),
   ],
+  vanilla: [
+    path("M-6 4Q-3-6 5-7M-2 5Q1-4 6-3", { stroke: "#655045", strokeWidth: 2.1 }),
+    path("M-5 2Q-2-4 3-6", { stroke: "#ad8f70", strokeWidth: .65 }),
+    circle(-4, -3, .75, { fill: "#806650" }),
+    circle(4, 3, .65, { fill: "#806650" }),
+  ],
+  "red-velvet": [
+    path("M-6 2Q-8-2-3-4Q-4-8 0-9Q4-7 4-4Q9-2 6 2Q1 6-6 2Z", { fill: "#fff4dc", stroke: "#d4bca8", strokeWidth: .75 }),
+    path("M-5 0Q0 3 5-1M-3-4Q0-2 3-4", { stroke: "#d4bca8", strokeWidth: .8 }),
+    circle(0, -7, .8, { fill: "#9e304b" }),
+  ],
 };
 
 export const COMPLETION_FACE_SHAPES: readonly ArtShape[] = [

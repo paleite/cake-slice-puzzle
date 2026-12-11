@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { CakeTypeId, Plate } from "../game/types";
+import { CAKE_TYPES, type CakeTypeId, type Plate } from "../game/types";
 import { CENTER_WORLD_POSITION, createObjectProjection } from "../presentation/camera";
 import { platePreviewSource } from "./plate-preview-source";
 import { PlateScene } from "./PlateScene";
@@ -14,6 +14,13 @@ function renderPlate(cakeTypes: CakeTypeId[], hiddenSliceIndexes?: ReadonlySet<n
 }
 
 describe("cake completion indicator", () => {
+  it.each(CAKE_TYPES)("renders a complete %s cake and its flavor-specific material", (flavor) => {
+    const markup = renderPlate(Array<CakeTypeId>(6).fill(flavor));
+    expect(markup).toContain('class="cake-completion-face"');
+    expect(markup).toContain(`-${flavor}-top`);
+    expect(markup).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
   it("shows the face only for a visible complete single-flavor cake", () => {
     const complete = Array<CakeTypeId>(6).fill("strawberry");
     expect(renderPlate(complete)).toContain('class="cake-completion-face"');

@@ -32,7 +32,7 @@ describe("Pixi detail anchors", () => {
     }
   });
 
-  it("translates all six toppings including locally offset and rotated paths without scaling the anchor", () => {
+  it("translates all flavor toppings including locally offset and rotated paths without scaling the anchor", () => {
     for (const shapes of Object.values(TOPPING_SHAPES)) {
       for (const scale of [.6, 1.2]) {
         const local = boundsOf(shapes, 0, 0, scale);
