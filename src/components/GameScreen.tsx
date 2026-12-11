@@ -59,7 +59,7 @@ export function GameScreen() {
           <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
           <div className="hud__actions">
             <button type="button" className="hud__control bomb-control" aria-pressed={bombArmed}
-              aria-label={`${bombs} of ${MAX_BOMBS} bombs; ${charges} of ${CHARGES_PER_BOMB} charges. Select bomb`}
+              aria-label={`${bombs} of ${MAX_BOMBS} bombs; ${bombs === MAX_BOMBS ? CHARGES_PER_BOMB : charges} of ${CHARGES_PER_BOMB} charges. Select bomb`}
               disabled={bombs === 0 || status !== "playing" || pending || presentation !== null || placementQueue.length > 0}
               onClick={toggleBomb}>
               <span className="bomb-control__inventory" aria-hidden="true">
@@ -97,7 +97,7 @@ export function GameScreen() {
             <div className="game-menu" aria-label="Game settings">
               <details>
                 <summary>How to play</summary>
-                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Double clears earn one bomb charge, triples earn three, and larger combos earn five. Five charges earn a bomb (maximum two). Select a bomb and tap a slot to destroy it and its orthogonal neighbors before the board fills. Destroyed plates do not score. An entirely full board still ends the game. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
+                <p>Select a plate, then tap an empty slot. While cakes are moving, you can queue the remaining plates, even for a slot that is about to become empty. Numbered marks show the order. A slot that is still occupied when its turn arrives releases the queued plate. Build complete cakes of six matching slices. Double clears earn one bomb charge, triples earn three, and larger combos earn five. Ten charges earn a bomb (maximum one). Select a bomb and tap a slot to destroy it and its orthogonal neighbors before the board fills. Destroyed plates do not score. An entirely full board still ends the game. Placing a plate highlights potentially activated connected matching cakes. The exact resolution determines which slices move, so nearby cakes can merge even when your new plate stays in place.</p>
               </details>
               <button
                 type="button"

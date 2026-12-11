@@ -4,10 +4,14 @@ Decision record for [PR #39](https://github.com/paleite/cake-slice-puzzle/pull/3
 
 ![Refill policy and bomb lifecycle](earned-bombs.svg)
 
+## Economy adjustment — 2026-12-11
+
+After the initial rollout, the maintainer reports that losing is still too difficult. The inventory limit changes from two bombs to one and the exchange rate from five to ten charges. The total persisted charge range remains 0–10; retain raw charges across the update (five old charges become half a new bomb, ten become one). Combo rewards, certification hierarchy, score, blast, progression and final game-over behavior are unchanged. The change is not a measured difficulty improvement; further calibration is separate.
+
 ## Domain contract
 
-- Total stored charges are bounded to 0–10. Five charges make a bomb; a double earns 1, triple 3, and four or more clears 5, once per resolved placement. Discard excess. Legacy saves lacking the optional field mean zero.
-- Detonation is legal only in a live game, with an earned bomb and at least one occupied target or orthogonal neighbor. Consume five charges, clear those slots, and preserve score, cake count, tray and random seed. No secondary reward or resolution is triggered.
+- Total stored charges are bounded to 0–10. Ten charges make one bomb (maximum one); a double earns 1, triple 3, and four or more clears 5, once per resolved placement. Discard excess. Legacy saves lacking the optional field mean zero.
+- Detonation is legal only in a live game, with an earned bomb and at least one occupied target or orthogonal neighbor. Consume ten charges, clear those slots, and preserve score, cake count, tray and random seed. No secondary reward or resolution is triggered.
 - A full board is terminal, regardless of inventory. No automatic spending or game-over continuation. Undo restores prior domain state; restart begins with no charges.
 - Bomb selection is transient; a new plate selection cancels it. The store rejects activation while a placement, presentation or queued command is outstanding. Existing FIFO remains unchanged.
 
@@ -19,7 +23,7 @@ The budget limits search iterations, not resolver wall time or hardware energy. 
 
 ## Visual behavior and manual acceptance
 
-The original chocolate/frosting SVG asset and five charge segments sit in the HUD. Selecting a bomb highlights valid target slots. Destroyed occupied slots show a 360 ms burst and 440 ms ring, implemented as finite CSS overlays shared by SVG and Pixi. Reduced-motion disables the effect. This is source-described behavior, not a screenshot of a tested device.
+The original chocolate/frosting SVG asset and ten charge segments sit in the HUD. Selecting a bomb highlights valid target slots. Destroyed occupied slots show a 360 ms burst and 440 ms ring, implemented as finite CSS overlays shared by SVG and Pixi. Reduced-motion disables the effect. This is source-described behavior, not a screenshot of a tested device.
 
 - Test HUD size and tap targets on phone portrait/landscape; test active, empty, full and partial inventory.
 - Earn a combo, spend a bomb on an interior, edge and corner target; check that only occupied cells in the cross disappear, no score changes, and empty-only targets do not consume a bomb.
