@@ -10,7 +10,7 @@ import type { GameEvent, GameState, SlotId } from "../game/types";
 import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
 import { debugCount } from "../lib/performance-debug";
 import { beginMeasure, endMeasure, recordBreadcrumb, recordDuration, recordingId } from "../lib/performance-recorder";
-import { loadGame, recordHighScore, saveGame } from "../lib/persistence";
+import { clearGameStorage, loadGame, recordHighScore, saveGame } from "../lib/persistence";
 import {
   createPresentation,
   finishPresentationStep as advanceStep,
@@ -52,12 +52,30 @@ type GameStore = {
   drainQueue: () => void;
   undo: () => void;
   restart: () => void;
+  factoryReset: () => boolean;
 };
 
 const HISTORY_LIMIT = 200;
 const resolverClient = createResolverClient();
 const initialGame = loadGame() ?? createNewGame(Date.now() >>> 0);
 const initialHighScore = recordHighScore(initialGame.score);
+
+function freshSession(game: GameState) {
+  return {
+    game,
+    bombArmed: false,
+    bombBlast: null,
+    selectedPlateId: game.tray[0]?.id ?? null,
+    lastEvents: [],
+    presentation: null,
+    pendingPlacement: null,
+    pendingActivationStartedAt: null,
+    nextPresentationId: 1,
+    placementQueue: [],
+    placementRejections: [],
+    history: [],
+  };
+}
 
 export const useGameStore = create<GameStore>((set, get) => {
   // One owner of FIFO progress. Synchronous trivial moves and worker fallback
@@ -266,20 +284,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       resolverClient.cancel();
       const game = createNewGame(Date.now() >>> 0);
       saveGame(game);
-      set({
-        game,
-        bombArmed: false,
-        bombBlast: null,
-        selectedPlateId: game.tray[0]?.id ?? null,
-        lastEvents: [],
-        presentation: null,
-        pendingPlacement: null,
-        pendingActivationStartedAt: null,
-        nextPresentationId: 1,
-        placementQueue: [],
-        placementRejections: [],
-        history: [],
-      });
+      set(freshSession(game));
+    },
+
+    factoryReset() {
+      if (!clearGameStorage()) { return false; }
+      resolverClient.cancel();
+      const game = createNewGame(Date.now() >>> 0);
+      // Do not call restart or saveGame: nothing from the old session may be persisted.
+      // Reset before navigation so even a queued reply cannot restore old progress.
+      set({ ...freshSession(game), highScore: 0, highScoreBeforePlacement: 0, nextCommandId: 1 });
+      return true;
     },
   };
 });

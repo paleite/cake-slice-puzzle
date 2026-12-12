@@ -5,6 +5,7 @@ import { bombInventory, CHARGES_PER_BOMB, MAX_BOMBS } from "../game/bombs";
 import { GAME_CONFIG } from "../game/config";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
+import { requestFactoryReset } from "../lib/factory-reset";
 import { BOARD_VIEWBOX } from "../presentation/camera";
 import { buildHudView } from "../presentation/hud-view";
 import { useGameStore } from "../store/game-store";
@@ -43,6 +44,7 @@ export function GameScreen() {
   const historyLength = useGameStore((state) => state.history.length);
   const undo = useGameStore((state) => state.undo);
   const restart = useGameStore((state) => state.restart);
+  const factoryReset = useGameStore((state) => state.factoryReset);
   const canUndo = historyLength > 0 && presentation === null && !pending && placementQueue.length === 0;
 
   const hud = buildHudView({ score, cakesCleared, status }, presentation, lastEvents);
@@ -111,6 +113,7 @@ export function GameScreen() {
               </button>
               <PerformanceTracking />
               <a href={diagnostics.debug ? "?diagnostics=1&debug=1" : "?diagnostics=1"}>Rendering options</a>
+              <button type="button" className="game-menu__destructive" onClick={() => { if (requestFactoryReset(factoryReset)) { setMenuOpen(false); } }}>Factory reset</button>
               <button type="button" onClick={() => setMenuOpen(false)}>Close</button>
             </div>
           )}

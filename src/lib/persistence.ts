@@ -7,8 +7,9 @@ import { CAKE_TYPES, type GameState, type SlotId } from "../game/types";
 import { debugCount } from "./performance-debug";
 import { beginMeasure, endMeasure } from "./performance-recorder";
 
-const STORAGE_KEY = "cake-slice-puzzle:v1";
-const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
+const STORAGE_PREFIX = "cake-slice-puzzle:";
+const STORAGE_KEY = STORAGE_PREFIX + "v1";
+const HIGH_SCORE_STORAGE_KEY = STORAGE_PREFIX + "high-score:v1";
 
 const SLOT_IDS = SLOT_LAYOUT.map((slot) => slot.id) as [SlotId, ...SlotId[]];
 
@@ -80,4 +81,19 @@ export function recordHighScore(score: number): number {
     }
   }
   return highScore;
+}
+
+/** Delete the entire game-owned namespace, including obsolete and future keys.
+ * Other projects on the same origin and the offline asset cache are not player data. */
+export function clearGameStorage(): boolean {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+    for (const key of keys) {
+      if (key !== null && key.startsWith(STORAGE_PREFIX)) { localStorage.removeItem(key); }
+    }
+    return true;
+  } catch {
+    // Unlike ordinary persistence, a destructive reset must not claim success if deletion failed.
+    return false;
+  }
 }

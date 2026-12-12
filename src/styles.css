@@ -394,6 +394,8 @@ button:focus-visible {
   cursor: pointer;
 }
 .game-menu button:hover { background: #fff0dc; }
+.game-menu .game-menu__destructive { color: #a32643; border-top: 1px solid #efd6c9; }
+.game-menu .game-menu__destructive:hover { background: #ffe4e5; }
 
 .game-shell > .game-over {
   position: fixed;
