@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNewGame } from "../game/game";
-import { loadGame, loadHighScore, recordHighScore, saveGame } from "./persistence";
+import { clearGameStorage, loadGame, loadHighScore, recordHighScore, saveGame } from "./persistence";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
 const HIGH_SCORE_STORAGE_KEY = "cake-slice-puzzle:high-score:v1";
@@ -9,6 +9,9 @@ let stored = new Map<string, string>();
 
 function memoryStorage(onWrite?: () => void) {
   return {
+    get length() { return stored.size; },
+    key: (index: number) => [...stored.keys()][index] ?? null,
+    removeItem: (key: string) => { stored.delete(key); },
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => {
       onWrite?.();
@@ -92,5 +95,30 @@ describe("high score persistence", () => {
     });
     expect(loadHighScore()).toBe(0);
     expect(recordHighScore(200)).toBe(200);
+  });
+});
+
+describe("factory reset persistence", () => {
+  it("removes all game-owned keys, including unknown and obsolete versions, but leaves unrelated keys", () => {
+    saveGame(createNewGame(42));
+    recordHighScore(500);
+    stored.set("cake-slice-puzzle:settings:future", "unknown");
+    stored.set("cake-slice-puzzle:v0", "obsolete");
+    stored.set("other-app:game", "keep");
+    stored.set("cake-slice-puzzle-other:v1", "keep");
+    expect(clearGameStorage()).toBe(true);
+    expect([...stored.entries()]).toEqual([["other-app:game", "keep"], ["cake-slice-puzzle-other:v1", "keep"]]);
+    expect(loadGame()).toBeNull();
+    expect(loadHighScore()).toBe(0);
+    expect(clearGameStorage()).toBe(true);
+  });
+
+  it("reports storage enumeration or deletion failures instead of claiming reset success", () => {
+    stored.set(STORAGE_KEY, "old");
+    vi.stubGlobal("localStorage", { ...memoryStorage(), removeItem: () => { throw new Error("SecurityError"); } });
+    expect(clearGameStorage()).toBe(false);
+    expect(stored.has(STORAGE_KEY)).toBe(true);
+    vi.stubGlobal("localStorage", { get length() { throw new Error("SecurityError"); } });
+    expect(clearGameStorage()).toBe(false);
   });
 });

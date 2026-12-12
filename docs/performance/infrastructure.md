@@ -95,3 +95,6 @@ WEB-03: maintainer's desktop CPU profiles were healthy; close service-worker CPU
 ### WEB-03 session-lifecycle fix
 
 The maintainer's successful noServiceWorker comparison motivates the documented [Workbox waiting / cached-shell implementation](../service-worker-session-lifecycle.md). Keep this item experimental until desktop two-release and offline acceptance passes. No evidence that this resolves the separate Redmi blackout or proves a battery reduction.
+
+### Factory reset
+[Decision record and verification contract](../factory-reset.md): MEM-03 / LIFE-02 explicit deletion of all game-owned localStorage keys and cancellation of pending work, followed by default URL navigation. WEB-03 offline application cache retained. LIFE-03 cross-tab conflict policy remains open; confirmation instructs users to close other game tabs. No roadmap item marked complete; no device-energy claims.

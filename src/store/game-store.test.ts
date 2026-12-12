@@ -16,6 +16,9 @@ beforeEach(() => {
   stored = new Map();
   vi.resetModules();
   vi.stubGlobal("localStorage", {
+    get length() { return stored.size; },
+    key: (index: number) => [...stored.keys()][index] ?? null,
+    removeItem: (key: string) => { stored.delete(key); },
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => {
       stored.set(key, value);
@@ -421,4 +424,48 @@ it("cannot arm a bomb after game over even with a full inventory", async () => {
   useGameStore.getState().toggleBomb();
   expect(useGameStore.getState().bombArmed).toBe(false);
   expect(useGameStore.getState().game).toBe(game);
+});
+
+it("factory resets progress, high score, undo and queued work without saving the new opening", async () => {
+  const transport = controlledWorker();
+  const game = { ...queueFixture(), score: 100, cakesCleared: 1, bombCharges: 7 };
+  stored.set(STORAGE_KEY, JSON.stringify(game));
+  stored.set(HIGH_SCORE_STORAGE_KEY, "500");
+  stored.set("cake-slice-puzzle:obsolete", "old");
+  stored.set("another-app:settings", "keep");
+  const { useGameStore } = await import("./game-store");
+  useGameStore.setState({ history: [{ game, selectedPlateId: "mint" }], highScoreBeforePlacement: 400 });
+  useGameStore.getState().placeSelectedPlate("b0");
+  useGameStore.getState().placeSelectedPlate("b1");
+  expect(useGameStore.getState().pendingPlacement).not.toBeNull();
+  expect(useGameStore.getState().placementQueue).toHaveLength(1);
+  expect(useGameStore.getState().factoryReset()).toBe(true);
+  const reset = useGameStore.getState();
+  expect(reset).toMatchObject({
+    game: { score: 0, cakesCleared: 0, status: "playing" },
+    highScore: 0, highScoreBeforePlacement: 0, history: [], lastEvents: [],
+    presentation: null, pendingPlacement: null, pendingActivationStartedAt: null,
+    placementQueue: [], placementRejections: [], nextCommandId: 1, nextPresentationId: 1,
+    bombArmed: false, bombBlast: null,
+  });
+  expect(reset.game.bombCharges ?? 0).toBe(0);
+  expect(reset.selectedPlateId).toBe(reset.game.tray[0]?.id);
+  expect(reset.game.slots.filter(slot => slot.plate !== null)).toHaveLength(3);
+  expect(transport.workers[0]?.terminated).toBe(true);
+  transport.reply();
+  useGameStore.getState().undo();
+  expect(useGameStore.getState().game).toBe(reset.game);
+  expect([...stored.entries()]).toEqual([["another-app:settings", "keep"]]);
+  vi.resetModules();
+  const reloaded = await import("./game-store");
+  expect(reloaded.useGameStore.getState()).toMatchObject({ game: { score: 0, cakesCleared: 0 }, highScore: 0, history: [] });
+});
+
+it("does not replace the live session when factory reset cannot delete storage", async () => {
+  stored.set(STORAGE_KEY, JSON.stringify({ ...createNewGame(42), score: 200 }));
+  const { useGameStore } = await import("./game-store");
+  const before = useGameStore.getState();
+  vi.stubGlobal("localStorage", { get length() { throw new Error("SecurityError"); } });
+  expect(before.factoryReset()).toBe(false);
+  expect(useGameStore.getState()).toBe(before);
 });
