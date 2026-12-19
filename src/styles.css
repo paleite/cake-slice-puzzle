@@ -62,7 +62,9 @@ button:focus-visible {
  * its square plates occupy at most 24% of the shared width. */
 .game-layout {
   --layout-gap: clamp(8px, 1.3cqh, 16px);
-  --hud-height: clamp(70px, 10cqh, 94px);
+  --hud-controls-height: clamp(70px, 10cqh, 94px);
+  --logo-height: clamp(44px, 8cqh, 88px);
+  --hud-height: calc(var(--hud-controls-height) + var(--logo-height));
   --tray-chrome: 36px;
   --maximum-board-width: 850px;
   --tray-plate-ratio: .24;
@@ -106,12 +108,24 @@ button:focus-visible {
 .game-layout > .hud {
   grid-area: hud;
   z-index: 5;
-  display: flex;
+  display: grid;
+  grid-template: var(--logo-height) minmax(0, 1fr) / minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  column-gap: 12px;
   padding: 0;
 }
+.hud__logo {
+  grid-column: 1 / -1;
+  display: block;
+  justify-self: center;
+  width: min(220px, 100%);
+  height: var(--logo-height);
+  object-fit: contain;
+  pointer-events: none;
+}
+/* External SVG filters cannot be disabled by the diagnostic CSS guard. */
+:root[data-graphics="compatible"] .hud__logo,
+:root[data-gradients="off"] .hud__logo { visibility: hidden; }
 .hud__scores {
   display: grid;
   justify-items: start;
@@ -477,6 +491,7 @@ button:focus-visible {
 @container game-viewport (min-aspect-ratio: 1.4) and (max-height: 600px) {
   .game-layout {
     --side-width: clamp(164px, 30cqw, 320px);
+    --logo-height: clamp(36px, 12cqh, 64px);
     --board-width: min(var(--maximum-board-width), calc(100cqh * var(--board-aspect)),
       calc(100cqw - var(--side-width) - var(--layout-gap)));
     width: calc(var(--board-width) + var(--side-width) + var(--layout-gap));
@@ -486,7 +501,7 @@ button:focus-visible {
   }
   .game-layout > .hud {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: var(--logo-height) auto auto / minmax(0, 1fr);
     gap: 8px;
   }
   .hud__score-line { font-size: clamp(1.9rem, 8cqh, 2.6rem); }
