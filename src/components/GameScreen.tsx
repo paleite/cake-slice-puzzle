@@ -1,7 +1,7 @@
 import { type CSSProperties,useState } from "react";
 
-import logoAsset from "../assets/cake-slice-puzzle-semantic.svg";
 import bombAsset from "../assets/cake/bomb.svg";
+import logoAsset from "../assets/cake-slice-puzzle-semantic.svg";
 import { bombInventory, CHARGES_PER_BOMB, MAX_BOMBS } from "../game/bombs";
 import { GAME_CONFIG } from "../game/config";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
