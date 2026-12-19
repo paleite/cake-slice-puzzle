@@ -1,6 +1,7 @@
 import { type CSSProperties,useState } from "react";
 
 import bombAsset from "../assets/cake/bomb.svg";
+import logoAsset from "../assets/cake-slice-puzzle-semantic.svg";
 import { bombInventory, CHARGES_PER_BOMB, MAX_BOMBS } from "../game/bombs";
 import { GAME_CONFIG } from "../game/config";
 import { CAKE_TYPES, type Plate as PlateType } from "../game/types";
@@ -59,6 +60,7 @@ export function GameScreen() {
     <main className="game-shell">
       <div className="game-layout" style={{ "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height } as CSSProperties}>
         {diagnostics.noHud ? <div className="diagnostic-hud-placeholder" aria-hidden="true"/> : <header className="hud">
+          <img className="hud__logo" src={logoAsset} alt="Cake Slice Puzzle" draggable={false} />
           <HudScores score={hud.score} highScore={visibleHighScore} newRecord={newRecord} />
           <div className="hud__actions">
             <button type="button" className="hud__control bomb-control" aria-pressed={bombArmed}
