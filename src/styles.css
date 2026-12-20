@@ -118,7 +118,7 @@ button:focus-visible {
   grid-column: 1 / -1;
   display: block;
   justify-self: center;
-  width: min(220px, 100%);
+  width: min(320px, 66%);
   height: var(--logo-height);
   object-fit: contain;
   pointer-events: none;
