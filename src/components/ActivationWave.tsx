@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { ResolutionRequest } from "../game/resolution-request";
-import { buildActivationWave, buildPotentialActivationWave } from "../presentation/activation-wave";
+import { buildActivationEdges, buildActivationWave, buildPotentialActivationWave } from "../presentation/activation-wave";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { BOARD_VIEWBOX, getSlotWorldPosition, projectBoard } from "../presentation/camera";
 import type { Presentation } from "../presentation/model";
@@ -11,8 +11,20 @@ export function ActivationWave({ presentation, pending }: { presentation: Presen
   useCommitCount("ActivationWave");
   const marks = pending === undefined ? buildActivationWave(presentation) : buildPotentialActivationWave(pending);
   if (marks.length === 0) { return null; }
+  const edges = buildActivationEdges(marks);
   return (
     <div className="activation-wave" aria-hidden="true" data-phase={presentation?.phase ?? "pending"}>
+      {edges.length > 0 && (
+        <svg className="activation-wave__edges" viewBox={`0 0 ${BOARD_VIEWBOX.width} ${BOARD_VIEWBOX.height}`}>
+          {edges.map((edge) => {
+            const from = projectBoard({ ...getSlotWorldPosition(edge.from), z: 0 });
+            const to = projectBoard({ ...getSlotWorldPosition(edge.to), z: 0 });
+            return <line key={`${edge.flavor}:${edge.from}:${edge.to}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y}
+              pathLength={1} stroke={CAKE_MATERIALS[edge.flavor].seam}
+              style={{ animationDelay: `${edge.delayMs}ms`, animationDuration: `${edge.durationMs}ms` }}/>;
+          })}
+        </svg>
+      )}
       {marks.map((mark, index) => {
         const position = getSlotWorldPosition(mark.slotId);
         const center = projectBoard({ ...position, z: 0 });

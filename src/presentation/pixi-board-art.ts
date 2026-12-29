@@ -15,10 +15,12 @@ FROSTING_BOTTOM,   positionedSectors, positionedSegments,   sectorsTouch, visibl
 } from "../presentation/cake-geometry";
 import { CAKE_MATERIALS } from "../presentation/cake-materials";
 import { ART_ORIGIN, createObjectProjection, getBoardPosition, interpolateWorldPosition, type ObjectProjection } from "../presentation/camera";
+import type { EffectDensity } from "../presentation/effects";
 import type { Presentation } from "../presentation/model";
+import { drawBoardEffects } from "../presentation/pixi-effects";
 import { getRotationDelta, sortSlicesByType } from "../presentation/plate-geometry";
+import type { BoardEffect } from "../presentation/presentation-timeline";
 import { interpolateSectorOffsets } from "../presentation/sector-motion";
-import { STEP_TIMING } from "../presentation/timing";
 import { COMPLETION_FACE_SHAPES, TOPPING_SHAPES } from "./cake-details";
 import { sampleClearPose } from "./clear-motion";
 import { drawArtShapes } from "./pixi-cake-details";
@@ -109,19 +111,22 @@ export function createPixiBoardArt(flightSprites?: FlightSpriteArt) {
   const tabletop = new Graphics();
   const slots = Array.from({ length: SLOT_LAYOUT.length }, () => new Graphics());
   const flights = new Graphics();
+  const effects = new Graphics();
   path(tabletop, boardPath, { color: "#fff2e5" }, { color: "#e6c6af", width: 5 });
   path(tabletop, boardPath, undefined, { color: "#fffdf6", width: 2 });
   debugCount("pixi.tabletopBuilds");
   root.addChild(tabletop, ...slots, flights);
   if (flightSprites !== undefined) { root.addChild(flightSprites.root); }
+  root.addChild(effects);
   const ordered = SLOT_LAYOUT.map(slot => ({
     id: slot.id,
     projection: boardProjection(createObjectProjection(getBoardPosition(slot.row, slot.column))),
   })).sort((left, right) => right.projection.anchor.depth - left.projection.anchor.depth);
-  return { root, tabletop, slots, flights, ordered, flightSprites,
+  return { root, tabletop, slots, flights, effects, ordered, flightSprites,
     geometryKeys: new Map<SlotId, string>(),
     poseKeys: new Map<SlotId, string>(),
     flightKey: "",
+    effectsActive: false,
   };
 }
 
@@ -135,6 +140,7 @@ export function drawPixiBoard(
   durationMs: number,
   previousRotations: ReadonlyMap<SlotId, number>,
   reducedMotion: boolean,
+  fx?: Readonly<{ effects: readonly BoardEffect[]; elapsedMs: number; density: EffectDensity }>,
 ): boolean {
   let dirty = false;
   const progress = ease(Math.min(1, elapsedMs / Math.max(1, durationMs)));
@@ -170,8 +176,9 @@ export function drawPixiBoard(
     }
 
     // Clear animation is an object transform, not a geometry invalidation.
+    const clearDelay = view.clearDelays.get(id) ?? 0;
     const pose = view.clearingSlotIds.has(id) && slot.plate !== null
-      ? sampleClearPose(elapsedMs / Math.max(1, durationMs), reducedMotion) : null;
+      ? sampleClearPose((elapsedMs - clearDelay) / Math.max(1, view.clearDurationMs), reducedMotion) : null;
     const poseKey = pose === null ? "static" : JSON.stringify(pose);
     if (geometryChanged || art.poseKeys.get(id) !== poseKey) {
       art.poseKeys.set(id, poseKey);
@@ -194,8 +201,7 @@ export function drawPixiBoard(
     }
   }
 
-  const flightProgress = Math.min(1, elapsedMs / STEP_TIMING.transferMs);
-  const flightKey = view.flights.length === 0 ? "" : JSON.stringify([view.flights, flightProgress]);
+  const flightKey = view.flights.length === 0 ? "" : JSON.stringify([view.flights, elapsedMs]);
   if (flightKey !== art.flightKey) {
     const span = beginMeasure();
     art.flightKey = flightKey;
@@ -203,6 +209,8 @@ export function drawPixiBoard(
     art.flightSprites?.reset();
     let proceduralFlights = 0;
     for (const flight of view.flights) {
+      const flightProgress = Math.min(1, Math.max(0, (elapsedMs - flight.delayMs) / Math.max(1, flight.durationMs)));
+      if (flightProgress <= 0) { continue; }
       const flightEase = ease(flightProgress);
       const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
       const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase;
@@ -220,6 +228,16 @@ export function drawPixiBoard(
     endMeasure(art.flightSprites === undefined ? "pixi.flightGeometry" : "pixi.flightHybridPreparation", span);
     if (art.flightSprites === undefined || proceduralFlights > 0) { debugCount("pixi.flightGeometryBuilds"); }
     if (art.flightSprites !== undefined) { debugCount("pixi.flightProceduralSamples", proceduralFlights); }
+    dirty = true;
+  }
+
+  if (fx !== undefined) {
+    const wasActive = art.effectsActive;
+    art.effectsActive = drawBoardEffects(art.effects, fx.effects, fx.elapsedMs, fx.density, reducedMotion);
+    if (art.effectsActive || wasActive) { dirty = true; }
+  } else if (art.effectsActive) {
+    art.effects.clear();
+    art.effectsActive = false;
     dirty = true;
   }
   return dirty;

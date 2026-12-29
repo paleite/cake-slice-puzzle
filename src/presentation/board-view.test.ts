@@ -90,6 +90,8 @@ describe("board view", () => {
       to: getSlotCenter("b1"),
       spinFrom: 240,
       spinTo: 60,
+      delayMs: 0,
+      durationMs: 300,
     }]);
     expect(view.clearingSlotIds.size).toBe(0);
     expect(view.arrivedSlotIds.size).toBe(0);
@@ -121,6 +123,8 @@ describe("board view", () => {
       [240, 60],
       [300, 120],
     ]);
+    expect(view.flights.map((flight) => flight.delayMs)).toEqual([0, 45]);
+    expect(view.flights.every((flight) => flight.durationMs === 300)).toBe(true);
     expect(view.hiddenSliceIndexes.get("b1")).toEqual(new Set([2, 3]));
     expect(view.hiddenSliceIndexes.get("b2")).toEqual(new Set([0, 1]));
   });
@@ -211,6 +215,7 @@ describe("board view", () => {
     expect(view.slots.find((slot) => slot.id === "b1")?.plate?.slices).toHaveLength(6);
     expect(view.hiddenSliceIndexes.size).toBe(0);
     expect(view.clearingSlotIds.has("b1")).toBe(true);
+    expect(view.clearDelays.get("b1")).toBe(0);
     expect(view.arrivedSlotIds.has("b1")).toBe(true);
     expect(view.flights).toEqual([]);
   });

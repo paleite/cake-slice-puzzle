@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createEmptySlots } from "../game/geometry";
 import { resolveBoard } from "../game/resolver";
 import type { CakeTypeId, GameState, SlotId } from "../game/types";
-import { buildActivationWave, buildPotentialActivationWave } from "./activation-wave";
+import { buildActivationEdges, buildActivationWave, buildPotentialActivationWave } from "./activation-wave";
 import { buildBoardView } from "./board-view";
 import { createPresentation, finishPresentationStep, getPresentationScore } from "./model";
 import { getBeatDurationMs,STEP_TIMING } from "./timing";
@@ -45,6 +45,13 @@ describe("activation wave", () => {
     ]);
     expect(marks[0].delayMs).toBe(0);
     expect(marks.map((mark) => mark.delayMs)).toEqual([0, 65, 130]);
+    const edges = buildActivationEdges(marks);
+    expect(edges.map(({ from, to, flavor }) => ({ from, to, flavor }))).toEqual([
+      { from: "b2", to: "b1", flavor: "strawberry" },
+      { from: "b1", to: "a1", flavor: "strawberry" },
+    ]);
+    expect(edges.map((edge) => edge.delayMs)).toEqual([0, 65]);
+    expect(edges.every((edge) => edge.durationMs >= 90)).toBe(true);
     expect(marks.every((mark) => mark.durationMs === 280)).toBe(true);
     expect(marks.some((mark) => mark.delayMs + mark.durationMs > STEP_TIMING.activationMs)).toBe(true);
     expect(marks.every((mark) => mark.delayMs + mark.durationMs <= STEP_TIMING.activationMs + STEP_TIMING.rotateMs)).toBe(true);

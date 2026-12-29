@@ -10,8 +10,12 @@ export type Presentation = {
   steps: readonly ResolveStep[];
   index: number;
   phase: PresentationPhase;
-  /** Monotonic time of immediate connectivity feedback, if shown before plan readiness. */
+  /** Active-clock time when immediate connectivity feedback began, if shown before plan readiness. */
   activationStartedAt?: number;
+  /** Active-clock time when the presentation began; pauses exclude hidden time. */
+  startedAt?: number;
+  /** Active-clock time when the current phase began. */
+  phaseStartedAt?: number;
 };
 
 export function createPresentation(

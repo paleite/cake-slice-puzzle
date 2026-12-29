@@ -2,14 +2,13 @@ import type { SliceFlightView } from "../presentation/board-view";
 import { visibleSectors } from "../presentation/cake-geometry";
 import { createObjectProjection, interpolateWorldPosition, objectTransform } from "../presentation/camera";
 import { prefersReducedMotion } from "../presentation/motion";
-import { STEP_TIMING } from "../presentation/timing";
 import { CakeBody } from "./CakeBody";
 import { SplitArt } from "./SplitArt";
 import { useFlightProgress } from "./use-cake-motion";
 
 export function SliceFlight({ flight, split = false }: { flight: SliceFlightView; split?: boolean }) {
   const { event, from, to, spinFrom, spinTo } = flight;
-  const progress = useFlightProgress(STEP_TIMING.transferMs);
+  const progress = useFlightProgress(flight.durationMs, flight.delayMs);
   const reduced = prefersReducedMotion();
   const eased = reduced ? 1 : progress * progress * (3 - 2 * progress);
   const position = interpolateWorldPosition(from, to, eased);

@@ -5,6 +5,28 @@ import { getPresentationFrame, type Presentation } from "./model";
 import { STEP_TIMING } from "./timing";
 
 export type ActivationMark = Readonly<{ slotId: SlotId; flavor: CakeTypeId; distance: number; delayMs: number; durationMs: number }>;
+export type ActivationEdge = Readonly<{ from: SlotId; to: SlotId; flavor: CakeTypeId; delayMs: number; durationMs: number }>;
+
+/** Shortest-path links explain the propagation order without adding state. */
+export function buildActivationEdges(marks: readonly ActivationMark[]): readonly ActivationEdge[] {
+  const byKey = new Map(marks.map((mark) => [`${mark.slotId}:${mark.flavor}`, mark]));
+  const edges: ActivationEdge[] = [];
+  for (const mark of marks) {
+    if (mark.distance === 0) { continue; }
+    const parent = getAdjacentSlotIds(mark.slotId)
+      .map((slotId) => byKey.get(`${slotId}:${mark.flavor}`))
+      .find((candidate) => candidate !== undefined && candidate.distance === mark.distance - 1);
+    if (parent === undefined) { continue; }
+    edges.push({
+      from: parent.slotId,
+      to: mark.slotId,
+      flavor: mark.flavor,
+      delayMs: parent.delayMs,
+      durationMs: Math.max(90, mark.delayMs - parent.delayMs),
+    });
+  }
+  return edges;
+}
 
 /** The matching components shrink during resolution. Only show flavors that
  * actually transfer in the certified plan, tracing their initial connectivity

@@ -21,13 +21,14 @@ type PlateSceneProps = Readonly<{
   sectorMotion?: SectorMotion;
   motionBeatKey?: string;
   motionDurationMs?: number;
+  rotationDurationMs?: number;
 }>;
 
-export function PlateScene({ plate, projection, rotationDegrees = 0, animateRotation = false, hiddenSliceIndexes, sectorMotion, motionBeatKey, motionDurationMs = 1 }: PlateSceneProps) {
+export function PlateScene({ plate, projection, rotationDegrees = 0, animateRotation = false, hiddenSliceIndexes, sectorMotion, motionBeatKey, motionDurationMs = 1, rotationDurationMs }: PlateSceneProps) {
   useCommitCount("PlateScene");
   const sectors = visibleSectors(sortSlicesByType(plate.slices), hiddenSliceIndexes);
   const visibleSliceCount = sectors.filter((flavor) => flavor !== null).length;
-  const displayRotation = useCakeRotation(rotationDegrees, animateRotation);
+  const displayRotation = useCakeRotation(rotationDegrees, animateRotation, rotationDurationMs);
   const motionProgress = useSectorMotionProgress(sectorMotion === undefined ? undefined : motionBeatKey, motionDurationMs);
   const sectorOffsets = sectorMotion === undefined ? undefined : interpolateSectorOffsets(sectorMotion, motionProgress);
   const showCompletionFace = visibleSliceCount === GAME_CONFIG.plateCapacity && isCompletePlate(plate);
