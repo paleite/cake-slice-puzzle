@@ -209,8 +209,10 @@ export function drawPixiBoard(
     art.flightSprites?.reset();
     let proceduralFlights = 0;
     for (const flight of view.flights) {
+      // A staggered flight waits visibly on its source wedge. Skipping it
+      // while queued hides the slice twice: the source plate already removes
+      // outgoing wedges, so the delayed slice would vanish and pop in midair.
       const flightProgress = Math.min(1, Math.max(0, (elapsedMs - flight.delayMs) / Math.max(1, flight.durationMs)));
-      if (flightProgress <= 0) { continue; }
       const flightEase = ease(flightProgress);
       const projection = boardProjection(createObjectProjection(interpolateWorldPosition(flight.from, flight.to, flightEase)));
       const rotation = flight.spinFrom + (flight.spinTo - flight.spinFrom) * flightEase;
