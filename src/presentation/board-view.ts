@@ -9,6 +9,7 @@ import {
   sortSlicesByType,
 } from "./plate-geometry";
 import { getArrivalMotion, getDepartureMotion, getOutgoingSectorIndexes, hasSectorMotion, type SectorMotion } from "./sector-motion";
+import { getCascadeScale, getClearDelays, getTransferFlightTiming, STEP_TIMING } from "./timing";
 
 export type SlotCenter = WorldPosition;
 
@@ -20,6 +21,8 @@ export type SliceFlightView = {
   to: SlotCenter;
   spinFrom: number;
   spinTo: number;
+  delayMs: number;
+  durationMs: number;
 };
 
 export type BoardView = {
@@ -30,6 +33,8 @@ export type BoardView = {
   clearingSlotIds: ReadonlySet<SlotId>;
   arrivedSlotIds: ReadonlySet<SlotId>;
   flights: readonly SliceFlightView[];
+  clearDelays: ReadonlyMap<SlotId, number>;
+  clearDurationMs: number;
   plateRotations: ReadonlyMap<SlotId, number>;
   hiddenSliceIndexes: ReadonlyMap<SlotId, ReadonlySet<number>>;
   sectorMotions: ReadonlyMap<SlotId, SectorMotion>;
@@ -148,6 +153,8 @@ function getFlights(
   const rotations = getStepRotations(presentation, presentation.index);
   const consumed = new Map<SlotId, number>();
   const flights: SliceFlightView[] = [];
+  const scale = getCascadeScale(presentation, presentation.index);
+  const flightTiming = getTransferFlightTiming(step, scale);
 
   for (const event of step.events) {
     if (event.type !== "transfer") { continue; }
@@ -178,6 +185,8 @@ function getFlights(
         to,
         spinFrom,
         spinTo: spinFrom + delta,
+        delayMs: flights.length * flightTiming.staggerMs,
+        durationMs: flightTiming.durationMs,
       });
     }
   }
@@ -255,6 +264,8 @@ export function buildBoardView(state: Pick<GameState, "slots">, presentation: Pr
       clearingSlotIds: new Set(),
       arrivedSlotIds: new Set(),
       flights: [],
+      clearDelays: new Map(),
+      clearDurationMs: STEP_TIMING.clearMs,
       plateRotations: new Map(),
       hiddenSliceIndexes: new Map(),
       sectorMotions: new Map(),
@@ -275,8 +286,18 @@ export function buildBoardView(state: Pick<GameState, "slots">, presentation: Pr
     ? new Map<SlotId, IncomingWedge>()
     : getIncomingWedges(presentation, presentation.index);
   const clearingSlotIds = new Set<SlotId>();
+  const clearDelays = new Map<SlotId, number>();
+  const scale = getCascadeScale(presentation, presentation.index);
+  const clearStepDelays = presentation.phase === "resolve" && step !== undefined
+    ? getClearDelays(step, scale)
+    : [];
+  let clearIndex = 0;
   for (const event of presentation.phase === "resolve" ? step?.events ?? [] : []) {
-    if (event.type === "clear") { clearingSlotIds.add(event.slotId); }
+    if (event.type === "clear") {
+      clearingSlotIds.add(event.slotId);
+      clearDelays.set(event.slotId, clearStepDelays[clearIndex] ?? 0);
+      clearIndex += 1;
+    }
   }
 
   const slots = getDisplaySlots(presentation, incoming);
@@ -291,6 +312,8 @@ export function buildBoardView(state: Pick<GameState, "slots">, presentation: Pr
     clearingSlotIds,
     arrivedSlotIds: getArrivedSlotIds(presentation),
     flights: getFlights(presentation, incoming),
+    clearDelays,
+    clearDurationMs: STEP_TIMING.clearMs * scale,
     plateRotations: getPlateRotations(presentation),
     hiddenSliceIndexes,
     sectorMotions: getSectorMotions(presentation, slots, incoming, hiddenSliceIndexes),

@@ -10,9 +10,10 @@ import {
   getBoardPosition, getCellTarget, objectTransform, projectBoard,
 } from "../presentation/camera";
 import { getPresentationStep } from "../presentation/model";
-import { getBeatDurationMs, STEP_TIMING } from "../presentation/timing";
+import { getBeatDurationMs } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
 import { ActivationWave } from "./ActivationWave";
+import { BombBlast } from "./BombBlast";
 import { PlateArt } from "./PlateArt";
 import { PlateScene } from "./PlateScene";
 import { SliceFlight } from "./SliceFlight";
@@ -89,6 +90,7 @@ export const GameBoard = memo(function GameBoardComponent() {
           sectorMotion={view.sectorMotions.get(slot.id)}
           motionBeatKey={presentation === null || !view.sectorMotions.has(slot.id) ? undefined : `${presentation.id}:${presentation.index}:${presentation.phase}`}
           motionDurationMs={presentation === null || !view.sectorMotions.has(slot.id) ? undefined : getBeatDurationMs(presentation)}
+          rotationDurationMs={presentation === null ? undefined : getBeatDurationMs(presentation)}
         />
       </g>
     );
@@ -105,7 +107,8 @@ export const GameBoard = memo(function GameBoardComponent() {
     if (sceneSlot === undefined) { return null; }
     const point = projectBoard({ ...sceneSlot.position, z: 25 });
     const key = `reward:${presentation?.id}:${view.stepIndex}:${event.slotId}`;
-    if (pixi) { return <span key={key} className="board-pixi-reward" aria-hidden="true" style={{ left: `${point.x / BOARD_VIEWBOX.width * 100}%`, top: `${point.y / BOARD_VIEWBOX.height * 100}%` }}><span>+{event.score}</span></span>; }
+    const rewardDelay = view.clearDelays.get(event.slotId) ?? 0;
+    if (pixi) { return <span key={key} className="board-pixi-reward" aria-hidden="true" style={{ left: `${point.x / BOARD_VIEWBOX.width * 100}%`, top: `${point.y / BOARD_VIEWBOX.height * 100}%`, "--reward-delay": `${rewardDelay}ms` } as CSSProperties}><span>+{event.score}</span></span>; }
     return split
       ? <SplitArt key={key} anchor={point} kind="reward"><text className="board-scene__reward" x={ART_ORIGIN.x} y={ART_ORIGIN.y} textAnchor="middle">+{event.score}</text></SplitArt>
       : <text className="board-scene__reward" key={key} x={point.x} y={point.y} textAnchor="middle">+{event.score}</text>;
@@ -118,7 +121,7 @@ export const GameBoard = memo(function GameBoardComponent() {
       aria-busy={pending || view.isAnimating || placementQueue.length > 0 || (pixi && !pixiReady)}
       data-renderer={diagnostics.noBoard ? "none" : diagnostics.renderer}
       style={{
-        "--clear-ms": `${STEP_TIMING.clearMs}ms`,
+        "--clear-ms": `${view.clearDurationMs}ms`,
         "--board-aspect": BOARD_VIEWBOX.width / BOARD_VIEWBOX.height,
       } as CSSProperties}
     >
@@ -145,9 +148,7 @@ export const GameBoard = memo(function GameBoardComponent() {
         </>
       )}
       {!diagnostics.noBoard && (presentation !== null || (pendingActivation && pendingPlacement !== null)) && <ActivationWave key={presentation?.id ?? nextPresentationId} presentation={presentation} pending={pendingActivation ? pendingPlacement ?? undefined : undefined}/>}
-      {!diagnostics.noBoard && bombBlast !== null && bombBlast.slotIds.map(slotId => (
-        <span key={`${bombBlast.id}:${slotId}`} className="bomb-blast" style={staticSlots.get(slotId)?.target} aria-hidden="true"/>
-      ))}
+      {!diagnostics.noBoard && bombBlast !== null && <BombBlast blast={bombBlast} viewBox={BOARD_VIEWBOX}/>}
       {!diagnostics.noBoard && sceneSlots.map(({ slot, target, available, visibleCount }) => {
         const slotName = `row ${slot.row + 1}, column ${slot.column + 1}`;
         const queuedPositions = placementQueue.flatMap((command, index) => command.targetSlotId === slot.id ? [index + 1] : []);

@@ -3,16 +3,18 @@ import { useEffect, useRef, useState } from "react";
 
 import type { SlotId } from "../game/types";
 import { diagnostics } from "../lib/diagnostics";
-import { isPageSuspended } from "../lib/page-lifecycle";
+import { activeNow, isPageSuspended } from "../lib/page-lifecycle";
 import { cancelOwnedFrame,debugCount, debugIssue, requestOwnedFrame } from "../lib/performance-debug";
 import { beginMeasure, endMeasure, recordDuration, recordGauge, recordingId } from "../lib/performance-recorder";
 import type { BoardView } from "../presentation/board-view";
 import { BOARD_VIEWBOX } from "../presentation/camera";
+import { getEffectDensity } from "../presentation/effects";
 import type { Presentation } from "../presentation/model";
 import { prefersReducedMotion } from "../presentation/motion";
 import { createPixiBoardArt, drawPixiBoard } from "../presentation/pixi-board-art";
 import type { FlightSpriteArt } from "../presentation/pixi-flight-sprites";
 import { getRotationDelta } from "../presentation/plate-geometry";
+import { buildPresentationTimeline, getCurrentTimedBeat } from "../presentation/presentation-timeline";
 import { getBeatDurationMs } from "../presentation/timing";
 import { useGameStore } from "../store/game-store";
 import { useCommitCount } from "./use-commit-count";
@@ -164,20 +166,28 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
   useEffect(() => {
     if (renderer === null) { return; }
     const reduced = prefersReducedMotion();
+    const density = getEffectDensity();
     const previous = previousRotationsRef.current;
+    const timeline = presentation === null ? null : buildPresentationTimeline(presentation);
+    const currentBeat = presentation !== null && timeline !== null ? getCurrentTimedBeat(presentation, timeline) : undefined;
+    const beatDuration = currentBeat?.durationMs ?? (presentation === null ? 0 : getBeatDurationMs(presentation));
+    const beatStartMs = currentBeat?.startMs ?? 0;
+    const presentationStart = presentation === null ? 0 : presentation.startedAt ?? presentation.phaseStartedAt ?? activeNow();
     const rotates = (presentation?.phase === "rotate" || presentation?.phase === "settle") &&
       view.slots.some(slot => Math.abs(getRotationDelta(previous.get(slot.id) ?? 0, view.plateRotations.get(slot.id) ?? 0)) > .001);
-    const animated = rotates || view.sectorMotions.size > 0 || view.flights.length > 0 || view.clearingSlotIds.size > 0;
-    const duration = animated && presentation !== null ? getBeatDurationMs(presentation) : 0;
-    const started = performance.now();
+    const animated = rotates || view.sectorMotions.size > 0 || view.flights.length > 0
+      || view.clearingSlotIds.size > 0 || (timeline?.effects.length ?? 0) > 0;
+    const duration = animated && timeline !== null ? timeline.visualEndMs : 0;
     let frame = 0;
     let cancelled = false;
     let lastFrame: number | null = null;
     let frameRecordingId: number | null = null;
 
-    function render(now: number) {
+    function render(now = activeNow()) {
       if (cancelled || renderer === null || !renderer.usable() || isPageSuspended()) { return; }
-      const elapsed = reduced ? duration : Math.min(duration, now - started);
+      frame = 0;
+      const elapsedTotal = reduced ? duration : Math.max(0, activeNow() - presentationStart);
+      const elapsed = reduced ? beatDuration : Math.min(beatDuration, Math.max(0, elapsedTotal - beatStartMs));
       const id = recordingId();
       if (id !== null) {
         if (id === frameRecordingId && lastFrame !== null && animated) { recordDuration("pixi.animationFrameGap", now - lastFrame, id); }
@@ -186,7 +196,16 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
       }
       try {
         const geometrySpan = beginMeasure();
-        const dirty = drawPixiBoard(renderer.art, view, presentation, elapsed, duration, previous, reduced);
+        const dirty = drawPixiBoard(
+          renderer.art,
+          view,
+          presentation,
+          elapsed,
+          beatDuration,
+          previous,
+          reduced,
+          timeline === null ? undefined : { effects: timeline.effects, elapsedMs: elapsedTotal, density },
+        );
         endMeasure("pixi.prepareFrame", geometrySpan);
         if (dirty) {
           const submitSpan = beginMeasure();
@@ -201,11 +220,12 @@ export default function PixiBoard({ view, presentation, onReadyChange }: {
         return;
       }
       onReadyChange(true);
-      if (elapsed < duration) { frame = requestOwnedFrame(render); }
+      if (elapsedTotal < duration) { frame = requestOwnedFrame(render); }
       else { previousRotationsRef.current = view.plateRotations; }
     }
     function visibility() {
       cancelOwnedFrame(frame);
+      frame = 0;
       if (!isPageSuspended() && useGameStore.getState().presentation === presentation) { frame = requestOwnedFrame(render); }
     }
     document.addEventListener("visibilitychange", visibility);

@@ -294,6 +294,7 @@ button:focus-visible {
   transform-box: fill-box;
   transform-origin: center;
   animation: board-scene-reward var(--clear-ms) ease-out both;
+  animation-delay: var(--reward-delay, 0ms);
 }
 @keyframes board-scene-reward {
   0% { opacity: 0; transform: translateY(4px) scale(.85); }
@@ -581,6 +582,12 @@ button:focus-visible {
   .combo-celebration { animation: none !important; }
   .combo-celebration__burst { display: none; }
 }
+/* Preserve in-flight CSS effects while the page is hidden. */
+:root[data-page-suspended="true"] *,
+:root[data-page-suspended="true"] *::before,
+:root[data-page-suspended="true"] *::after {
+  animation-play-state: paused !important;
+}
 
 /* Diagnostic graphics mode is independent of motion and worker settings.
  * External SVG images use a filter-free asset in addition to this CSS guard. */
@@ -650,6 +657,7 @@ button:focus-visible {
 .board-pixi-reward > span {
   display: block;
   animation: board-scene-reward var(--clear-ms) ease-out both;
+  animation-delay: var(--reward-delay, 0ms);
 }
 
 /* Shared HTML overlay: no additional SVG scene, blur or GPU filter. */
@@ -657,6 +665,29 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+.activation-wave__edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.activation-wave__edges line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: .28 .72;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation-name: activation-edge;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+@keyframes activation-edge {
+  0% { opacity: 0; stroke-dashoffset: 1; }
+  15% { opacity: .9; }
+  100% { opacity: 0; stroke-dashoffset: -.28; }
 }
 .activation-wave__ring {
   position: absolute;
@@ -838,9 +869,24 @@ button:focus-visible {
 .hud__control.bomb-control[aria-pressed="true"] { outline: 2px solid #c17b32; background: #ffedcb; }
 .board-slot--bomb:enabled { background: rgb(226 161 79 / 15%); cursor: crosshair; }
 .board-slot--bomb:enabled:hover, .board-slot--bomb:enabled:focus-visible { background: rgb(226 161 79 / 32%); }
-.bomb-blast { position: absolute; z-index: 4; pointer-events: none; display: grid; place-items: center; }
-.bomb-blast::before { content: ""; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff5ca 0 12%, #ffc270 34%, #ec8596 58%, transparent 70%); animation: bomb-blast-pop 360ms ease-out both; }
-.bomb-blast::after { content: ""; position: absolute; width: 42%; aspect-ratio: 1; border: 3px solid #ed9e57; border-radius: 50%; animation: bomb-blast-ring 440ms ease-out both; }
+.bomb-blast-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.bomb-blast { position: absolute; display: grid; place-items: center; pointer-events: none; }
+.bomb-blast::before { content: ""; width: 64%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff5ca 0 12%, #ffc270 34%, #ec8596 58%, transparent 70%); opacity: 0; animation: bomb-blast-pop 360ms ease-out both; animation-delay: var(--bomb-delay, 0ms); }
+.bomb-blast::after { content: ""; position: absolute; width: 44%; aspect-ratio: 1; border: 3px solid #ed9e57; border-radius: 50%; opacity: 0; animation: bomb-blast-ring 460ms ease-out both; animation-delay: var(--bomb-delay, 0ms); }
+.bomb-blast--anchor::before { width: 86%; }
+.bomb-blast--anchor::after { width: 58%; }
+.bomb-charge { position: absolute; display: grid; place-items: center; pointer-events: none; }
+.bomb-charge::before { content: ""; width: 78%; aspect-ratio: 1; border: 3px solid #ed9e57; border-radius: 50%; opacity: 0; animation: bomb-charge 200ms ease-out both; }
+.bomb-charge::after { content: ""; position: absolute; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff8d4, #ffc270 68%, transparent 70%); opacity: 0; animation: bomb-charge-core 160ms ease-out both; }
+.bomb-blast-layer[data-density="compact"] .bomb-charge::before { border-width: 2px; }
+.bomb-rays { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bomb-rays line { stroke: #f2ad5e; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .28 .72; stroke-dashoffset: 1; opacity: 0; animation: bomb-ray 220ms ease-out both; }
+.bomb-blast__crumb { position: absolute; top: 50%; left: 50%; width: var(--size); height: var(--size); border-radius: 50%; background: var(--crumb-color); opacity: 0; animation: bomb-crumb 430ms ease-out both; animation-delay: calc(var(--bomb-delay, 0ms) + 35ms); }
 @keyframes bomb-blast-pop { from { transform: scale(.35); opacity: .95; } to { transform: scale(1.8); opacity: 0; } }
 @keyframes bomb-blast-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bomb-blast { display: none; } }
+@keyframes bomb-charge { 0% { transform: scale(1.65); opacity: .1; } 55% { transform: scale(.8); opacity: .95; } 100% { transform: scale(.42); opacity: 0; } }
+@keyframes bomb-charge-core { 0% { transform: scale(.5); opacity: 0; } 50% { opacity: .95; } 100% { transform: scale(1.2); opacity: 0; } }
+@keyframes bomb-ray { 0% { opacity: 0; stroke-dashoffset: 1; } 18% { opacity: .95; } 100% { opacity: 0; stroke-dashoffset: -.28; } }
+@keyframes bomb-crumb { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.45); } }
+@media (prefers-reduced-motion: reduce) { .bomb-blast-layer { display: none; } }
+:root[data-motion="off"] .bomb-blast-layer { display: none; }

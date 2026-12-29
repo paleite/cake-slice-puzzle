@@ -6,6 +6,7 @@ import { resolvePlacement } from "../game/placement";
 import { planResolution } from "../game/resolver";
 import { generateSurvivableTray } from "../game/survivable-generator";
 import type { GameState } from "../game/types";
+import { createPresentation } from "../presentation/model";
 import type { ResolverCommand, ResolverReply } from "../worker/resolution-scheduler";
 
 const STORAGE_KEY = "cake-slice-puzzle:v1";
@@ -468,4 +469,38 @@ it("does not replace the live session when factory reset cannot delete storage",
   vi.stubGlobal("localStorage", { get length() { throw new Error("SecurityError"); } });
   expect(before.factoryReset()).toBe(false);
   expect(useGameStore.getState()).toBe(before);
+});
+
+it("keeps an active presentation while the page is hidden", async () => {
+  const listeners = new Map<string, () => void>();
+  const fakeDocument = {
+    hidden: false,
+    documentElement: { dataset: {} as Record<string, string> },
+    addEventListener: (type: string, listener: () => void) => { listeners.set(type, listener); },
+    removeEventListener: () => undefined,
+  };
+  const fakeWindow = {
+    location: { search: "" },
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+  vi.stubGlobal("document", fakeDocument);
+  vi.stubGlobal("window", fakeWindow);
+  const { useGameStore } = await import("./game-store");
+  const game = createNewGame(42);
+  const presentation = createPresentation(1, "a0", game, [{
+    state: game,
+    events: [{ type: "clear", slotId: "a0", cakeTypeId: "strawberry", score: 100 }],
+  }])!;
+  useGameStore.setState({ presentation });
+
+  fakeDocument.hidden = true;
+  listeners.get("visibilitychange")?.();
+  expect(useGameStore.getState().presentation).toBe(presentation);
+  expect(fakeDocument.documentElement.dataset.pageSuspended).toBe("true");
+
+  fakeDocument.hidden = false;
+  listeners.get("visibilitychange")?.();
+  expect(useGameStore.getState().presentation).toBe(presentation);
+  expect(fakeDocument.documentElement.dataset.pageSuspended).toBeUndefined();
 });

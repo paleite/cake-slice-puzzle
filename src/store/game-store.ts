@@ -7,7 +7,7 @@ import { SLOT_LAYOUT } from "../game/geometry";
 import { hasMatchingNeighbor, type ResolutionRequest } from "../game/resolution-request";
 import type { GeneratedTray } from "../game/survivable-generator";
 import type { GameEvent, GameState, SlotId } from "../game/types";
-import { isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
+import { activeNow, isPageSuspended, setPageHidden } from "../lib/page-lifecycle";
 import { debugCount } from "../lib/performance-debug";
 import { beginMeasure, endMeasure, recordBreadcrumb, recordDuration, recordingId } from "../lib/performance-recorder";
 import { clearGameStorage, loadGame, recordHighScore, saveGame } from "../lib/persistence";
@@ -17,6 +17,7 @@ import {
   type Presentation,
 } from "../presentation/model";
 import { prefersReducedMotion } from "../presentation/motion";
+import { STEP_TIMING } from "../presentation/timing";
 import { createResolverClient } from "../worker/resolution-client";
 import type { CachedPlan } from "../worker/resolution-scheduler";
 import {
@@ -44,7 +45,7 @@ type GameStore = {
   nextCommandId: number;
   history: HistoryEntry[];
   bombArmed: boolean;
-  bombBlast: { id: number; slotIds: readonly SlotId[] } | null;
+  bombBlast: { id: number; anchorSlotId: SlotId; slotIds: readonly SlotId[] } | null;
   toggleBomb: () => void;
   selectPlate: (plateId: string) => void;
   placeSelectedPlate: (slotId: SlotId) => void;
@@ -118,7 +119,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     endMeasure("game.hasMatchingNeighbor", matchSpan);
     const requestRecordingId = recordingId();
     const requestStartedAt = requestRecordingId === null ? 0 : performance.now();
-    const activationStartedAt = matching && typeof document !== "undefined" && !prefersReducedMotion() ? performance.now() : null;
+    const activationStartedAt = matching && typeof document !== "undefined" && !prefersReducedMotion() ? activeNow() : null;
     set({
       placementQueue: remaining,
       pendingPlacement: request,
@@ -141,12 +142,23 @@ export const useGameStore = create<GameStore>((set, get) => {
       endMeasure("game.finishPlacement", commitSpan);
       if (recordingId() !== null) { recordBreadcrumb("placement.result", { target: slotId, candidates: candidates.length, steps: result.steps.length, events: result.events.length, refill: startState.tray.length === 0, workerRefill: refill !== undefined, matching }); }
       const pendingStart = current.pendingActivationStartedAt;
-      const presentation = result.steps.length > 0 && !prefersReducedMotion() && !isPageSuspended()
+      const now = activeNow();
+      const created = result.steps.length > 0 && !prefersReducedMotion() && !isPageSuspended()
         ? createPresentation(currentStore.nextPresentationId, slotId, result.startState, result.steps)
         : null;
-      if (presentation !== null && presentation.phase === "activate" && pendingStart !== null) { presentation.activationStartedAt = pendingStart; }
+      // Activation feedback starts before worker resolution. Clamp that pre-roll
+      // to the activation beat so a slow search never skips the first clear.
+      const startedAt = created?.phase === "activate" && pendingStart !== null
+        ? Math.max(pendingStart, now - STEP_TIMING.activationMs)
+        : now;
+      const presentation = created === null ? null : {
+        ...created,
+        ...(created.phase === "activate" && pendingStart !== null ? { activationStartedAt: pendingStart } : {}),
+        startedAt,
+        phaseStartedAt: startedAt,
+      };
       debugCount("placement.committed");
-      if (activationStartedAt !== null) { debugCount("placement.planElapsedMs", performance.now() - activationStartedAt); }
+      if (activationStartedAt !== null) { debugCount("placement.planElapsedMs", activeNow() - activationStartedAt); }
 
       const highScore = recordHighScore(Math.max(currentStore.highScore, result.state.score));
       saveGame(result.state);
@@ -218,7 +230,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({
           game, bombArmed: false, lastEvents: [], placementRejections: [],
           highScoreBeforePlacement: current.highScore,
-          bombBlast: prefersReducedMotion() ? null : { id: current.nextPresentationId, slotIds },
+          bombBlast: prefersReducedMotion() ? null : { id: current.nextPresentationId, anchorSlotId: slotId, slotIds },
           nextPresentationId: current.nextPresentationId + 1,
           history: [...current.history, { game: current.game, selectedPlateId: current.selectedPlateId }].slice(-HISTORY_LIMIT),
         });
@@ -247,7 +259,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     finishPresentationStep() {
       const current = get();
       if (isPageSuspended() || current.presentation === null) { return; }
-      const presentation = advanceStep(current.presentation);
+      const advanced = advanceStep(current.presentation);
+      const presentation = advanced === null ? null : { ...advanced, phaseStartedAt: activeNow() };
       set({
         presentation,
         selectedPlateId: nextAvailablePlate({ ...current, presentation }, current.selectedPlateId),
@@ -309,14 +322,6 @@ const unsubscribeResolution = useGameStore.subscribe((current, previous) => {
 function suspendPage() {
   setPageHidden(true);
   resolverClient.suspend();
-  const current = useGameStore.getState();
-  if (current.presentation !== null || current.pendingActivationStartedAt !== null) {
-    useGameStore.setState({
-      presentation: null,
-      pendingActivationStartedAt: null,
-      selectedPlateId: nextAvailablePlate({ ...current, presentation: null }, current.selectedPlateId),
-    });
-  }
 }
 function resumePage() {
   if (document.hidden) { return; }
